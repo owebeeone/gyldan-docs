@@ -1,0 +1,3 @@
+* text=auto eol=lf
+vendor/** -text
+docs/reference/repo-map.svg -text

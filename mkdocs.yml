@@ -1,0 +1,82 @@
+site_name: GyldanDB
+site_description: Learn GyldanDB — concepts, records, transactions, history and native storage.
+site_url: https://owebeeone.github.io/gyldan-docs/
+repo_name: owebeeone/gyldan-docs
+repo_url: https://github.com/owebeeone/gyldan-docs
+edit_uri: ''
+copyright: GyldanDB documentation — development edition
+strict: true
+theme:
+  name: readthedocs
+  navigation_depth: 3
+  collapse_navigation: false
+  highlightjs: false
+plugins:
+  - search
+markdown_extensions:
+  - admonition
+  - tables
+  - fenced_code
+  - attr_list
+  - toc:
+      permalink: true
+extra_css:
+  - assets/site.css
+nav:
+  - Welcome: index.md
+  - Start here:
+      - Install Gyldan: getting-started/installation.md
+      - Python quickstart: getting-started/python.md
+      - CLI quickstart: getting-started/cli.md
+      - Choose an interface: interfaces.md
+  - Tutorials:
+      - Build a library: tutorials/library.md
+      - Generated Python objects: tutorials/object-layer.md
+      - Low-level native library: tutorials/native-library.md
+  - Understand Gyldan:
+      - The data model: concepts/model.md
+      - Values and references: concepts/values.md
+      - Schema and inheritance: concepts/schema.md
+      - Transactions: concepts/transactions.md
+      - Versions and history: concepts/versions.md
+      - Handles, overlays and COW: concepts/handles.md
+      - Gyldan folders: concepts/folders.md
+  - Recipes:
+      - Reopen a database: recipes/reopen.md
+      - Link records: recipes/references.md
+      - Roll back a change: recipes/rollback.md
+      - Read historical data: recipes/historical-reads.md
+  - Reference:
+      - Overview: reference/index.md
+      - Python: reference/python.md
+      - CLI: reference/cli.md
+      - C++ packages: reference/cpp.md
+      - Values and errors: reference/values-errors.md
+      - Source checkpoints: reference/sources.md
+  - Operate Gyldan:
+      - Select and open databases: operations/opening-databases.md
+      - Logging: operations/logging.md
+      - Errors and contention: operations/errors.md
+      - Recovery and backups: operations/recovery-and-backups.md
+      - Platform capabilities: operations/platforms.md
+  - Architecture:
+      - Repository layers: architecture/overview.md
+      - Request lifecycle: architecture/request-lifecycle.md
+      - Publication and journals: architecture/publication-and-journals.md
+  - Contribute:
+      - C++ development: contributing/cpp.md
+      - Documentation: contributing/documentation.md
+      - Build and publish this site: publishing.md
+  - Releases:
+      - Feature status: releases/status.md
+      - Compatibility: releases/compatibility.md
+      - Documentation edition: edition.md
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+    absolute_links: warn
+  links:
+    not_found: warn
+    unrecognized_links: warn
+    anchors: warn

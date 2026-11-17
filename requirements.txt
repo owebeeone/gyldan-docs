@@ -1,0 +1,2 @@
+# Exact generator and transitive versions from the validated documentation env.
+-r requirements-lock.txt

@@ -1,0 +1,213 @@
+// The gyldan repositories and their dependencies.
+// An arrow from A to B means A uses B directly. A dependency reached only
+// through another repository is not drawn. Pale arrows go to gyldan-base.
+// gyldan-testing is used by the tests of every C++ repository; those arrows
+// are not drawn. Dashed amber arrows are planned integration;
+// dashed grey arrows name external packages/tools, not workspace members.
+digraph gyldan_repos {
+    rankdir = TB;
+    newrank = true;
+    nodesep = 0.35;
+    ranksep = 0.75;
+    fontname = "Helvetica";
+    fontsize = 12;
+    labelloc = "t";
+    label = <
+        <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="8" CELLPADDING="6">
+            <TR><TD COLSPAN="3"><FONT POINT-SIZE="18"><B>GyldanDB repository map</B></FONT></TD></TR>
+            <TR><TD COLSPAN="3">18 November 2026 — 24 workspace members — working checkpoint and current follow-up</TD></TR>
+            <TR>
+                <TD BORDER="4" COLOR="#86efac" BGCOLOR="#ffffff"><B>Complete</B><BR/>Light green · 5 repos</TD>
+                <TD BORDER="4" COLOR="#15803d" BGCOLOR="#ffffff"><B>Stable — with deferred/open work</B><BR/>Dark green · 19 repos</TD>
+                <TD BORDER="4" COLOR="#f59e0b" BGCOLOR="#ffffff"><B>In progress</B><BR/>Amber · 0 repos</TD>
+            </TR>
+            <TR><TD COLSPAN="3">Dark green includes documented deferrals or qualification limits; it does not certify every required acceptance gate.</TD></TR>
+            <TR><TD COLSPAN="3">A → B: A uses B directly. Green fill: no Gyldan production dependency. Test-consumer arrows are omitted.</TD></TR>
+            <TR><TD COLSPAN="3"><FONT COLOR="#b45309">Dashed amber: planned integration</FONT> · Dashed grey: external package/tool · Dashed labelled edge: optional binding</TD></TR>
+        </TABLE>
+    >;
+
+    node [shape = box, style = "rounded,filled", fontname = "Helvetica", fontsize = 11,
+          fillcolor = "#ffffff", color = "#555555", margin = "0.14,0.08"];
+    edge [color = "#555555", arrowsize = 0.7];
+
+    subgraph cluster_python {
+        label = "Python";
+        style = "rounded,filled"; color = "#d9c3dc"; fillcolor = "#f8f0f9";
+        python  [label = "gyldan-python\nobject/query/folder layer stable\nnative integration remains"];
+        testpy  [label = "gyldan-test-py\nreference store + memory catalogue\nexplicit history + ordered parents"];
+        corepy  [label = "gyldan-core-py\nPython API + catalogue contract complete\nshared model / layer / Query conformance"];
+    }
+
+    subgraph cluster_model {
+        label = "The database in C++ (knows the model)";
+        style = "rounded,filled"; color = "#b9c7e0"; fillcolor = "#eef2fa";
+        shared [label = "gyldan-shared\nnative assembly + recovery implemented\nqualified frozen checkpoint\nlogging integration separate"];
+        memory [label = "gyldan-memory\nheap database + capture/replay\nqualified working checkpoint"];
+        engine [label = "gyldan-engine\nmodel, transactions, query, history\nMemory checkpoint: 1,360 test passes"];
+        core   [label = "gyldan-core\nAPI, Query binding and owned codecs\nbackend/schema integration tracked"];
+    }
+
+    subgraph cluster_filelayer {
+        label = "Files and shared memory (no model)";
+        style = "rounded,filled"; color = "#c9dcc0"; fillcolor = "#f1f7ee";
+        mapped  [label = "gyldan-mapped\nmapped segments, seals and repair\narchived provider checkpoint qualified"];
+        journal [label = "gyldan-journal\ntransactional log and recovery\narchived provider checkpoint qualified"];
+        catalog [label = "gyldan-catalog\ncommon header, inventory and creation\narchived provider checkpoint qualified"];
+        files   [label = "gyldan-files\nfiles, mapping, locks, sync\nimplemented; durability gates remain"];
+    }
+
+    subgraph cluster_blocks {
+        label = "Building blocks (no model, no files)";
+        style = "rounded,filled"; color = "#e3d2a8"; fillcolor = "#fbf6e8";
+        gens   [label = "gyldan-generations\nsegment allocation and snapshots\ncheckpoint/provider origins"];
+        bplus  [label = "gyldan-bplus-tree\nimmutable nodes, interned keys\nradix / shared_ptr bindings validated"];
+        query  [label = "gyldan-query\nconditions, full-value/keyed readers,\nplanning and zig-zag traversal"];
+        grow   [label = "gyldan-grow-list\nimmutable lists and histories\nshared radix-slot binding"];
+        table  [label = "gyldan-object-table\nstable IDs and CopyingStore\n125-check heap integration baseline"];
+        radix  [label = "gyldan-radix-map\ncopy-on-write map keyed\nby a dense number"];
+        store  [label = "gyldan-store\nwhat a store supplies;\nplain and test stores"];
+        keyenc [label = "gyldan-key-encoding\nbyte-comparable keys"];
+        bigint [label = "gyldan-bigint\nintegers of any size"];
+        base   [label = "gyldan-base\ntyped numbers, errors, UUIDs,\nbytes and checksums"];
+    }
+
+    subgraph cluster_diagnostics {
+        label = "Diagnostics (no model, no files)";
+        style = "rounded,filled"; color = "#cfcfcf"; fillcolor = "#f6f6f6";
+        logging [label = "gyldan-log\nstructured logging + owned lazy context\n28 checks / 7 platform profiles"];
+    }
+
+    subgraph cluster_testing {
+        label = "Test support";
+        style = "rounded,filled"; color = "#cfcfcf"; fillcolor = "#f6f6f6";
+        testing [label = "gyldan-testing\nworlds, error assertions, allocation helpers,\nshared CMake/source checks\n(file/process helpers planned)"];
+        gci [label = "gyldan-gci\nPython CLI: snapshot source;\nparallel CMake/CTest over SSH/WSL"];
+    }
+
+    // Outside gyldan
+    yidl     [label = "yidl\n(released package)", style = "rounded,dashed", color = "#888888"];
+    astichi  [label = "Astichi\n(released package)", style = "rounded,dashed", color = "#888888"];
+    pybind11 [label = "pybind11\n(third party)", style = "rounded,dashed", color = "#888888"];
+    taut     [label = "taut\n(schema / code generation)", style = "rounded,dashed", color = "#888888"];
+    gcitools [label = "PyYAML, Git, SSH,\nCMake/CTest and toolchains\n(external development tools)", style = "rounded,dashed", color = "#888888"];
+    gci -> gcitools [style = dashed, color = "#888888"];
+
+    // Python
+    python -> corepy;
+    python -> yidl     [style = dashed, color = "#888888"];
+    python -> astichi  [style = dashed, color = "#888888"];
+    // The shipped Python layer runs without a native provider. These are the
+    // planned native bridge, not current runtime imports or completed bindings.
+    python -> shared   [style = dashed, color = "#f59e0b"];
+    python -> memory   [style = dashed, color = "#f59e0b"];
+    python -> core     [style = dashed, color = "#f59e0b"];
+    python -> pybind11 [style = dashed, color = "#f59e0b"];
+    testpy -> corepy;
+
+    // The database in C++
+    shared -> engine;
+    shared -> core;
+    shared -> mapped;
+    shared -> journal;
+    shared -> catalog;
+    shared -> files;
+    shared -> gens;
+
+    memory -> engine;
+    memory -> core;
+    memory -> gens;
+
+    engine -> core;
+    engine -> store;
+    engine -> gens;
+    engine -> bplus;
+    engine -> grow;
+    engine -> table;
+    engine -> radix;
+    engine -> keyenc;
+    engine -> query;
+    engine -> logging [style = dashed, color = "#f59e0b", label = "planned integration", fontsize = 9];
+
+    core -> bigint;
+    core -> query;
+    core -> taut [style = dashed, color = "#888888", label = "generated codec / toolchain", fontsize = 9];
+
+    // Files and shared memory
+    mapped  -> gens;
+    mapped  -> catalog;
+    mapped  -> files;
+    journal -> catalog;
+    journal -> files;
+    catalog -> files;
+    files -> logging;
+
+    // Building blocks
+    gens  -> store;
+    bplus -> store;
+    bplus -> radix [style = dashed, label = "optional binding", fontsize = 9];
+    grow  -> store;
+    grow  -> radix;
+    table -> store;
+    table -> radix;
+    radix -> store;
+    query -> keyenc;
+
+    // Uses of gyldan-base
+    edge [color = "#b0b0b0", arrowsize = 0.6];
+    shared  -> base;
+    engine  -> base;
+    core    -> base;
+    mapped  -> base;
+    journal -> base;
+    catalog -> base;
+    files   -> base;
+    gens    -> base;
+    store   -> base;
+    bplus   -> base;
+    grow    -> base;
+    radix   -> base;
+    table   -> base;
+    memory  -> base;
+    testing -> base;
+    query   -> base;
+
+    // Independent production libraries (standard library only).
+    base   [fillcolor = "#dcfce7"];
+    bigint [fillcolor = "#dcfce7"];
+    keyenc [fillcolor = "#dcfce7"];
+    corepy [fillcolor = "#dcfce7"];
+    gci    [fillcolor = "#dcfce7"];
+    logging [fillcolor = "#dcfce7"];
+
+    // Survey status, 18 November 2026. "Stable" describes delivered scope and
+    // preserves documented deferred work/qualification limits in the report.
+    base    [color = "#86efac", penwidth = 4];
+    bigint  [color = "#86efac", penwidth = 4];
+    keyenc  [color = "#15803d", penwidth = 4];
+    store   [color = "#15803d", penwidth = 4];
+    radix   [color = "#15803d", penwidth = 4];
+    grow    [color = "#15803d", penwidth = 4];
+    testing [color = "#15803d", penwidth = 4];
+    gci     [color = "#86efac", penwidth = 4];
+    query   [color = "#15803d", penwidth = 4];
+    core    [color = "#15803d", penwidth = 4];
+    engine  [color = "#15803d", penwidth = 4];
+    memory  [color = "#15803d", penwidth = 4];
+    shared  [color = "#15803d", penwidth = 4];
+    catalog [color = "#15803d", penwidth = 4];
+    bplus   [color = "#15803d", penwidth = 4];
+    files   [color = "#15803d", penwidth = 4];
+    gens    [color = "#15803d", penwidth = 4];
+    table   [color = "#15803d", penwidth = 4];
+    journal [color = "#15803d", penwidth = 4];
+    mapped  [color = "#15803d", penwidth = 4];
+    corepy  [color = "#86efac", penwidth = 4];
+    testpy  [color = "#86efac", penwidth = 4];
+    python  [color = "#15803d", penwidth = 4];
+    logging [color = "#15803d", penwidth = 4];
+
+    { rank = same; shared; memory; }
+    { rank = same; bplus; grow; table; gens; }
+    { rank = same; keyenc; bigint; base; }
+}

@@ -1,0 +1,206 @@
+# CLI reference
+
+This page is generated from committed, pinned source snapshots.
+The [source inventory](sources.md) identifies each exact revision; later
+working-tree changes are outside this reference.
+
+Source: [gyldan-shared-py: src/gyldan_shared/cli.py](https://github.com/owebeeone/gyldan-shared-py/blob/21265f215dc85935001524e41fa79b1bc69fc6b3/src/gyldan_shared/cli.py).
+
+The wheel installs `gyldan-shared`; `python -m gyldan_shared` is equivalent.
+Global options precede the command. These signatures/options are generated
+directly from the bundled argparse construction, with no native extension load.
+
+```text
+gyldan-shared [GLOBAL OPTIONS] COMMAND [COMMAND OPTIONS]
+```
+
+## Global options
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `--catalog` | '.' | directory containing native database files |
+| `--database` | unset | database name (required when the catalog has several databases) |
+| `--handle` | 'main' | logical root label, or an existing child UUID |
+| `--log-level` | unset |  Choices: off, trace, debug, info, warning, error, critical. |
+
+## Commands
+
+### `create`
+
+create a database and its builtin schema.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `NAME` | required |  |
+
+### `databases`
+
+inventory this catalog.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+
+### `info`
+
+show database identity and current handle version.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+
+### `versions`
+
+list committed changes in the selected handle, newest first.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+
+### `concepts`
+
+list concept definitions.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `--at` | unset | read-only change number, or 'previous'; never rewinds the database |
+| `--limit` | unset |  |
+| `--offset` | 0 |  |
+
+### `list`
+
+list instances of a concept.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `CONCEPT` | required |  |
+| `--at` | unset | read-only change number, or 'previous'; never rewinds the database |
+| `--limit` | unset |  |
+| `--offset` | 0 |  |
+
+### `show`
+
+show one instance by UUID.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `ID` | required |  |
+| `--at` | unset | read-only change number, or 'previous'; never rewinds the database |
+
+### `define`
+
+create a concept and its property definitions atomically.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `NAME` | required |  |
+| `--properties` | '{}' | JSON object: property name to type/metadata |
+| `--properties-file` | unset | UTF-8 JSON property definitions |
+| `--extends` | [] |  Repeat this option for each value. |
+
+At most one of `--properties`, `--properties-file`.
+
+### `add`
+
+add a record.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `CONCEPT` | required |  |
+| `--values` | unset | JSON object of scalar property values |
+| `--file` | unset | read values from UTF-8 JSON, avoiding shell quoting |
+
+Exactly one of `--values`, `--file`.
+
+### `set`
+
+update scalar properties.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `ID` | required |  |
+| `--values` | unset | JSON object of scalar property values |
+| `--file` | unset | read values from UTF-8 JSON, avoiding shell quoting |
+
+Exactly one of `--values`, `--file`.
+
+### `remove-property`
+
+remove one scalar or keyed value (not an instance).
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `ID` | required |  |
+| `PROPERTY` | required |  |
+| `--key` | unset | JSON key, e.g. a quoted UUID string |
+
+### `folders-install`
+
+install FolderEntry and Folder schema once.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+
+### `folder-create`
+
+create a Folder instance.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `NAME` | required |  |
+
+### `folder-add`
+
+add/remove folder membership.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `FOLDER` | required | Folder instance UUID |
+| `ENTRY` | required | FolderEntry-derived instance UUID |
+
+### `folder-remove`
+
+add/remove folder membership.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `FOLDER` | required | Folder instance UUID |
+| `ENTRY` | required | FolderEntry-derived instance UUID |
+
+## Results, exit status and history
+
+Successful output is JSON on stdout. Usage errors exit 2; ordinary operation/input
+failures exit 1 with diagnostics on stderr; success and help exit 0. Modifying
+model commands return `id` and the operation's acknowledged `change`. For property
+removal, membership changes and folder schema installation, `id` is null.
+
+Reads open a read-only session. Each modifying model command opens one transaction.
+Historical `--at NUMBER` and `--at previous` open read-only views; they never
+restore or rewrite current data. Numbers are local to the selected handle.
+`previous` means the previous transaction in that handle, not the last change to
+the requested record. A no-op need not advance the change number.
+
+Lists return records with `id`, `concept`, `properties` and `keyed`; `info` returns
+the database identity and ancestry version pairs. `databases` returns the catalog
+inventory with problems preserved. Reference values use `{"$ref": "UUID"}` and
+bigints use `{"$bigint": "decimal text"}`. File inputs are UTF-8 JSON objects.
+Duplicate fields and nonstandard NaN/Infinity values in schema/data input are
+refused. `--limit` bounds output; current pagination still scans identities.
+
+Creation preserves native capability refusals, including the Windows durable
+recursive-directory limit. No force flag substitutes an in-memory database.
+Complete instance deletion, bulk imports, general query expressions, child/merge
+commands and destructive restore are not exposed by this CLI.

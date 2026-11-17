@@ -1,0 +1,81 @@
+# Errors, contention and retries
+
+Start by identifying the operation and its outcome. An exception does not
+universally mean that nothing happened, especially during commit or native
+namespace operations.
+
+## Common application mistakes
+
+| Symptom | What to check |
+| --- | --- |
+| Unknown concept/property/instance | The selected database and handle, spelling, UUID and historical version |
+| Wrong value or reference target | Property definition, tagged reference syntax, and concept inheritance |
+| Fixed/read-only handle | Use a writable live session for changes; historical views are read-only |
+| No transaction | Put mutations inside `with handle.transaction():` |
+| Transaction already open | End the existing attempt; do not nest the scripting transaction context |
+| Database selection refused | Inspect catalog inventory and use one explicit selector |
+| Writer busy | Another attempt owns the required unit's writer authority |
+| Session closed | Open a fresh session and obtain new handles |
+
+The native Engine validates reference targets by concept identity and inheritance.
+A Manager derived from Person can satisfy a Person target; an unrelated Book
+cannot. The same rule applies to FolderEntry-derived membership.
+
+## Python boundary
+
+Core Py defines named classes such as `NotThere`, `NotAcceptable`, `NotAllowed`,
+`WriterBusy`, `DatabaseRefused`, `CommitOutcomeUnknown` and `StagingIOError`.
+Providers supporting that full contract preserve machine-readable reasons and
+failure context.
+
+The bundled low-level `gyldan_shared.NativeHandle` scripting checkpoint does not
+qualify that complete provider. Its model errors may reach Python as
+`RuntimeError` or `ValueError`; do not assume every native C++ refusal has the
+full Core Py exception shape. Shared Py is being connected to the generated
+object model through a compatible Core Py adapter; consult that adapter's exact
+version and evidence before relying on its typed failure mapping. The plugin
+does preserve native catalog refusal reasons and original Files I/O/capability
+details on the surfaces it binds.
+
+For a native `OSError`, retain `errno`, `filename`, and, where present,
+`operation`, `native_category` and `unsupported_capability`. For example,
+Windows creation can expose `operation == "sync_folder"` and
+`unsupported_capability == True`. Retrying the same unsupported operation will
+not provision the missing capability.
+
+## Transaction failure outcomes
+
+1. **Body validation failure:** the transaction context attempts rollback and
+   preserves the original exception. Correct the input before trying again.
+2. **Proven noncommitted staging I/O:** the full Engine/provider protocol restores
+   the failed unit's starting view, ends the failed attempt through its defined
+   acknowledgment, and can recover a fresh writer before another attempt.
+3. **Unknown commit outcome:** do not repeat the application operation until the
+   outcome is resolved through the provider's documented mechanism.
+
+A generic `OSError`, error message or phase guessed from a stack trace is not
+proof of known noncommit. The native CLI reports failures with a nonzero exit;
+it does not expose a complete transaction-outcome resolution command. Preserve
+the error and relevant identities rather than adding an automatic retry loop.
+
+## Writer contention
+
+Writer authority is scoped to the relevant storage unit. A transaction on one
+unit does not imply every independent unit is busy. Merge can require authority
+on both source and destination.
+
+For ordinary contention, finish or close the application that owns the attempt,
+then retry according to application policy. Keep transactions short enough that
+the required writer is not held while waiting for human input. Do not delete
+lock files, bypass process checks or force a second writer into storage.
+
+## Useful incident information
+
+Record the package and native component revisions, platform/compiler details,
+database/handle UUIDs, selected version, exact failing operation, error attributes
+and diagnostic log path. Include whether the failure was during begin, staging,
+commit, rollback, open or recovery. This makes failure reports useful without
+claiming an outcome that the provider did not establish.
+
+See [recovery and backups](recovery-and-backups.md) and
+[qualification status](../releases/status.md).

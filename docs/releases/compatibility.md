@@ -1,0 +1,62 @@
+# Versions and compatibility
+
+Several version domains participate in one Gyldan application. Keep them
+separate when installing, opening data and reporting failures.
+
+| Domain | Meaning |
+| --- | --- |
+| Python distribution version | The installed package/API release |
+| Wheel tag | CPython ABI, operating system and architecture of the native extension |
+| Component revision/source manifest | The exact coordinated implementation and dependencies |
+| Native/logical format metadata | The owning provider's supported on-disk or recorded representation |
+| Model change number | One handle's committed history position |
+| Concept/property UUID | Identity of schema objects used by data and records |
+
+Matching `0.1.0` labels on packages do not independently prove that arbitrary
+component revisions or wheels are interchangeable. A model change number is
+not a file-format version or a cross-handle global timestamp.
+
+## Install coherent inputs
+
+Use wheels matching the target interpreter/platform. For source builds, use a
+coordinated workspace lock or the dependency revisions recorded by a qualified
+checkpoint. Record the Python package versions, component commits and native
+compiler/interpreter when reproducing behavior.
+
+A source build can locate sibling C++ packages or an installed CMake prefix.
+Do not accidentally combine a new header set with older compiled native or Taut
+foundation owners. Use exported targets and the intended build environment.
+
+## Ontology evolution
+
+Concepts and properties are identified by UUID. A compatible extension can keep
+existing identities when the resulting semantics remain compatible. Missing
+required UUIDs fail at the appropriate use/validation boundary; replay does not
+silently replace them with similarly named objects.
+
+There is no additional invented baseline marker in this design. Core builtin
+UUIDs are fixed, and the recorded bootstrap is the root's ordinary change 1.
+The provider's existing record/file format metadata remains a separate concern.
+
+Automatic schema migrations and migration-aware merges are deferred. Current
+merge validation rejects incompatible results atomically. Do not describe a
+new property type, changed reference target or renamed schema identity as an
+automatic migration of previously stored instances.
+
+## Before an upgrade
+
+1. Identify the installed and proposed versions and their supported native
+   formats/API surfaces.
+2. Read their qualification and release notes, including capability changes.
+3. Retain a separately preserved, consistent copy through a qualified procedure.
+4. Exercise opening, schema/data reads, history and future writes on a test copy.
+5. Resolve missing schema identities or unsupported formats explicitly before
+   allowing the new version to modify the intended database.
+
+This is an evaluation sequence, not a promise that a migration tool or downgrade
+path exists. The current CLI has no format-upgrade, downgrade or destructive
+restore command. Do not edit native file metadata to bypass an unsupported
+format refusal.
+
+See [qualification status](status.md) and
+[preservation/backup boundaries](../operations/recovery-and-backups.md).

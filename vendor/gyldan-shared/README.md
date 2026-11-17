@@ -1,0 +1,118 @@
+# gyldan-shared
+
+C++23 assembly of the common Gyldan Engine over native mapped segments,
+Catalog discovery, Files capabilities and per-unit journals.
+
+```cpp
+#include <gyldan/shared/shared.h>
+
+auto database = gyldan::shared::create(
+    "./data", gyldan::shared::DatabaseStem::from_text("example"));
+auto root = database.storage->get_handle("main");
+root.start_transaction();
+root.set_store("message", gyldan::core::Key::none(),
+               gyldan::core::Value::string("hello"));
+root.commit();
+
+auto reader = gyldan::shared::open("./data", gyldan::shared::Access::read_only);
+auto value = reader.storage->get_handle("main").try_get_store("message");
+```
+
+Creation makes `.gyldan` beneath the supplied path and requires Files' durable
+recursive-directory capability. Windows currently returns an explicit unsupported
+directory-barrier error; native tests with an existing directory do not claim
+that complete creation guarantee. Opening and listing create no directories.
+
+`OpenedDatabase` owns the Core facade and reports its logical database identity
+and open disposition. `storage->opened()` reports units admitted so far.
+`storage->as_core()` borrows the ordinary Core storage; moving the wrapper into
+`into_core()` transfers an owning Core value while retaining native session
+services. Root bootstrap is ordinary journalled change 1; the first changing
+caller commit is 2.
+
+## Build and consume
+
+Native database logging is explicitly enabled per opened storage:
+
+```cpp
+auto logfile = gyldan::shared::enable_logging(*database.storage, gyldan::log::Level::debug);
+auto logger = database.storage->logger(root, "shared");
+GYLDAN_LOG_INFO(logger, "application.ready", "label", root.label());
+gyldan::shared::set_log_level(*database.storage, gyldan::log::Level::warning, "files");
+gyldan::shared::disable_logging(*database.storage);
+```
+
+The default is `.gyldan/logs/<full-root-journal-filename>.log` beneath the open
+path. `enable_logging_in(storage, FolderPath, level)` selects a different
+directory; both forms create missing directories and append to existing output.
+Entries carry database and process identity automatically. Bound handle views
+and Mapped unit/file contexts add handle identity on the producer. Native
+delivery writes to the file in the background, without invoking Python.
+
+For recovery logs, set `Sources<Traits>::logging` before calling the templated
+`Database<Traits>::open`/`create`; logging starts after root-journal selection.
+Pre-selection failures still return their normal errors. The initial creation
+bootstrap precedes that selection. Logging failures have independent counters
+and evidence through `storage.logging().statistics()` and `.last_failure()`.
+`disable_logging` drains accepted entries without requesting disk durability.
+Python-native bindings are not implemented by this change.
+
+The `logging-debug` and `logging-release` presets run the focused logging and
+multi-process native append tests. The ordinary presets retain the full suite.
+
+The public templates are provided by `gyldan::shared`. Native Files operations
+and Core's generated foundation remain compiled dependencies.
+
+```cmake
+find_package(gyldan-shared CONFIG REQUIRED)
+target_link_libraries(application PRIVATE gyldan::shared)
+```
+
+The source tree uses conventional `include/`, `cmake/`, `tests/` and `dev-docs/`
+directories. Sibling workspace dependencies, `GYLDAN_DEPENDENCY_ROOT`, and
+installed CMake packages are supported.
+
+```console
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
+```
+
+Debug, Release and Linux sanitizer presets use the same tests as GCI. Tests
+include exported Core conformance on real native storage, public factory and
+recovery integration, an ordinary-heap segment binding, source rules, isolated
+headers, and source/installed package consumers. GCI snapshots all working
+dependencies and runs hosts in parallel; heavy profiles sharing one Pi must
+run serially, with one compiler job, to avoid exhausting its resources.
+
+## Implementation state
+
+18 November 2026. Archived Shared **E (`7ffc53f1…`) passed all 13 configured
+profiles: 24 fresh JUnit reports, 1,104 tests, zero failures, errors or skips**.
+This includes eleven normal Debug/Release profiles and GCC/Clang ASan/UBSan on
+WSL: Windows 10/11 NTFS/ReFS, WSL GCC/Clang, native ARM64 Mac, x86-64 Mac through
+Rosetta, and native ARM64 Pi with ext4/XFS/Btrfs fixtures. The four standalone
+providers passed **88 reports / 5,918 tests** on the eleven normal profiles.
+
+E derives from immutable D by replacing only `tests/native_open_test.cpp`
+(`ba50d0f2…`). The correction compares exact directory membership independent
+of enumeration order, retains logical identity and original recovery/payload
+checks, and tests reversed listings and changed membership/identity. It fixes
+the earlier D Btrfs assertion without changing production behavior. All 615
+entries in the other 17 members match the providers' BFDF capsule exactly.
+Later workspace logging/dependency changes, including the logging surface
+described above, are **not qualified by these archived results**.
+
+Pi primary Debug/Release builds ran on XFS; the verified same artifacts then
+executed complete CTest on real ext4/Btrfs fixtures with fresh XML, source rules
+and consumer checks. Those filesystem runs are not separate primary builds.
+One job, Debug `-g1` with assertions, no-pipe compilation, XFS compiler temps
+and process-only FD 4096 settings kept resource usage bounded. Rosetta is not
+separate Intel hardware. Windows' durable-directory limitation above remains,
+and controlled fault/process tests do not prove every device's power-cut
+behavior. Exact hashes, audit paths and environment limits are in
+[validation](dev-docs/Validation.md). No GitHub Actions were run or checked.
+
+See [API](dev-docs/API.md), [requirements](dev-docs/REQUIREMENTS.md),
+[decisions](dev-docs/IMPLEMENTATION_DECISIONS.md), and
+[validation evidence](dev-docs/Validation.md).

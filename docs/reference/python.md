@@ -1,0 +1,241 @@
+# Python API
+
+This page is generated from committed, pinned source snapshots.
+The [source inventory](sources.md) identifies each exact revision; later
+working-tree changes are outside this reference.
+
+Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/5fb9aa47b7e62d9e8bc88ad55d2c38ab4415e296/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/06276f31f580d49fb4b6b7615a1f2b745caafc7d/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/21265f215dc85935001524e41fa79b1bc69fc6b3/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/21265f215dc85935001524e41fa79b1bc69fc6b3/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/21265f215dc85935001524e41fa79b1bc69fc6b3/src/gyldan_shared/_logging.py).
+
+## Choose the interface
+
+Use generated classes through `gyldan.ObjectHandle` for ordinary application
+code. Core Py defines the provider contract; the reference backend supplies its
+currently executable tutorial path. The native Shared adapter is in progress
+and will connect that same object-facing application surface when qualified.
+
+The pinned `gyldan_shared` source additionally exposes a lower-level scripting
+subset using plain dictionaries and tagged values. Its signatures are recorded
+later on this page so existing scripts and CLI behavior remain reproducible.
+## YIDL-generated objects and Core Py contracts
+
+Application examples lead with YIDL-generated Python classes, typed object
+properties, collections and queries through `gyldan.ObjectHandle`. The executable
+examples currently select `gyldan_testing.MemoryStorage` explicitly, so they can
+exercise that complete provider contract without implying native integration
+qualification.
+
+The SharedPy Core Py adapter is actively being connected. The intended native
+application shape is `ObjectHandle(database.get_handle("main"))`; it is an
+integration target, not a validated claim for the pinned native source below.
+Check the release capability record before using that path. The source snapshot
+also preserves the lower-level NativeHandle scripting interface separately.
+
+Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/5fb9aa47b7e62d9e8bc88ad55d2c38ab4415e296/src/gyldan/objects.py).
+
+### `ObjectHandle`
+
+| Public member | Description |
+| --- | --- |
+| `get_version()` | See the owner contract for provider obligations and errors. |
+| `get(identity)` | See the owner contract for provider obligations and errors. |
+| `get_concept(name)` | See the owner contract for provider obligations and errors. |
+| `get_class(concept)` | See the owner contract for provider obligations and errors. |
+| `create(concept, **properties)` | See the owner contract for provider obligations and errors. |
+| `transaction()` | See the owner contract for provider obligations and errors. |
+| `at(version)` | See the owner contract for provider obligations and errors. |
+| `create_handle(mode, *, parents=())` | See the owner contract for provider obligations and errors. |
+| `define(declaration, *, name=None)` | Create/check a concept from class annotations in the caller's transaction. |
+
+Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/06276f31f580d49fb4b6b7615a1f2b745caafc7d/src/gyldan_core/interfaces.py).
+
+### `ConceptInstance`
+
+| Public member | Description |
+| --- | --- |
+| `get_property_or(property_name: str, default=None)` | See the owner contract for provider obligations and errors. |
+| `get_own_property_definitions()` | See the owner contract for provider obligations and errors. |
+| `get_property_keys(property_name: str)` | See the owner contract for provider obligations and errors. |
+| `remove_keyed_property(property_name: str, key: Key)` | See the owner contract for provider obligations and errors. |
+| `get_handle()` | See the owner contract for provider obligations and errors. |
+| `get_instance_id()` | See the owner contract for provider obligations and errors. |
+| `get_concept_id()` | See the owner contract for provider obligations and errors. |
+| `get_concept_name()` | See the owner contract for provider obligations and errors. |
+| `get_property_definitions()` | See the owner contract for provider obligations and errors. |
+| `get_property_definition(property_name: str)` | See the owner contract for provider obligations and errors. |
+| `define_property(name: str, property_type: PropertyType, required: bool, default: PropertyValue \| None=None)` | See the owner contract for provider obligations and errors. |
+| `use_property(property_id: str)` | See the owner contract for provider obligations and errors. |
+| `create_instance()` | See the owner contract for provider obligations and errors. |
+| `get_concept_builder(concept_name: str)` | See the owner contract for provider obligations and errors. |
+| `get_property(property_name: str)` | See the owner contract for provider obligations and errors. |
+| `get_keyed_property(property_name: str, property_instance_id: Key)` | See the owner contract for provider obligations and errors. |
+| `set_property(property_name: str, value: PropertyValue)` | See the owner contract for provider obligations and errors. |
+| `set_keyed_property(property_name: str, property_instance_id: Key, value: PropertyValue)` | See the owner contract for provider obligations and errors. |
+| `remove_property(property_name: str)` | See the owner contract for provider obligations and errors. |
+
+### `Handle`
+
+| Public member | Description |
+| --- | --- |
+| `database_identity()` | See the owner contract for provider obligations and errors. |
+| `in_transaction()` | See the owner contract for provider obligations and errors. |
+| `is_fixed()` | See the owner contract for provider obligations and errors. |
+| `is_closed()` | See the owner contract for provider obligations and errors. |
+| `concept_is_a(concept_id: str, ancestor_id: str)` | See the owner contract for provider obligations and errors. |
+| `snapshot(*, committed: bool=False)` | See the owner contract for provider obligations and errors. |
+| `describe_instance(instance_id: str)` | See the owner contract for provider obligations and errors. |
+| `schema(concept_id: str)` | See the owner contract for provider obligations and errors. |
+| `reading(instance_id: str, property_name: str, key: Key=None, *, cached: PropertyReading \| None=None, entries: bool=False, committed: bool=False)` | See the owner contract for provider obligations and errors. |
+| `get_id()` | See the owner contract for provider obligations and errors. |
+| `get_version()` | See the owner contract for provider obligations and errors. |
+| `close()` | See the owner contract for provider obligations and errors. |
+| `get_instance(instance_id: str)` | See the owner contract for provider obligations and errors. |
+| `get_concept(concept_name: str)` | See the owner contract for provider obligations and errors. |
+| `get_concept_instance(concept_name: str, instance_id: str, *, include_derived: bool=False)` | See the owner contract for provider obligations and errors. |
+| `instances_of(concept_id: str)` | See the owner contract for provider obligations and errors. |
+| `find(concept_id: str, condition: Condition)` | See the owner contract for provider obligations and errors. |
+| `get_store_property(property_name: str)` | See the owner contract for provider obligations and errors. |
+| `set_store_property(property_name: str, value: PropertyValue)` | See the owner contract for provider obligations and errors. |
+| `set_keyed_store_property(property_name: str, key: Key, value: PropertyValue)` | See the owner contract for provider obligations and errors. |
+| `get_keyed_property(property_name: str, property_instance_id: Key)` | See the owner contract for provider obligations and errors. |
+| `start_transaction()` | See the owner contract for provider obligations and errors. |
+| `commit()` | See the owner contract for provider obligations and errors. |
+| `rollback()` | See the owner contract for provider obligations and errors. |
+| `at(version: Version \| int)` | See the owner contract for provider obligations and errors. |
+| `record_at(instance_id: str, version: Version \| int)` | See the owner contract for provider obligations and errors. |
+| `previous(instance_id: str, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
+| `last_change_number(instance_id: str, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
+| `history(instance_id: str, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
+| `changed_properties(change: LayerChange)` | See the owner contract for provider obligations and errors. |
+| `last_property_change(property: PropertyKey, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
+| `get_parent_ids()` | See the owner contract for provider obligations and errors. |
+| `iterator()` | See the owner contract for provider obligations and errors. |
+| `iterator_for(properties: set[PropertyKey], *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
+| `create_handle(mode: HandleEnum, *, parents: tuple['Handle', ...]=())` | See the owner contract for provider obligations and errors. |
+| `merge(*, parent: 'Handle \| None'=None)` | See the owner contract for provider obligations and errors. |
+| `merge_to_parent(keys: set[PropertyKey] \| AllKeysEnum, *, parent: 'Handle \| None'=None)` | See the owner contract for provider obligations and errors. |
+
+### `StorageIf`
+
+| Public member | Description |
+| --- | --- |
+| `logging_control()` | Optional LoggingControl, or None for providers without native logging. |
+| `database_id()` | See the owner contract for provider obligations and errors. |
+| `is_read_only()` | See the owner contract for provider obligations and errors. |
+| `database_identity()` | See the owner contract for provider obligations and errors. |
+| `close()` | See the owner contract for provider obligations and errors. |
+| `is_closed()` | See the owner contract for provider obligations and errors. |
+| `get_handle(key: str)` | See the owner contract for provider obligations and errors. |
+| `transaction_outcome(handle_uuid: str, transaction_uuid: str)` | See the owner contract for provider obligations and errors. |
+
+## Native Shared scripting: pinned lower-level interface
+
+`gyldan_shared.Catalog` opens real file-backed databases. At this pinned revision,
+`NativeDatabaseSession.get_handle()` returns the scripting `NativeHandle`; that
+snapshot is not yet the complete Core Py adapter. This boundary is revision-
+specific and does not preclude the adapter work described above.
+
+## Catalog and session ownership
+
+Use `Catalog(path).create(name)` once for a new database and
+`Catalog(path).open(name=name)` for later sessions. Opening accepts a database
+UUID, name or root-journal selector, with at most one selector supplied. Context
+managers close sessions. Retaining a handle keeps its Python database wrapper
+alive, but explicit session close invalidates model access.
+
+Native blocking operations release the GIL. The plugin owns the native database
+and logging lifetimes; it does not substitute a memory provider. Creation keeps
+the Files capability restrictions, including the current Windows durable
+recursive-directory refusal.
+
+## `NativeDatabaseSession`
+
+| Member | Contract |
+| --- | --- |
+| `database_id()` | Delegates to the native session/provider; native errors propagate. |
+| `get_handle(name='main')` | Obtain a native scripting view by root label (default `main`) or an existing child UUID. |
+| `logging_control()` | Delegates to the native session/provider; native errors propagate. |
+| `is_closed()` | Delegates to the native session/provider; native errors propagate. |
+| `close()` | Delegates to the native session/provider; native errors propagate. |
+
+### `open_database(path, *, database_id=None, name=None, root_journal=None, read_only=False, log_level=None, log_directory=None)`
+
+Open real Shared storage; environment logging is applied before recovery.
+
+GYLDAN_ENABLE_LOGS accepts a severity, a true value (warning), or a false
+value (disabled). An explicit log_level overrides the environment.
+
+### `create_database(path, name, *, log_level=None, log_directory=None, segment_size=None)`
+
+Create through Shared; preserve native durability/capability refusals.
+
+## `Catalog`
+
+| Member | Contract |
+| --- | --- |
+| `__init__(path)` | Delegates to the native session/provider; native errors propagate. |
+| `databases()` | Delegates to the native session/provider; native errors propagate. |
+| `create(name, **options)` | Delegates to the native session/provider; native errors propagate. |
+| `open(database_id=None, **options)` | Delegates to the native session/provider; native errors propagate. |
+
+## `NativeHandle`
+
+Obtain this object through `database.get_handle(name="main")`; do not construct a native capsule yourself. `last_commit` starts as `None` and records this wrapper's last successful commit acknowledgment.
+
+| Member | Contract |
+| --- | --- |
+| `version` | Complete ancestry coordinates: `(handle_uuid, change_number)` pairs. |
+| `change` | Current receiver-local committed change; a live view can advance after another writer commits. |
+| `at(change)` | Read-only historical view, not a destructive restore. |
+| `previous_change(before=None)` | Previous transaction in this handle, or `None` at the beginning. |
+| `versions()` | Iterate receiver-local committed change numbers newest first. |
+| `start_transaction()` | Delegates to the native session/provider; native errors propagate. |
+| `commit()` | Return this attempt's acknowledged change and update `last_commit`. |
+| `rollback()` | Abandon the open transaction; does not delete earlier committed changes. |
+| `transaction()` | Commit on normal body exit; attempt rollback on a body exception. Commit errors propagate. |
+| `concept_id(name)` | Look up a concept by its visible name. |
+| `create_record(concept, values=None)` | Create an instance with scalar initial values in an open transaction; return its UUID. |
+| `set(instance, property_name, value, *, key=None)` | Assign a scalar value or a keyed entry in an open transaction. |
+| `remove(instance, property_name, *, key=None)` | Remove a scalar/keyed value, not an entire instance. |
+| `define_concept(name, properties=None, *, extends=())` | Create schema and attach definitions in an open transaction; return the concept UUID. |
+| `record(identity)` | Read one record as `id`, `concept`, scalar `properties` and `keyed` entries. |
+| `records(concept, *, offset=0, limit=None)` | Read a committed fixed snapshot, including inherited instances. Pagination currently scans identities. |
+| `install_folders()` | One-time schema installation in an open transaction; conflicting names are refused. |
+| `add_to_folder(folder, entry)` | Set a reference keyed by the entry UUID. Engine validates target inheritance. |
+| `remove_from_folder(folder, entry)` | Remove membership; the referenced record remains. |
+
+### `enable_logging(database, level='warning')`
+
+Enable the database's native default directory and return its file path.
+
+### `enable_logging_in(database, directory, level='warning')`
+
+Create/select a log directory, retaining the root-journal-based filename.
+
+### `set_log_level(database, level, *, category=None)`
+
+Forward to the selected database's native logging control.
+
+### `disable_logging(database)`
+
+Drain/join the native worker; a subsequent enable may start another.
+
+## Values, definitions and results
+
+See [values and errors](values-errors.md) for JSON/Python transport. A record is
+a plain dictionary: `id`, `concept`, `properties`, `keyed`. A keyed property maps
+to an array of `{"key": ..., "value": ...}` entries so key kinds remain visible.
+Schema shorthand such as `{"title": "string"}` creates an optional property;
+use metadata such as `{"property_type": "string", "required": True}` when needed.
+`target_concept` names a visible concept. Native validation remains authoritative.
+
+`last_commit` is preferable when recording this wrapper's own successful change
+for later reads. `change` describes the current live view and may advance.
+
+## Logging
+
+The public module-level logging functions accept a database/session, not a
+filesystem path alone. Categories currently include `files`, `mapped`, `journal`
+and `shared`. Explicit `log_level` overrides `GYLDAN_ENABLE_LOGS` at open/create.
+Disable drains and joins; session close is terminal and idempotent. Diagnostic
+logs are separate from logical replay journals and do not request durability
+barriers. Keep the database open while using its model handles.

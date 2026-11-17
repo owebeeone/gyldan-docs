@@ -1,0 +1,20 @@
+# Reference
+
+Application examples use YIDL-generated classes through `gyldan.ObjectHandle`,
+with the complete reference provider selected explicitly while native Shared
+adapter integration is being qualified. The intended native path uses the same
+object-facing interface; its availability is a versioned capability.
+
+Pinned lower-level NativeHandle scripting and CLI contracts remain documented
+for reproducible scripts. Their current presence does not imply that the
+in-progress native Core Py adapter is already validated.
+
+- [Python API](python.md): generated ObjectHandle/Core Py contracts first, then pinned native scripting and logging.
+- [CLI reference](cli.md): generated command signatures, options and defaults.
+- [C++ packages](cpp.md): exported targets, public headers and provider boundaries.
+- [Values, keys, schema and errors](values-errors.md): kinds, transport and failure semantics.
+- [Source revisions and evidence](sources.md): pinned inputs, owner validation and repository map.
+
+Signatures and CLI options are generated from bundled committed sources;
+source links identify exact revisions. The site does not fetch private sibling
+repositories or load a native extension to generate its reference.

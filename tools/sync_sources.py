@@ -70,14 +70,15 @@ def wanted(repository: str, name: str) -> bool:
                              "FOUNDATION_API.md", "RECORD_ENCODING.md", "QUERY_BINDING_API.md",
                              "TESTING_CHECKPOINT.md", "ENGINE_MEMORY_DECISIONS.md",
                              "IMPLEMENTATION.md", "IMPLEMENTATION_STATUS.md",
-                             "STAGING_ROLLBACK_VALIDATION.md", "CATALOG_AND_HISTORY_API.md"}
+                             "STAGING_ROLLBACK_VALIDATION.md", "CATALOG_AND_HISTORY_API.md",
+                             "CORE_PY_PROVIDER_HANDOFF.md", "WINDOWS_CREATION_VALIDATION.md"}
     if repository in CPP_REPOSITORIES and name.startswith("include/"):
         excluded = {"generated", "conformance", "detail"} | ({"testing"} if repository != "gyldan-testing" else set())
         return path.name in HEADER_NAMES[repository] and not (excluded & set(path.parts))
     if repository == "gyldan-shared-py":
         return (name.startswith("src/gyldan_shared/") and path.suffix == ".py"
                 or name.startswith("docs/") and path.suffix in {".md", ".py"}
-                or name in {"native/model_bridge.h", "native/module.cpp"})
+                or name in {"native/model_bridge.h", "native/core_bridge.h", "native/module.cpp"})
     if repository == "gyldan-core-py":
         return name.startswith("src/gyldan_core/") and path.suffix == ".py" and "conformance" not in path.parts
     if repository == "gyldan-python":

@@ -22,30 +22,31 @@ Python, command-line and C++ documentation together.
 ## Work with generated Python classes
 
 Application examples use YIDL-generated classes through `ObjectHandle`.
-This short example selects the reference-memory provider explicitly:
+This short example creates a native database and wraps its Core Py handle:
 
 ```python
 from gyldan import ObjectHandle, query
-from gyldan_testing import MemoryStorage
+from gyldan_shared import Catalog
 
-database = MemoryStorage()
-handle = ObjectHandle(database.get_handle("example"))
-with handle.transaction():
-    book = handle.create("concept", name="Book")
-    book.properties["title"] = handle.create(
-        "property", name="title", property_type="string", required=False
-    )
-with handle.transaction():
-    dune = handle.create("Book", title="Dune")
-Book = handle.get_class("Book")
-books = query(Book)
-assert books.where(books.title == "Dune").first() is dune
+with Catalog("./data").create("library") as database:
+    handle = ObjectHandle(database.get_handle("main"))
+    with handle.transaction():
+        book = handle.create("concept", name="Book")
+        book.properties["title"] = handle.create(
+            "property", name="title", property_type="string", required=False
+        )
+    with handle.transaction():
+        dune = handle.create("Book", title="Dune")
+    Book = handle.get_class("Book")
+    books = query(Book)
+    assert books.where(books.title == "Dune").first().title == "Dune"
 ```
 
-The Shared-to-Core-Py adapter is being connected so the same object interface can
-use native storage. The [interface guide](interfaces.md) identifies the exact
-tested connection points. The [Library tutorial](tutorials/library.md) extends
-the generated-class flow with authors, references, folders and history.
+The [Library tutorial](tutorials/library.md) extends this flow with authors,
+references, folders, history and native reopening. The [interface guide](interfaces.md)
+also shows how to select an in-memory reference provider explicitly.
+Fresh native creation requires a supported platform and filesystem; see
+[platform capabilities](operations/platforms.md).
 
 ## A small command-line example
 
@@ -60,16 +61,15 @@ gyldan-shared --catalog ./data --database library list Book
 
 Every modifying command commits a transaction. Every command opens and closes
 its own session. [Installation](getting-started/installation.md) explains wheels,
-source builds and the current Windows creation capability restriction.
+source builds and platform capabilities.
 
 ## Know which interface you are using
 
 The primary application interface is `gyldan.ObjectHandle`, with YIDL-generated
 classes, attributes, query expressions and folder helpers over Core Py. Shared's
-complete provider adapter is active integration work. The bundled checkpoint
-also exposes a lower-level dictionary scripting API and CLI over real native
-files. Each example names its actual provider; a reference-memory example never
-silently becomes a file-backed database.
+native provider supplies that interface over real files. A lower-level
+dictionary scripting API and CLI are also available. Each example names its
+actual provider; an in-memory reference provider is selected explicitly.
 
 The C++ Engine owns model semantics. Memory and Shared assemble it with different
 storage services. The [architecture tour](architecture/overview.md) explains how

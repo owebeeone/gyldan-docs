@@ -1,8 +1,14 @@
-"""Run the generated-class Library workflow with an explicitly selected backend.
+"""Run the generated-class Library with an explicitly selected provider.
 
-Usage: python examples/library.py --backend reference
-The reference backend is in-memory, not persistent native Shared storage.
-run(handle) is backend-independent and can accept a qualified ObjectHandle adapter.
+Fresh native database:
+  python examples/library.py --backend shared --path ./library-data --database library
+Prepared empty native database:
+  python examples/library.py --backend shared --path ./data --database empty --existing
+In-memory reference demonstration:
+  python examples/library.py --backend reference
+
+The Shared path writes real files and verifies generated objects after reopening.
+The reference path is explicit and never a fallback for a native failure.
 """
 import argparse
 
@@ -76,23 +82,60 @@ def run(handle):
     assert old_dune.pages == 412
     assert old_dune.author.name == "Frank Herbert"
     print(old.get_version())
-    return {"book_id": instance_id(dune), "author_id": instance_id(frank), "created_change": created_change, "updated_change": updated.change_number}
+    return {"book_id": instance_id(dune), "author_id": instance_id(frank), "folder_id": instance_id(shelf), "created_change": created_change, "updated_change": updated.change_number}
+
+
+def verify_reopened(handle, result):
+    from gyldan import folders, instance_id, query
+
+    Book = handle.get_class("Book")
+    dune = handle.get(result["book_id"])
+    shelf = handle.get(result["folder_id"])
+    assert isinstance(dune, Book)
+    assert dune.pages == 500
+    assert dune.author.name == "Frank Herbert"
+    assert handle.at(result["created_change"]).get(result["book_id"]).pages == 412
+    assert [instance_id(entry) for entry in folders.entries(shelf)] == [result["book_id"]]
+    books = query(Book)
+    assert instance_id(books.where(books.title == "Dune").first()) == result["book_id"]
+    print("Reopened generated Book:", dune.title, dune.pages, dune.author.name)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", required=True, choices=("reference",),
-                        help="explicit provider selection; native adapter qualification is separate")
-    parser.parse_args()
+    parser.add_argument("--backend", required=True, choices=("shared", "reference"),
+                        help="explicit provider selection; native failures never select memory")
+    parser.add_argument("--path", help="native catalog directory; required for shared")
+    parser.add_argument("--database", default="library", help="native database name")
+    parser.add_argument("--existing", action="store_true",
+                        help="open a prepared empty native database instead of creating one")
+    args = parser.parse_args()
+    if args.backend == "shared" and args.path is None:
+        parser.error("--backend shared requires --path")
+    if args.backend == "reference" and (args.path is not None or args.existing):
+        parser.error("--path and --existing apply only to --backend shared")
     from gyldan import ObjectHandle
-    from gyldan_testing import MemoryStorage
 
-    storage = MemoryStorage()
-    try:
-        result = run(ObjectHandle(storage.get_handle("main")))
-        print("Library generated-object workflow completed:", result)
-    finally:
-        storage.close()
+    if args.backend == "reference":
+        from gyldan_testing import MemoryStorage
+        storage = MemoryStorage()
+        try:
+            result = run(ObjectHandle(storage.get_handle("main")))
+            print("Reference Library completed (not persistent):", result)
+        finally:
+            storage.close()
+        return
+
+    from gyldan_shared import Catalog
+    catalog = Catalog(args.path)
+    session = (catalog.open(name=args.database) if args.existing
+               else catalog.create(args.database))
+    with session as database:
+        database_id = database.database_id()
+        result = run(ObjectHandle(database.get_handle("main")))
+    with catalog.open(database_id=database_id, read_only=True) as database:
+        verify_reopened(ObjectHandle(database.get_handle("main")), result)
+    print("Native Library persisted:", database_id, result)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,7 @@ enum class ProblemKind {
     invalid_database_stem,
     second_name_on_written_file
 };
+
 struct Problem {
     ProblemKind kind;
     std::vector<FileId> files;
@@ -43,6 +44,7 @@ struct Problem {
     std::optional<HeaderDetail> header_detail;
     std::optional<KindProblem> kind_detail;
 };
+
 struct KnownFile {
     CommonHeader header;
     HeaderLayout layout;
@@ -54,23 +56,28 @@ struct KnownFile {
 };
 enum class Completeness { complete, incomplete };
 enum class ParentState { unknown_unit, agreed, conflicted };
+
 struct ParentObservation {
     ParentState state;
     std::vector<std::vector<UnitId>> lists;
     std::vector<FileId> supporting_files;
 };
+
 struct DatabaseInfo {
     DatabaseId database;
     std::optional<DatabaseStem> stem;
     std::optional<files::FileName> root_journal;
     std::vector<Problem> problems;
 };
+
 namespace detail {
 struct ObservationScope {};
 struct InventoryBuilder;
+
 inline bool name_less(const files::FileName &a, const files::FileName &b) {
     return a.native().native() < b.native().native();
 }
+
 inline Problem problem(ProblemKind kind, std::span<const KnownFile *const> participants = {}) {
     Problem result{kind, {}, {}, {}, {}, {}, {}};
     for (const auto *item : participants) {
@@ -86,6 +93,7 @@ inline Problem problem(ProblemKind kind, std::span<const KnownFile *const> parti
     result.names.erase(std::unique(result.names.begin(), result.names.end()), result.names.end());
     return result;
 }
+
 inline bool problem_less(const Problem &a, const Problem &b) {
     if (a.kind != b.kind) {
         return a.kind < b.kind;
@@ -108,7 +116,9 @@ class DatabaseFiles {
     std::vector<UnitId> units_;
     std::vector<Problem> problems_;
     std::optional<DatabaseStem> stem_;
+
     explicit DatabaseFiles(DatabaseId database) : database_(database) {}
+
     template <class Predicate> std::vector<KnownFile> matching(Predicate predicate) const {
         std::vector<KnownFile> result;
         for (const auto &file : files_) {
@@ -123,22 +133,28 @@ class DatabaseFiles {
     DatabaseId database() const noexcept {
         return database_;
     }
+
     DatabaseInfo info() const {
         auto root = root_journal();
         return {database_, stem_, root ? std::optional(root->name) : std::nullopt, problems_};
     }
+
     std::span<const UnitId> units() const noexcept {
         return units_;
     }
+
     std::span<const KnownFile> files() const noexcept {
         return files_;
     }
+
     std::span<const Problem> problems() const noexcept {
         return problems_;
     }
+
     std::vector<KnownFile> files_of(UnitId unit) const {
         return matching([&](const auto &file) { return file.header.unit == unit; });
     }
+
     ParentObservation parents_of(UnitId unit) const {
         ParentObservation result{ParentState::unknown_unit, {}, {}};
         std::optional<std::vector<UnitId>> agreed;
@@ -157,6 +173,7 @@ class DatabaseFiles {
         }
         return result;
     }
+
     std::optional<KnownFile> find(FileId id) const {
         auto found = matching([&](const auto &file) { return file.header.file == id; });
         if (found.size() != 1) {
@@ -164,6 +181,7 @@ class DatabaseFiles {
         }
         return found.front();
     }
+
     std::optional<KnownFile> root_journal() const {
         auto found =
             matching([](const auto &file) { return file.header.role == FileRole::root_journal; });
@@ -178,6 +196,7 @@ class DatabaseFiles {
         }
         return found.front();
     }
+
     std::optional<KnownFile> root(UnitId unit) const {
         auto found = matching([&](const auto &file) {
             return file.header.unit == unit && file.header.role == FileRole::unit_root;
@@ -187,17 +206,20 @@ class DatabaseFiles {
         }
         return found.front();
     }
+
     std::vector<KnownFile> journals(UnitId unit) const {
         return matching([&](const auto &file) {
             return file.header.unit == unit && (file.header.role == FileRole::root_journal ||
                                                 file.header.role == FileRole::unit_journal);
         });
     }
+
     std::vector<KnownFile> segments(UnitId unit) const {
         return matching([&](const auto &file) {
             return file.header.unit == unit && file.header.role == FileRole::unit_segment;
         });
     }
+
     Completeness completeness() const noexcept {
         return std::ranges::all_of(problems_,
                                    [](const auto &problem) {
@@ -209,11 +231,13 @@ class DatabaseFiles {
     }
 };
 enum class SelectionState { selected, not_found, ambiguous, conflicted, invalid_entry_point };
+
 struct Selection {
     SelectionState state;
     std::optional<DatabaseId> database;
     std::vector<Problem> problems;
 };
+
 class DatabaseSelector {
   public:
     enum class Mode { only_database, by_id, by_stem, by_root_journal };
@@ -223,6 +247,7 @@ class DatabaseSelector {
     std::optional<DatabaseId> id_;
     std::optional<DatabaseStem> stem_;
     std::optional<files::FileName> name_;
+
     DatabaseSelector(Mode mode, std::optional<DatabaseId> id, std::optional<DatabaseStem> stem,
                      std::optional<files::FileName> name)
         : mode_(mode), id_(id), stem_(std::move(stem)), name_(std::move(name)) {}
@@ -232,22 +257,27 @@ class DatabaseSelector {
     static DatabaseSelector only_database() {
         return {Mode::only_database, {}, {}, {}};
     }
+
     static DatabaseSelector by_id(DatabaseId id) {
         return {Mode::by_id, id, {}, {}};
     }
+
     static DatabaseSelector by_stem(DatabaseStem stem) {
         return {Mode::by_stem, {}, std::move(stem), {}};
     }
+
     static DatabaseSelector by_root_journal(files::FileName name) {
         return {Mode::by_root_journal, {}, {}, std::move(name)};
     }
 };
+
 class Inventory {
     template <class> friend class Catalog;
     friend struct detail::InventoryBuilder;
     std::shared_ptr<const detail::ObservationScope> scope_;
     std::vector<DatabaseFiles> databases_;
     std::vector<Problem> unassigned_;
+
     explicit Inventory(std::shared_ptr<const detail::ObservationScope> scope)
         : scope_(std::move(scope)) {}
 
@@ -255,9 +285,11 @@ class Inventory {
     std::span<const DatabaseFiles> databases() const noexcept {
         return databases_;
     }
+
     std::span<const Problem> unassigned() const noexcept {
         return unassigned_;
     }
+
     const DatabaseFiles *database(DatabaseId id) const noexcept {
         for (const auto &item : databases_) {
             if (item.database() == id) {
@@ -266,6 +298,7 @@ class Inventory {
         }
         return nullptr;
     }
+
     Selection select(const DatabaseSelector &selector) const {
         using Mode = DatabaseSelector::Mode;
         std::vector<Problem> diagnostics = unassigned_;
@@ -329,6 +362,7 @@ class Inventory {
         return {SelectionState::selected, selected.database(), std::move(diagnostics)};
     }
 };
+
 struct ScanSelection {
     Inventory inventory;
     Selection selection;
@@ -339,9 +373,11 @@ struct InventoryBuilder {
     static void add_problem(DatabaseFiles &database, Problem problem) {
         database.problems_.push_back(std::move(problem));
     }
+
     static void sort_problems(DatabaseFiles &database) {
         std::ranges::sort(database.problems_, problem_less);
     }
+
     static void add(Inventory &inventory, KnownFile file) {
         auto found = std::ranges::find_if(inventory.databases_, [&](const auto &item) {
             return item.database_ == file.header.database;
@@ -352,6 +388,7 @@ struct InventoryBuilder {
         }
         found->files_.push_back(std::move(file));
     }
+
     static void finish(Inventory &inventory) {
         for (auto &database : inventory.databases_) {
             std::ranges::sort(database.files_, [](const auto &a, const auto &b) {
@@ -375,6 +412,7 @@ struct InventoryBuilder {
                           [](const auto &a, const auto &b) { return a.database_ < b.database_; });
         std::ranges::sort(inventory.unassigned_, problem_less);
     }
+
     static void validate(DatabaseFiles &database, const std::vector<DatabaseFiles> &all) {
         auto &problems = database.problems_;
         auto report = [&](ProblemKind kind, const std::vector<const KnownFile *> &participants) {
@@ -490,9 +528,11 @@ struct InventoryBuilder {
             if (disagreement) {
                 report(ProblemKind::parent_list_conflict, items);
             }
-            for (const auto& [working_set, candidates] : roots) {
+            for (const auto &[working_set, candidates] : roots) {
                 static_cast<void>(working_set);
-                if (candidates.size() > 1) { report(ProblemKind::role_conflict, candidates); }
+                if (candidates.size() > 1) {
+                    report(ProblemKind::role_conflict, candidates);
+                }
             }
             if (journals.size() > 1) {
                 report(ProblemKind::role_conflict, journals);

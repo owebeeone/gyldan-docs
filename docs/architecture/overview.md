@@ -35,11 +35,24 @@ YIDL-generated Python classes and gyldan.ObjectHandle
     -> compatible provider
 ```
 
-The reference provider supplies this interface for object-layer validation.
-Shared Py is being connected to it so generated-class application code can use
-native file-backed storage. That native adapter's completion and qualification
-must be read from the exact bundled source/evidence; this integration is active
-work, not a permanent split between the application model and Shared.
+Shared Py now supplies a Core Py adapter, so the same generated-class application
+interface can use native file-backed storage directly:
+
+```python
+from gyldan import ObjectHandle
+from gyldan_shared import Catalog
+
+with Catalog("./data").open(name="library") as database:
+    objects = ObjectHandle(database.get_handle("main"))
+    Book = objects.get_class("Book")
+```
+
+The reference provider continues to supply the interface for object-layer tests.
+It is selected explicitly when needed; the native path does not fall back to it.
+The adapter implementation is present in Shared Py commit `69b7cf7`. Its owner
+reports the completed captured baseline at 2,024 passes and 16 expected Windows
+creation skips. The final completion records are newer than that committed
+source; see [the evidence boundary](../releases/status.md).
 
 ## The existing low-level native route
 
@@ -55,9 +68,10 @@ gyldan-shared CLI or gyldan_shared.NativeHandle
 
 This dictionary-oriented scripting handle is a smaller interface. It supports
 concepts, records, explicit transactions, folder references and historical reads.
-Its recorded checkpoint does not establish complete Core Py provider conformance.
-Use the explicitly compatible adapter for `ObjectHandle` and folder helpers;
-do not silently substitute a memory provider for a requested native database.
+The earlier scripting checkpoint alone did not establish Core Py provider
+conformance. The later CoreHandle adapter adds that provider surface while
+retaining scripting conveniences. Use `ObjectHandle(database.get_handle("main"))`
+for application classes, queries and folder helpers.
 Low-level examples remain useful for diagnostics, CLI behavior and binding work,
 while the generated-class model is the primary application interface.
 

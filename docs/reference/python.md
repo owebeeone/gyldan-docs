@@ -4,14 +4,15 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/5fb9aa47b7e62d9e8bc88ad55d2c38ab4415e296/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/06276f31f580d49fb4b6b7615a1f2b745caafc7d/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/21265f215dc85935001524e41fa79b1bc69fc6b3/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/21265f215dc85935001524e41fa79b1bc69fc6b3/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/21265f215dc85935001524e41fa79b1bc69fc6b3/src/gyldan_shared/_logging.py).
+Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/5fb9aa47b7e62d9e8bc88ad55d2c38ab4415e296/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/77647844ef923bd1fca20f6052f9ab0f745b6f0e/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/core_provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/core_provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/_logging.py).
 
 ## Choose the interface
 
 Use generated classes through `gyldan.ObjectHandle` for ordinary application
-code. Core Py defines the provider contract; the reference backend supplies its
-currently executable tutorial path. The native Shared adapter is in progress
-and will connect that same object-facing application surface when qualified.
+code. Core Py defines the provider contract; native Shared's `CoreHandle` now
+implements it. Open a database session, then construct
+`ObjectHandle(database.get_handle("main"))` for generated classes, queries,
+transactions, folders and captured historical views.
 
 The pinned `gyldan_shared` source additionally exposes a lower-level scripting
 subset using plain dictionaries and tagged values. Its signatures are recorded
@@ -19,16 +20,16 @@ later on this page so existing scripts and CLI behavior remain reproducible.
 ## YIDL-generated objects and Core Py contracts
 
 Application examples lead with YIDL-generated Python classes, typed object
-properties, collections and queries through `gyldan.ObjectHandle`. The executable
-examples currently select `gyldan_testing.MemoryStorage` explicitly, so they can
-exercise that complete provider contract without implying native integration
-qualification.
+properties, collections and queries through `gyldan.ObjectHandle`. Native Shared
+sessions now supply the complete first-build Core Py provider through
+`ObjectHandle(database.get_handle("main"))`. The separate reference backend remains
+useful when a tutorial explicitly selects `gyldan_testing.MemoryStorage`.
 
-The SharedPy Core Py adapter is actively being connected. The intended native
-application shape is `ObjectHandle(database.get_handle("main"))`; it is an
-integration target, not a validated claim for the pinned native source below.
-Check the release capability record before using that path. The source snapshot
-also preserves the lower-level NativeHandle scripting interface separately.
+The captured native provider baseline is qualified; [source and evidence
+details](sources.md) distinguish its 2,024 passing cases and expected Windows
+creation skips from later Windows directory changes. The lower-level
+NativeHandle scripting conveniences remain available through CoreHandle for
+existing scripts and the CLI.
 
 Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/5fb9aa47b7e62d9e8bc88ad55d2c38ab4415e296/src/gyldan/objects.py).
 
@@ -46,7 +47,7 @@ Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python
 | `create_handle(mode, *, parents=())` | See the owner contract for provider obligations and errors. |
 | `define(declaration, *, name=None)` | Create/check a concept from class annotations in the caller's transaction. |
 
-Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/06276f31f580d49fb4b6b7615a1f2b745caafc7d/src/gyldan_core/interfaces.py).
+Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/77647844ef923bd1fca20f6052f9ab0f745b6f0e/src/gyldan_core/interfaces.py).
 
 ### `ConceptInstance`
 
@@ -127,12 +128,11 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 | `get_handle(key: str)` | See the owner contract for provider obligations and errors. |
 | `transaction_outcome(handle_uuid: str, transaction_uuid: str)` | See the owner contract for provider obligations and errors. |
 
-## Native Shared scripting: pinned lower-level interface
+## Native Shared provider and session interfaces
 
 `gyldan_shared.Catalog` opens real file-backed databases. At this pinned revision,
-`NativeDatabaseSession.get_handle()` returns the scripting `NativeHandle`; that
-snapshot is not yet the complete Core Py adapter. This boundary is revision-
-specific and does not preclude the adapter work described above.
+`NativeDatabaseSession.get_handle()` returns `CoreHandle`, which implements the
+Core Py handle protocol and retains NativeHandle's scripting conveniences.
 
 ## Catalog and session ownership
 
@@ -143,16 +143,20 @@ managers close sessions. Retaining a handle keeps its Python database wrapper
 alive, but explicit session close invalidates model access.
 
 Native blocking operations release the GIL. The plugin owns the native database
-and logging lifetimes; it does not substitute a memory provider. Creation keeps
-the Files capability restrictions, including the current Windows durable
-recursive-directory refusal.
+and logging lifetimes; it does not substitute a memory provider. Creation follows
+Files capabilities: the captured provider baseline has expected Windows creation
+skips. Fresh Windows creation requires a separately qualified NTFS build;
+ReFS and unqualified routes refuse. See [platform capabilities](../operations/platforms.md).
 
 ## `NativeDatabaseSession`
 
 | Member | Contract |
 | --- | --- |
 | `database_id()` | Delegates to the native session/provider; native errors propagate. |
-| `get_handle(name='main')` | Obtain a native scripting view by root label (default `main`) or an existing child UUID. |
+| `database_identity()` | Delegates to the native session/provider; native errors propagate. |
+| `is_read_only()` | Delegates to the native session/provider; native errors propagate. |
+| `transaction_outcome(handle_uuid, transaction_uuid)` | Delegates to the native session/provider; native errors propagate. |
+| `get_handle(name='main')` | Obtain CoreHandle, a Core Py provider, by root label (default `main`) or an existing child UUID; pass it to ObjectHandle for generated classes. |
 | `logging_control()` | Delegates to the native session/provider; native errors propagate. |
 | `is_closed()` | Delegates to the native session/provider; native errors propagate. |
 | `close()` | Delegates to the native session/provider; native errors propagate. |
@@ -177,9 +181,93 @@ Create through Shared; preserve native durability/capability refusals.
 | `create(name, **options)` | Delegates to the native session/provider; native errors propagate. |
 | `open(database_id=None, **options)` | Delegates to the native session/provider; native errors propagate. |
 
+## `CoreHandle`
+
+The native implementation of the Core Py Handle interface. `database.get_handle(name="main")` returns this object. It additionally inherits the scripting helpers listed under NativeHandle.
+
+| Member | Contract |
+| --- | --- |
+| `database_identity()` | Delegates to the native session/provider; native errors propagate. |
+| `in_transaction()` | Delegates to the native session/provider; native errors propagate. |
+| `is_fixed()` | Delegates to the native session/provider; native errors propagate. |
+| `is_closed()` | Delegates to the native session/provider; native errors propagate. |
+| `get_id()` | Delegates to the native session/provider; native errors propagate. |
+| `get_version()` | Delegates to the native session/provider; native errors propagate. |
+| `close()` | Delegates to the native session/provider; native errors propagate. |
+| `start_transaction()` | Delegates to the native session/provider; native errors propagate. |
+| `commit()` | Return this attempt's acknowledged change and update `last_commit`. |
+| `rollback()` | Abandon the open transaction; does not delete earlier committed changes. |
+| `at(version)` | Read-only historical view, not a destructive restore. |
+| `snapshot(*, committed=False)` | Delegates to the native session/provider; native errors propagate. |
+| `concept_is_a(concept_id, ancestor_id)` | Delegates to the native session/provider; native errors propagate. |
+| `get_instance(instance_id)` | Delegates to the native session/provider; native errors propagate. |
+| `get_concept(concept_name)` | Delegates to the native session/provider; native errors propagate. |
+| `get_concept_instance(concept_name, instance_id, *, include_derived=False)` | Delegates to the native session/provider; native errors propagate. |
+| `instances_of(concept_id)` | Delegates to the native session/provider; native errors propagate. |
+| `find(concept_id, condition)` | Delegates to the native session/provider; native errors propagate. |
+| `describe_instance(instance_id)` | Delegates to the native session/provider; native errors propagate. |
+| `schema(concept_id)` | Delegates to the native session/provider; native errors propagate. |
+| `reading(instance_id, property_name, key=None, *, cached=None, entries=False, committed=False)` | Delegates to the native session/provider; native errors propagate. |
+| `get_store_property(property_name)` | Delegates to the native session/provider; native errors propagate. |
+| `get_keyed_property(property_name, property_instance_id)` | Delegates to the native session/provider; native errors propagate. |
+| `set_store_property(property_name, value)` | Delegates to the native session/provider; native errors propagate. |
+| `set_keyed_store_property(property_name, key, value)` | Delegates to the native session/provider; native errors propagate. |
+| `get_parent_ids()` | Delegates to the native session/provider; native errors propagate. |
+| `iterator()` | Delegates to the native session/provider; native errors propagate. |
+| `create_handle(mode, *, parents=())` | Delegates to the native session/provider; native errors propagate. |
+| `merge(*, parent=None)` | Delegates to the native session/provider; native errors propagate. |
+| `merge_to_parent(keys, *, parent=None)` | Delegates to the native session/provider; native errors propagate. |
+| `history(instance_id, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
+| `last_change_number(instance_id, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
+| `previous(instance_id, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
+| `record_at(instance_id, version)` | Delegates to the native session/provider; native errors propagate. |
+| `changed_properties(change)` | Delegates to the native session/provider; native errors propagate. |
+| `last_property_change(property, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
+| `iterator_for(properties, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
+
+## `NativeInstance`
+
+| Member | Contract |
+| --- | --- |
+| `get_handle()` | Return this instance's owning CoreHandle/view. |
+| `get_instance_id()` | Delegates to the native session/provider; native errors propagate. |
+| `get_concept_id()` | Delegates to the native session/provider; native errors propagate. |
+| `get_concept_name()` | Delegates to the native session/provider; native errors propagate. |
+| `get_property_definitions()` | Delegates to the native session/provider; native errors propagate. |
+| `get_own_property_definitions()` | Delegates to the native session/provider; native errors propagate. |
+| `get_property_definition(property_name)` | Delegates to the native session/provider; native errors propagate. |
+| `define_property(name, property_type, required, default=None)` | Delegates to the native session/provider; native errors propagate. |
+| `use_property(property_id)` | Delegates to the native session/provider; native errors propagate. |
+| `create_instance()` | Delegates to the native session/provider; native errors propagate. |
+| `get_concept_builder(concept_name)` | Delegates to the native session/provider; native errors propagate. |
+| `get_property_or(property_name, default=None)` | Delegates to the native session/provider; native errors propagate. |
+| `get_property(property_name)` | Delegates to the native session/provider; native errors propagate. |
+| `get_keyed_property(property_name, property_instance_id)` | Delegates to the native session/provider; native errors propagate. |
+| `get_property_keys(property_name)` | Delegates to the native session/provider; native errors propagate. |
+| `set_property(property_name, value)` | Delegates to the native session/provider; native errors propagate. |
+| `set_keyed_property(property_name, property_instance_id, value)` | Delegates to the native session/provider; native errors propagate. |
+| `remove_property(property_name)` | Delegates to the native session/provider; native errors propagate. |
+| `remove_keyed_property(property_name, key)` | Delegates to the native session/provider; native errors propagate. |
+
+## `NativeBuilder`
+
+| Member | Contract |
+| --- | --- |
+| `get_concept_name()` | Delegates to the native session/provider; native errors propagate. |
+| `set_property(property_name, value)` | Delegates to the native session/provider; native errors propagate. |
+| `set_keyed_property(property_name, property_instance_id, value)` | Delegates to the native session/provider; native errors propagate. |
+| `build()` | Delegates to the native session/provider; native errors propagate. |
+
+## `NativeQueryCursor`
+
+| Member | Contract |
+| --- | --- |
+| `__iter__()` | Delegates to the native session/provider; native errors propagate. |
+| `metadata(instance)` | Delegates to the native session/provider; native errors propagate. |
+
 ## `NativeHandle`
 
-Obtain this object through `database.get_handle(name="main")`; do not construct a native capsule yourself. `last_commit` starts as `None` and records this wrapper's last successful commit acknowledgment.
+These lower-level scripting conveniences are inherited by CoreHandle. Applications normally use generated objects through ObjectHandle. Do not construct a native capsule yourself. `last_commit` starts as `None` and records this wrapper's last successful commit acknowledgment.
 
 | Member | Contract |
 | --- | --- |

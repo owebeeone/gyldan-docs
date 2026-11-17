@@ -42,16 +42,19 @@ enum class ReaderFault {
     inconsistent_status
 };
 enum class ObservationFault { wrong_catalog };
+
 template <class Fault> class ContractError : public std::logic_error {
     Fault fault_;
 
   public:
     explicit ContractError(Fault fault)
         : std::logic_error("catalog contract violation"), fault_(fault) {}
+
     Fault fault() const noexcept {
         return fault_;
     }
 };
+
 using InvalidHeaderArgument = ContractError<HeaderArgumentFault>;
 using InvalidName = ContractError<NameFault>;
 using RegistryError = ContractError<RegistryFault>;
@@ -60,6 +63,7 @@ using InvalidObservation = ContractError<ObservationFault>;
 
 template <class Domain> class Identity {
     base::Uuid value_;
+
     explicit Identity(base::Uuid value) : value_(value) {}
 
   public:
@@ -69,9 +73,11 @@ template <class Domain> class Identity {
         }
         return Identity(value);
     }
+
     base::Uuid uuid() const noexcept {
         return value_;
     }
+
     friend auto operator<=>(const Identity &, const Identity &) = default;
 };
 using DatabaseId = Identity<struct DatabaseDomain>;
@@ -82,7 +88,9 @@ using WorkingSetId = Identity<struct WorkingSetDomain>;
 template <class Domain, base::UnsignedRepresentation R>
 class Quantity : public base::TypedNumber<Quantity<Domain, R>, R> {
     friend struct base::NumberAccess;
+
     explicit constexpr Quantity(R value) : base::TypedNumber<Quantity<Domain, R>, R>(value) {}
+
     static constexpr Quantity from_representation(R value) noexcept {
         return Quantity(value);
     }
@@ -103,45 +111,58 @@ using ExtensionType = Quantity<struct ExtensionTypeDomain, std::uint16_t>;
 using KindDiagnosticCode = Quantity<struct KindDiagnosticDomain, std::uint64_t>;
 
 using KindBytes = std::array<std::uint8_t, 8>;
+
 class FileKind {
     KindBytes bytes_;
+
     explicit constexpr FileKind(KindBytes bytes) : bytes_(bytes) {}
 
   public:
     static constexpr FileKind journal() {
         return FileKind({'j', 'o', 'u', 'r', 'n', 'a', 'l', ' '});
     }
+
     static constexpr FileKind segment() {
         return FileKind({'s', 'e', 'g', 'm', 'e', 'n', 't', ' '});
     }
+
     static constexpr FileKind root() {
         return FileKind({'r', 'o', 'o', 't', ' ', ' ', ' ', ' '});
     }
+
     static constexpr FileKind from_bytes(KindBytes bytes) {
         return FileKind(bytes);
     }
+
     constexpr const KindBytes &bytes() const noexcept {
         return bytes_;
     }
+
     friend auto operator<=>(const FileKind &, const FileKind &) = default;
 };
+
 struct FormatVersion {
     MajorVersion major;
     MinorVersion minor;
     friend auto operator<=>(const FormatVersion &, const FormatVersion &) = default;
 };
+
 struct CommonVersion {
     MajorVersion major;
     MinorVersion minor;
+
     static constexpr CommonVersion current() {
         return {MajorVersion::of(1), MinorVersion::of(0)};
     }
+
     friend auto operator<=>(const CommonVersion &, const CommonVersion &) = default;
 };
 enum class FileRole { root_journal = 1, unit_journal = 2, unit_root = 3, unit_segment = 4 };
+
 class Coordinates {
     std::optional<WorkingSetId> set_;
     std::optional<SegmentNumber> segment_;
+
     Coordinates(std::optional<WorkingSetId> set, std::optional<SegmentNumber> segment)
         : set_(set), segment_(segment) {}
 
@@ -149,25 +170,32 @@ class Coordinates {
     static Coordinates none() {
         return {{}, {}};
     }
+
     static Coordinates root(WorkingSetId set) {
         return {set, {}};
     }
+
     static Coordinates segment(WorkingSetId set, SegmentNumber number) {
         return {set, number};
     }
+
     std::optional<WorkingSetId> working_set() const noexcept {
         return set_;
     }
+
     std::optional<SegmentNumber> segment_number() const noexcept {
         return segment_;
     }
+
     friend bool operator==(const Coordinates &, const Coordinates &) = default;
 };
+
 struct Extension {
     ExtensionType type;
     base::Bytes value;
     friend bool operator==(const Extension &, const Extension &) = default;
 };
+
 struct CommonHeader {
     FileKind kind;
     FormatVersion version;
@@ -181,10 +209,12 @@ struct CommonHeader {
     std::vector<Extension> extensions;
     friend bool operator==(const CommonHeader &, const CommonHeader &) = default;
 };
+
 struct ByteRange {
     base::ByteOffset from;
     base::ByteCount count;
 };
+
 struct HeaderLayout {
     ByteRange common;
     ByteRange kind;
@@ -234,6 +264,7 @@ enum class ExtensionFault {
     unsupported_flags,
     nonzero_padding
 };
+
 struct HeaderDetail {
     HeaderField field;
     std::optional<base::ByteOffset> offset;
@@ -241,16 +272,19 @@ struct HeaderDetail {
     std::optional<VersionDomain> version;
     std::optional<ExtensionFault> extension;
 };
+
 struct HeaderRead {
     HeaderCheck check;
     std::optional<HeaderDetail> detail;
     std::optional<CommonHeader> header;
     std::optional<HeaderLayout> layout;
 };
+
 struct EncodedHeader {
     base::Bytes bytes;
     HeaderLayout layout;
 };
+
 namespace detail {
 inline constexpr std::array<std::uint8_t, 8> signature{0x89, 0x47, 0x59, 0x4c,
                                                        0x0d, 0x0a, 0x1a, 0x0a};
@@ -261,12 +295,15 @@ inline constexpr std::size_t maximum_header = 65536;
 inline constexpr std::size_t uuid_size = 16;
 inline constexpr std::size_t alignment = 8;
 inline constexpr std::size_t checksum_size = 4;
+
 inline constexpr std::size_t aligned(std::size_t size) noexcept {
     return (size + 7) & ~std::size_t{7};
 }
+
 template <class N> constexpr auto raw(N number) {
     return base::NumberAccess::raw(number);
 }
+
 inline std::uint64_t get(base::ByteView bytes, std::size_t at, std::size_t width) {
     std::uint64_t value = 0;
     for (std::size_t n = 0; n < width; ++n) {
@@ -274,26 +311,31 @@ inline std::uint64_t get(base::ByteView bytes, std::size_t at, std::size_t width
     }
     return value;
 }
+
 inline void put(base::Bytes &bytes, std::size_t at, std::size_t width, std::uint64_t value) {
     for (std::size_t n = width; n != 0; --n) {
         bytes[at + n - 1] = static_cast<std::uint8_t>(value & 0xff);
         value >>= 8;
     }
 }
+
 inline base::Uuid uuid_at(base::ByteView bytes, std::size_t at) {
     base::Uuid::Bytes value{};
     std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(at), uuid_size, value.begin());
     return base::Uuid::from_bytes(value);
 }
+
 inline void put_uuid(base::Bytes &bytes, std::size_t at, base::Uuid value) {
     std::copy(value.bytes().begin(), value.bytes().end(),
               bytes.begin() + static_cast<std::ptrdiff_t>(at));
 }
+
 inline HeaderLayout layout(std::size_t common, std::size_t total) {
     return {{base::ByteOffset::zero(), base::ByteCount::bytes(common)},
             {base::ByteOffset::at(common), base::ByteCount::bytes(total - common)},
             base::ByteOffset::at(total)};
 }
+
 inline HeaderRead fail(HeaderCheck check, HeaderField field, std::size_t offset,
                        std::optional<VersionDomain> version = {},
                        std::optional<ParentIndex> parent = {},
@@ -303,18 +345,22 @@ inline HeaderRead fail(HeaderCheck check, HeaderField field, std::size_t offset,
             {},
             {}};
 }
+
 inline std::vector<UnitId> normalized(std::vector<UnitId> parents) {
     std::ranges::sort(parents);
     parents.erase(std::unique(parents.begin(), parents.end()), parents.end());
     return parents;
 }
 } // namespace detail
+
 inline constexpr base::ByteCount fixed_prefix_size() noexcept {
     return base::ByteCount::bytes(detail::prefix_size);
 }
+
 inline constexpr base::ByteCount smallest_common_header() noexcept {
     return base::ByteCount::bytes(detail::minimum_common);
 }
+
 inline constexpr base::ByteCount largest_header() noexcept {
     return base::ByteCount::bytes(detail::maximum_header);
 }

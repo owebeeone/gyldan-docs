@@ -51,16 +51,16 @@ constexpr std::optional<std::uint8_t> hex_value(char character) noexcept {
     return std::nullopt;
 }
 
-}  // namespace detail
+} // namespace detail
 
 class Uuid {
-public:
+  public:
     using Bytes = std::array<std::uint8_t, detail::uuid_bytes>;
 
     // The nil UUID.
     constexpr Uuid() noexcept = default;
 
-    static constexpr Uuid from_bytes(const Bytes& bytes) noexcept {
+    static constexpr Uuid from_bytes(const Bytes &bytes) noexcept {
         Uuid uuid;
         uuid.bytes_ = bytes;
         return uuid;
@@ -96,9 +96,13 @@ public:
         return from_bytes(bytes);
     }
 
-    constexpr const Bytes& bytes() const noexcept { return bytes_; }
+    constexpr const Bytes &bytes() const noexcept {
+        return bytes_;
+    }
 
-    constexpr bool is_nil() const noexcept { return bytes_ == Bytes{}; }
+    constexpr bool is_nil() const noexcept {
+        return bytes_ == Bytes{};
+    }
 
     // The text form, always in lowercase.
     std::string text() const {
@@ -114,12 +118,13 @@ public:
         return text;
     }
 
-    friend constexpr bool operator==(const Uuid&, const Uuid&) noexcept = default;
+    friend constexpr bool operator==(const Uuid &, const Uuid &) noexcept = default;
 
     // The order of the bytes.
-    friend constexpr std::strong_ordering operator<=>(const Uuid&, const Uuid&) noexcept = default;
+    friend constexpr std::strong_ordering operator<=>(const Uuid &,
+                                                      const Uuid &) noexcept = default;
 
-private:
+  private:
     Bytes bytes_{};
 };
 
@@ -127,13 +132,12 @@ static_assert(sizeof(Uuid) == detail::uuid_bytes && alignof(Uuid) == 1, "BASE-25
 static_assert(std::is_trivially_copyable_v<Uuid> && std::is_standard_layout_v<Uuid>, "BASE-25");
 static_assert(std::has_unique_object_representations_v<Uuid>, "BASE-25: no padding");
 
-}  // namespace gyldan::base
+} // namespace gyldan::base
 
 // A hash over all sixteen bytes; equal UUIDs hash equally. It is not a stored
 // format, and nothing may order stored data by it.
-template<>
-struct std::hash<gyldan::base::Uuid> {
-    std::size_t operator()(const gyldan::base::Uuid& uuid) const noexcept {
+template <> struct std::hash<gyldan::base::Uuid> {
+    std::size_t operator()(const gyldan::base::Uuid &uuid) const noexcept {
         // FNV-1a, 64-bit.
         constexpr std::uint64_t offset_basis = 0xcbf29ce484222325;
         constexpr std::uint64_t prime = 0x100000001b3;

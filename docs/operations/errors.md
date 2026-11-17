@@ -28,18 +28,21 @@ Core Py defines named classes such as `NotThere`, `NotAcceptable`, `NotAllowed`,
 Providers supporting that full contract preserve machine-readable reasons and
 failure context.
 
-The bundled low-level `gyldan_shared.NativeHandle` scripting checkpoint does not
-qualify that complete provider. Its model errors may reach Python as
-`RuntimeError` or `ValueError`; do not assume every native C++ refusal has the
-full Core Py exception shape. Shared Py is being connected to the generated
-object model through a compatible Core Py adapter; consult that adapter's exact
-version and evidence before relying on its typed failure mapping. The plugin
-does preserve native catalog refusal reasons and original Files I/O/capability
-details on the surfaces it binds.
+Shared Py's CoreHandle adapter now connects the native provider to ObjectHandle
+and the generated object model. The captured baseline exercises Core Py
+conformance and preserves typed journal staging/unknown-outcome classification
+and cleanup diagnostics. Earlier dictionary-only scripting checkpoints may
+instead expose model errors as `RuntimeError` or `ValueError`; use the installed
+adapter's version and evidence when depending on typed mappings.
+
+The provider baseline does not inject an actual UnitFiles append failure.
+Successful contract/mapping tests do not establish every native failure path.
+The plugin preserves native catalog refusal reasons and original Files
+I/O/capability details on its bound surfaces.
 
 For a native `OSError`, retain `errno`, `filename`, and, where present,
 `operation`, `native_category` and `unsupported_capability`. For example,
-Windows creation can expose `operation == "sync_folder"` and
+An unsupported Windows creation route can expose `operation == "sync_folder"` and
 `unsupported_capability == True`. Retrying the same unsupported operation will
 not provision the missing capability.
 

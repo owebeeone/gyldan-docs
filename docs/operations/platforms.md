@@ -27,23 +27,54 @@ artifacts does not imply an independent primary compilation on that filesystem.
 
 ## Windows database creation
 
-Files currently refuses the durable recursive-directory operation needed by
-native creation on Windows. The Python exception can expose:
+The completed Core Py provider baseline still refused the durable recursive-
+directory operation needed by Windows fresh creation. Those are the baseline's
+sixteen expected skips; they are not evidence of successful fresh creation.
+
+A newer Files implementation has separate local acceptance on local NTFS.
+It qualifies the actual directory handle/identity and required synchronization
+operation without changing Shared's model, journal format or durability contract.
+Its expanded GCI qualification is ongoing and must be read separately from the
+2,024-pass provider baseline.
+
+ReFS and unqualified Windows routes, including unqualified remote routes, retain
+the strict refusal. An unsupported route can expose:
 
 ```text
 operation == "sync_folder"
 unsupported_capability == True
 ```
 
-Creating a directory by hand does not establish the missing durability
-capability. The plugin does not weaken the requirement or silently substitute
-Memory. Windows opening and model operations on an existing compatible native
-database are a separate, exercised surface.
+Creating a directory by hand does not establish a missing capability. The plugin
+does not weaken the requirement or silently substitute Memory. Windows opening
+and model operations on an existing compatible native database are a separate,
+exercised surface.
 
-For a new database, use a supported Linux/macOS creation environment. Do not
-infer a general cross-machine database-copy or live-sharing procedure from that
-advice; file transport, consistency and compatibility require their own verified
-operational procedure.
+Before fresh creation, identify the installed build and actual filesystem. Do
+not infer that a newer local NTFS result enables ReFS, remote Windows storage or
+every directory permission configuration. Linux/macOS creation also requires
+the provider's supported native capabilities. Database transport and live sharing
+require their own verified procedures.
+
+## Live-history resource budget
+
+Retained transaction views can pin distinct mapped contexts, with repeated
+descriptors for the same physical file. Long live histories therefore need a
+suitable process open-file budget. A Mac diagnostic reached 1,054 descriptors
+in a 350-step, seven-layer workload, then returned to its initial three on
+explicit close while handles were still retained.
+
+The completed Mac/Pi qualification workers inherited an 8,192-descriptor limit.
+That setting belongs to those test processes. Gyldan does not silently change an
+application's resource limit, and this workload is not accepted at the Mac
+shell's default 256 limit. Descriptor sharing across historical contexts remains
+a separate scaling improvement.
+
+Close sessions explicitly when their work is finished. The qualified close path
+revokes native handle/cursor/history payloads and releases resources even while
+Python facades remain referenced; it does not depend on garbage collection.
+Repeated-reopen tests bound resource counts relative to their starting point,
+rather than asserting an unmeasured literal zero delta.
 
 ## Filesystem and process behavior
 

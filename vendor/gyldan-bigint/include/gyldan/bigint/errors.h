@@ -11,26 +11,29 @@ namespace gyldan::bigint {
 
 // Why decimal text was refused (BIGINT-6).
 enum class DecimalFault {
-    missing_digits,     // the text is empty, or is only its sign
-    invalid_character,  // a character after the optional sign is not an ASCII digit
+    missing_digits,    // the text is empty, or is only its sign
+    invalid_character, // a character after the optional sign is not an ASCII digit
 };
 
 // Why a double was refused (BIGINT-5).
 enum class DoubleFault {
-    not_a_number,  // NaN
-    infinite,      // either infinity
-    fractional,    // a finite value with a nonzero fractional part
+    not_a_number, // NaN
+    infinite,     // either infinity
+    fractional,   // a finite value with a nonzero fractional part
 };
 
 // Decimal text that BigInt::parse refused.
 class InvalidDecimal : public std::invalid_argument {
-public:
-    explicit InvalidDecimal(DecimalFault reason) : std::invalid_argument(describe(reason)), reason_(reason) {}
+  public:
+    explicit InvalidDecimal(DecimalFault reason)
+        : std::invalid_argument(describe(reason)), reason_(reason) {}
 
-    DecimalFault reason() const noexcept { return reason_; }
+    DecimalFault reason() const noexcept {
+        return reason_;
+    }
 
-private:
-    static const char* describe(DecimalFault reason) noexcept {
+  private:
+    static const char *describe(DecimalFault reason) noexcept {
         switch (reason) {
         case DecimalFault::missing_digits: {
             return "decimal text for a BigInt needs at least one digit";
@@ -47,13 +50,16 @@ private:
 
 // A double that BigInt::from_double refused.
 class InvalidDouble : public std::domain_error {
-public:
-    explicit InvalidDouble(DoubleFault reason) : std::domain_error(describe(reason)), reason_(reason) {}
+  public:
+    explicit InvalidDouble(DoubleFault reason)
+        : std::domain_error(describe(reason)), reason_(reason) {}
 
-    DoubleFault reason() const noexcept { return reason_; }
+    DoubleFault reason() const noexcept {
+        return reason_;
+    }
 
-private:
-    static const char* describe(DoubleFault reason) noexcept {
+  private:
+    static const char *describe(DoubleFault reason) noexcept {
         switch (reason) {
         case DoubleFault::not_a_number: {
             return "a BigInt cannot be made from NaN";
@@ -71,4 +77,4 @@ private:
     DoubleFault reason_;
 };
 
-}  // namespace gyldan::bigint
+} // namespace gyldan::bigint

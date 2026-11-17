@@ -2,8 +2,9 @@
 
 | Interface | Useful for | Present boundary |
 | --- | --- | --- |
-| `gyldan.ObjectHandle` | YIDL-generated Python classes, attributes, query expressions, collections and `gyldan.folders` | Primary application interface over a compatible Core Py provider; Shared's complete adapter is being connected |
-| `gyldan_shared.Catalog` and checkpoint `NativeHandle` | Native file-backed database creation/opening and lower-level dictionary operations | The bundled scripting checkpoint predates the complete Core Py adapter |
+| `gyldan.ObjectHandle` | YIDL-generated Python classes, attributes, query expressions, collections and `gyldan.folders` | Primary application interface; wrap Shared's native Core Py handle with `ObjectHandle(database.get_handle("main"))` |
+| `gyldan_shared.Catalog` | Native file-backed database creation/opening | Sessions implement Core Py storage and return compatible `CoreHandle` objects |
+| `gyldan_shared.NativeHandle` | Lower-level dictionary scripting | Retained compatibility facade; use the object layer for generated classes |
 | `gyldan-shared` | Native catalog and record operations from a terminal or scripts | JSON-oriented commands; no general query-expression, child-creation or merge commands |
 | C++ Core/Engine | Embedding the model, provider integration and full lower-level operations | Use the exact public package interfaces and owner requirements |
 | C++ Memory | A heap-backed database using Engine | No disk durability or native crash-recovery guarantee |
@@ -15,16 +16,33 @@
 from gyldan_shared import Catalog
 
 with Catalog("./data").open(name="library") as database:
-    handle = database.get_handle()
+    handle = database.get_handle("main")
     print(handle.records("concept"))
 ```
 
-The bundled checkpoint's `NativeHandle.record()` returns plain dictionaries
-with explicit reference and bigint tags. It is the low-level scripting surface,
-documented separately from the application-facing generated classes. Its folder
-helpers create ordinary FolderEntry/Folder concepts and keyed references.
+The compatibility scripting methods return plain dictionaries with explicit
+reference and bigint tags. This surface is documented separately from the
+application-facing generated classes. Its folder helpers create ordinary
+FolderEntry/Folder concepts and keyed references.
 
 ## Generated objects
+
+```python
+from gyldan import ObjectHandle
+from gyldan_shared import Catalog
+
+with Catalog("./data").open(name="library") as database:
+    handle = ObjectHandle(database.get_handle("main"))
+    Book = handle.get_class("Book")
+```
+
+The [Library tutorial](tutorials/library.md) uses this native connection and
+verifies persisted data after reopening. The Core Py adapter baseline has
+completed its platform qualification; see [status](releases/status.md) for
+the exact evidence and Windows creation boundary.
+
+For an isolated in-memory example, install `gyldan-test-py` and explicitly select
+its reference provider:
 
 ```python
 from gyldan import ObjectHandle
@@ -33,17 +51,8 @@ from gyldan_testing import MemoryStorage
 handle = ObjectHandle(MemoryStorage().get_handle("example"))
 ```
 
-The [Library tutorial](tutorials/library.md) and
-[object-layer guide](tutorials/object-layer.md) use this verified provider
-explicitly. They require `gyldan-python` and `gyldan-test-py` in addition to Core
-Py. The reference provider is intentionally in memory.
-
-The intended native connection is `ObjectHandle(database.get_handle("main"))`
-once that Shared database and handle implement the compatible Core Py protocols.
-The current bundled Shared scripting checkpoint is not that adapter. Promote
-the native connection into runnable examples when the binding owner's exact
-source passes its Core Py/object-layer conformance and example tests. Do not
-claim native persistence by substituting `MemoryStorage` automatically.
+The [object-layer guide](tutorials/object-layer.md) includes this option. It
+does not persist data after the reference storage is discarded.
 
 ## Folders and directories
 

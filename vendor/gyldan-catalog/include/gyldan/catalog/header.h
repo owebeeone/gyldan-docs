@@ -43,11 +43,13 @@ inline HeaderRead prefix_check(base::ByteView bytes, const KindRegistry &registr
     }
     return {HeaderCheck::good, {}, {}, {}};
 }
+
 inline bool zeroes(base::ByteView bytes, std::size_t first, std::size_t last) {
     return std::all_of(bytes.begin() + static_cast<std::ptrdiff_t>(first),
                        bytes.begin() + static_cast<std::ptrdiff_t>(last),
                        [](auto byte) { return byte == 0; });
 }
+
 inline std::size_t role_size(FileRole role) {
     if (role == FileRole::unit_root) {
         return uuid_size;
@@ -57,6 +59,7 @@ inline std::size_t role_size(FileRole role) {
     }
     return 0;
 }
+
 inline bool role_agrees(FileKind kind, FileRole role) {
     return ((role == FileRole::root_journal || role == FileRole::unit_journal) &&
             kind == FileKind::journal()) ||
@@ -71,9 +74,12 @@ struct HeaderProbe {
     HeaderRead result;
     std::optional<base::ByteCount> required;
 };
-inline HeaderProbe probe_header(base::ByteView prefix, const KindRegistry& registry) {
+
+inline HeaderProbe probe_header(base::ByteView prefix, const KindRegistry &registry) {
     auto result = detail::prefix_check(prefix, registry);
-    if (result.check != HeaderCheck::good) { return {std::move(result), {}}; }
+    if (result.check != HeaderCheck::good) {
+        return {std::move(result), {}};
+    }
     return {std::move(result), base::ByteCount::bytes(detail::get(prefix, 20, 4))};
 }
 

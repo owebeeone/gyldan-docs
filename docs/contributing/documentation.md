@@ -26,9 +26,11 @@ belong in the steps for adding a Book unless the user must act on it.
 Most application examples should use YIDL-generated classes through
 `gyldan.ObjectHandle` and an explicitly compatible provider. State which
 package/provider the example uses and how it is installed. Shared Py's native
-Core Py adapter is being connected to this application model; describe its
-current source and qualification rather than freezing an old limitation into
-permanent product guidance.
+Core Py adapter now supports this application model through
+`ObjectHandle(database.get_handle("main"))`. Describe its exact source and
+qualification rather than freezing the older scripting-only limitation into
+permanent product guidance. Keep later native capability changes separate from
+the captured provider baseline's evidence.
 
 Use dictionary-oriented `NativeHandle` examples for low-level native operations,
 CLI behavior or binding work, and label that scope. They must not call methods

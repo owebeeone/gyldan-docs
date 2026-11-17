@@ -4,7 +4,7 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-shared-py: src/gyldan_shared/cli.py](https://github.com/owebeeone/gyldan-shared-py/blob/21265f215dc85935001524e41fa79b1bc69fc6b3/src/gyldan_shared/cli.py).
+Source: [gyldan-shared-py: src/gyldan_shared/cli.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/cli.py).
 
 The wheel installs `gyldan-shared`; `python -m gyldan_shared` is equivalent.
 Global options precede the command. These signatures/options are generated
@@ -200,7 +200,9 @@ bigints use `{"$bigint": "decimal text"}`. File inputs are UTF-8 JSON objects.
 Duplicate fields and nonstandard NaN/Infinity values in schema/data input are
 refused. `--limit` bounds output; current pagination still scans identities.
 
-Creation preserves native capability refusals, including the Windows durable
-recursive-directory limit. No force flag substitutes an in-memory database.
+Creation preserves native capability refusals. Fresh Windows creation requires
+a separately qualified NTFS build; ReFS and unqualified routes refuse. The
+captured provider baseline records expected Windows creation skips. See
+[platform capabilities](../operations/platforms.md). No force flag substitutes an in-memory database.
 Complete instance deletion, bulk imports, general query expressions, child/merge
 commands and destructive restore are not exposed by this CLI.

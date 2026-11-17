@@ -55,8 +55,9 @@ returns instances of those generated classes. Persisted UUIDs are available
 through `gyldan.instance_id` when an identity must cross an application boundary.
 
 See the [Library tutorial](../tutorials/library.md) for this primary Python
-workflow. Provider selection is explicit; its reference example does not claim
-to be a native persistent session.
+workflow. Its Shared route connects ObjectHandle to the native Core Py provider
+and verifies persistence after reopening; its optional reference route is
+explicitly selected and creates no native files.
 
 ## Native scripting representation
 
@@ -69,10 +70,11 @@ to be a native persistent session.
 }
 ```
 
-The native Python/CLI interface uses this plain dictionary shape. The separate
-generated object layer exposes schema-backed classes and attributes over the
-Core Py provider contract. These are different interfaces to the model; the
-current native scripting subset is not the full generated-object provider.
+The native CLI and lower-level scripting methods use this plain dictionary
+shape. The native provider also implements the complete current Core Py handle
+contract consumed by ObjectHandle, so application code can use generated classes
+and attributes over the same persisted model. Multiple-parent native handles
+remain outside the current supported capability.
 
 Continue with [values](values.md), [schema](schema.md),
 [transactions](transactions.md) and [versions](versions.md).

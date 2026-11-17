@@ -5,37 +5,51 @@ using YIDL templates. A Book record is a generated `Book` object: read `book.tit
 assign `book.pages`, follow `book.author`, and build conditions with `query(Book)`.
 Applications do not need to pass record dictionaries through their normal code.
 
-This tutorial separates the model workflow from provider selection. Its runnable
-[Library example](../downloads/library.py) currently selects the reference
-provider explicitly:
+The model workflow below runs over the native Shared Core Py adapter. The
+[runnable Library example](../downloads/library.py) makes provider selection
+explicit, creates a database, closes it, then verifies generated objects after
+reopening:
+
+```sh
+python examples/library.py --backend shared --path ./library-data --database library
+```
+
+Use a fresh catalog/database, or pass `--existing` with a prepared database that
+does not already define these concepts. Native creation follows the selected
+release's filesystem capabilities. The qualified baseline retained expected
+Windows creation refusals; newer Windows creation support has separate evidence.
+See [installation](../getting-started/installation.md).
+
+The optional reference demonstration is selected explicitly:
 
 ```sh
 python examples/library.py --backend reference
 ```
 
-The reference provider is in memory and creates no Shared files. The native
-Shared-to-ObjectHandle adapter is being connected; use a native factory only
-once that full provider path is qualified. There is no automatic memory fallback
-when opening native storage fails. The verified native scripting walkthrough is
-preserved separately as [Native Library](native-library.md).
+That route is in memory and creates no Shared files. It is never selected
+because a native open/create failed. The earlier dictionary-based native
+scripting walkthrough remains available as [Native Library](native-library.md).
 
-## Select an explicit provider
-
-For the currently runnable reference path:
+## Connect the native generated-object provider
 
 ```python
 from gyldan import ObjectHandle, instance_id, query
 from gyldan import folders
-from gyldan_testing import MemoryStorage
+from gyldan_shared import Catalog
 
-storage = MemoryStorage()
-handle = ObjectHandle(storage.get_handle("main"))
+catalog = Catalog("./library-data")
+database = catalog.create("library")
+handle = ObjectHandle(database.get_handle("main"))
 ```
 
-`ObjectHandle` consumes the Core Py provider contract. The model code below uses
-only its public generated-object operations. A qualified native adapter can
-supply that contract without changing how an application works with Book and
-Author objects.
+Shared supplies the Core Py provider contract; ObjectHandle supplies generated
+Python objects and query expressions. Applications install gyldan-python and its
+YIDL/Astichi runtime dependencies. They do not compile a Book-specific YIDL file
+before using this model.
+
+The complete runnable example uses context managers for native session lifetime.
+For this step-by-step explanation, keep the session open through the model
+operations below and close it in the final step.
 
 ## Define concepts through generated metadata objects
 
@@ -144,16 +158,28 @@ A historical ObjectHandle produces generated objects for its captured schema
 and view. It is read-only and does not overwrite current data. When reading
 several related records, obtain them through that same historical handle.
 
-## Provider lifetime and persistence
+## Close and reopen generated objects
 
-Close the selected storage/session when the application finishes:
+Keep persistent identities and acknowledged changes rather than retaining
+wrappers from a closed session:
 
 ```python
-storage.close()
+database_id = database.database_id()
+book_id, shelf_id = instance_id(dune), instance_id(shelf)
+database.close()
+
+with catalog.open(database_id=database_id, read_only=True) as reopened:
+    objects = ObjectHandle(reopened.get_handle("main"))
+    current_book = objects.get(book_id)
+    old_book = objects.at(created_change).get(book_id)
+    assert current_book.pages == 500
+    assert old_book.pages == 412
+    assert current_book.author.name == "Frank Herbert"
+    reopened_shelf = objects.get(shelf_id)
+    assert [instance_id(entry) for entry in folders.entries(reopened_shelf)] == [book_id]
 ```
 
-The reference example's data disappears when its owner is discarded. Native
-creation, database selection and reopening are covered by the
-[native scripting walkthrough](native-library.md) while the complete native
-ObjectHandle adapter is qualified. Never replace a failed native connection
-with MemoryStorage implicitly: that would change the persistence contract.
+The reopened Book and Author are generated objects over the persisted native
+state. Closing a session invalidates its old model/cursor/history wrappers;
+reopening supplies new wrappers. The explicit reference example has no file
+persistence and does not claim this close/reopen behavior across owner lifetimes.

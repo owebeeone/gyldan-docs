@@ -18,6 +18,11 @@ not a file-format version or a cross-handle global timestamp.
 
 ## Install coherent inputs
 
+The native application path now uses the implemented Core Py adapter through
+`ObjectHandle(database.get_handle("main"))`. Older scripting-only wheels do not
+establish that surface merely because they share a distribution version string.
+Check the adapter revision and qualification boundary in [release status](status.md).
+
 Use wheels matching the target interpreter/platform. For source builds, use a
 coordinated workspace lock or the dependency revisions recorded by a qualified
 checkpoint. Record the Python package versions, component commits and native

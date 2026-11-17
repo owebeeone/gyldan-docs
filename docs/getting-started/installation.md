@@ -15,11 +15,12 @@ python -m venv .venv
 
 Activate it with `. .venv/bin/activate` on a POSIX shell, or
 `.venv\Scripts\Activate.ps1` in PowerShell. Install the supplied Core Py and
-Shared wheels:
+Shared wheels, plus the matching gyldan-python object-layer wheel:
 
 ```sh
 python -m pip install /path/to/gyldan_core_py-0.1.0-py3-none-any.whl
 python -m pip install /path/to/gyldan_shared_py-WHEEL_FOR_YOUR_PLATFORM.whl
+python -m pip install /path/to/gyldan_python-OBJECT_LAYER_WHEEL.whl
 python -m gyldan_shared --help
 ```
 
@@ -28,7 +29,7 @@ rename a wheel to make its platform tag match. If your configured package index
 contains these distributions, installation can instead use:
 
 ```sh
-python -m pip install gyldan-shared-py
+python -m pip install gyldan-shared-py gyldan-python
 ```
 
 This documentation does not assert that every development revision has a
@@ -42,7 +43,7 @@ headers. The `gyldan-wz` workspace supplies the sibling C++ repositories. From
 the workspace root:
 
 ```sh
-python -m pip install ./gyldan-core-py
+python -m pip install ./gyldan-core-py ./gyldan-python
 python -m pip install ./gyldan-shared-py
 ```
 
@@ -70,34 +71,50 @@ second works, check that your virtual environment's scripts directory is on
 `PATH`. Help runs without opening a database or loading its native extension.
 An actual open/create operation also checks that the extension can be imported.
 
-## Database creation on Windows
+## Windows creation and the qualified baseline
 
-The current native Files implementation refuses durable recursive-directory
-creation on Windows. Shared preserves that capability refusal as an `OSError`
-with `operation == "sync_folder"` and `unsupported_capability == True`.
+The qualified Core Py adapter baseline includes expected Windows fresh-creation
+refusals. Fresh creation on Windows requires a separately qualified NTFS build;
+ReFS and unqualified routes retain the native capability refusal. Opening
+prepared native databases qualifies generated-object behavior without proving
+fresh creation. See [platform capabilities](../operations/platforms.md) for the
+baseline and newer-build evidence boundaries.
 
-Use a supported Linux or macOS environment for fresh creation. Windows can open
-an existing compatible database. Precreating a directory with `mkdir` does not
-remove the missing durability capability; the CLI has no force flag that
-silently weakens it. Do not infer file-format portability from copying arbitrary
-live database files between machines.
+A capability refusal can expose `operation == "sync_folder"` and
+`unsupported_capability == True`. There is no force flag that weakens durability.
+Use a supported creation route, and do not infer a portable backup procedure
+from copying arbitrary live files.
 
-## Choose the Python interface
+## The generated-object interface
 
-The primary Python application interface is `gyldan.ObjectHandle`, with
-YIDL-generated classes, attributes and query expressions. For its explicitly
-selected reference backend, install available wheels or the local packages:
+`gyldan.ObjectHandle` supplies YIDL-generated classes, attributes, reference
+objects and query expressions. Shared's native session implements the Core Py
+contract needed by that facade:
 
-```sh
-python -m pip install ./gyldan-core-py ./gyldan-test-py ./gyldan-python
+```python
+from gyldan import ObjectHandle
+from gyldan_shared import Catalog
+
+with Catalog("./data").open(name="library") as database:
+    objects = ObjectHandle(database.get_handle("main"))
 ```
 
-Those paths are relative to the workspace root. The reference provider is
-in-memory test support; it is never an implicit replacement for native storage.
-Start with the [Python quickstart](python.md) and [Library tutorial](../tutorials/library.md).
+Install gyldan-python and its YIDL/Astichi runtime dependencies. That package
+ships its compiled template assembly; applications do not need to compile a
+Book-specific YIDL file before constructing an ObjectHandle.
 
-`gyldan-shared-py` exports Catalog and a verified native scripting interface with
-dictionaries/tagged scalar values. Its complete generated-object provider
-connection is being integrated; use only the adapter qualified by your chosen
-release. The [native scripting tutorial](../tutorials/native-library.md) and
-[CLI quickstart](cli.md) show the current file-backed operations independently.
+Start with the [Python quickstart](python.md) and [Library tutorial](../tutorials/library.md).
+The native handles also retain dictionary-oriented scripting methods for the
+CLI and diagnostic workflows; see [Native Library](../tutorials/native-library.md).
+
+For an explicitly selected in-memory reference demonstration, install
+`gyldan-test-py` too. It remains test support, never an automatic fallback when
+native opening fails:
+
+```sh
+python -m pip install ./gyldan-test-py
+python examples/library.py --backend reference
+```
+
+Run the pip command from the workspace root and the example command from a
+gyldan-docs checkout. The reference example's data is not persisted to Shared files.

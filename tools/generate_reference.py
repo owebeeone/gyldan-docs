@@ -50,16 +50,16 @@ class Reference:
 def object_contract_reference(ref):
     result = "## YIDL-generated objects and Core Py contracts\n\n"
     result += """Application examples lead with YIDL-generated Python classes, typed object
-properties, collections and queries through `gyldan.ObjectHandle`. The executable
-examples currently select `gyldan_testing.MemoryStorage` explicitly, so they can
-exercise that complete provider contract without implying native integration
-qualification.
+properties, collections and queries through `gyldan.ObjectHandle`. Native Shared
+sessions now supply the complete first-build Core Py provider through
+`ObjectHandle(database.get_handle("main"))`. The separate reference backend remains
+useful when a tutorial explicitly selects `gyldan_testing.MemoryStorage`.
 
-The SharedPy Core Py adapter is actively being connected. The intended native
-application shape is `ObjectHandle(database.get_handle("main"))`; it is an
-integration target, not a validated claim for the pinned native source below.
-Check the release capability record before using that path. The source snapshot
-also preserves the lower-level NativeHandle scripting interface separately.
+The captured native provider baseline is qualified; [source and evidence
+details](sources.md) distinguish its 2,024 passing cases and expected Windows
+creation skips from later Windows directory changes. The lower-level
+NativeHandle scripting conveniences remain available through CoreHandle for
+existing scripts and the CLI.
 
 """
     for repo, path, names in (
@@ -83,27 +83,27 @@ also preserves the lower-level NativeHandle scripting interface separately.
 
 def python_reference(ref):
     sources = [("gyldan-shared-py", f"src/gyldan_shared/{name}")
-               for name in ("provider.py", "model.py", "_logging.py")]
+               for name in ("provider.py", "core_provider.py", "model.py", "_logging.py")]
     result = ref.banner("Python API", [("gyldan-python", "src/gyldan/objects.py"),
                                           ("gyldan-core-py", "src/gyldan_core/interfaces.py"), *sources])
     result += """## Choose the interface
 
 Use generated classes through `gyldan.ObjectHandle` for ordinary application
-code. Core Py defines the provider contract; the reference backend supplies its
-currently executable tutorial path. The native Shared adapter is in progress
-and will connect that same object-facing application surface when qualified.
+code. Core Py defines the provider contract; native Shared's `CoreHandle` now
+implements it. Open a database session, then construct
+`ObjectHandle(database.get_handle("main"))` for generated classes, queries,
+transactions, folders and captured historical views.
 
 The pinned `gyldan_shared` source additionally exposes a lower-level scripting
 subset using plain dictionaries and tagged values. Its signatures are recorded
 later on this page so existing scripts and CLI behavior remain reproducible.
 """
     result += object_contract_reference(ref)
-    result += """## Native Shared scripting: pinned lower-level interface
+    result += """## Native Shared provider and session interfaces
 
 `gyldan_shared.Catalog` opens real file-backed databases. At this pinned revision,
-`NativeDatabaseSession.get_handle()` returns the scripting `NativeHandle`; that
-snapshot is not yet the complete Core Py adapter. This boundary is revision-
-specific and does not preclude the adapter work described above.
+`NativeDatabaseSession.get_handle()` returns `CoreHandle`, which implements the
+Core Py handle protocol and retains NativeHandle's scripting conveniences.
 
 ## Catalog and session ownership
 
@@ -114,13 +114,14 @@ managers close sessions. Retaining a handle keeps its Python database wrapper
 alive, but explicit session close invalidates model access.
 
 Native blocking operations release the GIL. The plugin owns the native database
-and logging lifetimes; it does not substitute a memory provider. Creation keeps
-the Files capability restrictions, including the current Windows durable
-recursive-directory refusal.
+and logging lifetimes; it does not substitute a memory provider. Creation follows
+Files capabilities: the captured provider baseline has expected Windows creation
+skips. Fresh Windows creation requires a separately qualified NTFS build;
+ReFS and unqualified routes refuse. See [platform capabilities](../operations/platforms.md).
 
 """
     method_notes = {
-        "get_handle": "Obtain a native scripting view by root label (default `main`) or an existing child UUID.",
+        "get_handle": "Obtain CoreHandle, a Core Py provider, by root label (default `main`) or an existing child UUID; pass it to ObjectHandle for generated classes.",
         "version": "Complete ancestry coordinates: `(handle_uuid, change_number)` pairs.",
         "change": "Current receiver-local committed change; a live view can advance after another writer commits.",
         "at": "Read-only historical view, not a destructive restore.",
@@ -143,21 +144,25 @@ recursive-directory refusal.
     for repository, path in sources:
         tree = ast.parse(ref.text(repository, path))
         for node in tree.body:
-            if isinstance(node, ast.ClassDef) and node.name in {"Catalog", "NativeDatabaseSession", "NativeHandle"}:
+            if isinstance(node, ast.ClassDef) and node.name in {"Catalog", "NativeDatabaseSession", "NativeHandle", "CoreHandle", "NativeInstance", "NativeBuilder", "NativeQueryCursor"}:
                 result += f"## `{node.name}`\n\n"
                 if node.name == "NativeHandle":
-                    result += "Obtain this object through `database.get_handle(name=\"main\")`; do not construct a native capsule yourself. `last_commit` starts as `None` and records this wrapper's last successful commit acknowledgment.\n\n"
+                    result += "These lower-level scripting conveniences are inherited by CoreHandle. Applications normally use generated objects through ObjectHandle. Do not construct a native capsule yourself. `last_commit` starts as `None` and records this wrapper's last successful commit acknowledgment.\n\n"
+                if node.name == "CoreHandle":
+                    result += "The native implementation of the Core Py Handle interface. `database.get_handle(name=\"main\")` returns this object. It additionally inherits the scripting helpers listed under NativeHandle.\n\n"
                 result += "| Member | Contract |\n| --- | --- |\n"
                 for member in node.body:
                     if not isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         continue
-                    if member.name.startswith("_") and not (member.name == "__init__" and node.name == "Catalog"):
+                    if member.name.startswith("_") and not (member.name == "__init__" and node.name == "Catalog") and not (member.name == "__iter__" and node.name == "NativeQueryCursor"):
                         continue
                     signature = ast.unparse(member.args)
                     signature = re.sub(r"^self,?\s*", "", signature)
                     prop = any(isinstance(d, ast.Name) and d.id == "property" for d in member.decorator_list)
                     display = member.name if prop else f"{member.name}({signature})"
                     contract = method_notes.get(member.name) or (ast.get_docstring(member) or "Delegates to the native session/provider; native errors propagate.").split("\n\n")[0]
+                    if node.name == "NativeInstance" and member.name == "get_handle":
+                        contract = "Return this instance's owning CoreHandle/view."
                     result += f"| `{cell(display)}` | {cell(contract)} |\n"
                 result += "\n"
             elif isinstance(node, ast.FunctionDef) and not node.name.startswith("_"):
@@ -257,8 +262,10 @@ bigints use `{"$bigint": "decimal text"}`. File inputs are UTF-8 JSON objects.
 Duplicate fields and nonstandard NaN/Infinity values in schema/data input are
 refused. `--limit` bounds output; current pagination still scans identities.
 
-Creation preserves native capability refusals, including the Windows durable
-recursive-directory limit. No force flag substitutes an in-memory database.
+Creation preserves native capability refusals. Fresh Windows creation requires
+a separately qualified NTFS build; ReFS and unqualified routes refuse. The
+captured provider baseline records expected Windows creation skips. See
+[platform capabilities](../operations/platforms.md). No force flag substitutes an in-memory database.
 Complete instance deletion, bulk imports, general query expressions, child/merge
 commands and destructive restore are not exposed by this CLI.
 """
@@ -354,7 +361,17 @@ def values_reference(ref):
                ("gyldan-core", "include/gyldan/core/value.h"),
                ("gyldan-core", "include/gyldan/core/errors.h")]
     result = ref.banner("Values, keys, schema and errors", sources)
-    result += """## Scalar kinds and native scripting transport
+    result += """## Generated objects and typed Core values
+
+Application code uses generated object attributes and collections through
+`ObjectHandle`. The native Core Py adapter transports `PropertyValue`,
+`PropertyType`, `QueryKey`, query conditions and captured schema descriptors.
+References are generated objects at the application layer and typed identities
+at the provider boundary. Unrestricted typed bigint values and integer keys use
+sign/magnitude transport, preserving values beyond CPython's decimal-digit guard
+without changing that process-wide guard.
+
+## Lower-level scripting and CLI transport
 
 | Kind | Native Python/CLI representation | Notes |
 | --- | --- | --- |
@@ -367,9 +384,9 @@ def values_reference(ref):
 | Reference | `{"$ref": "UUID"}` | Engine validates the visible target and required concept inheritance. |
 | Targetless reference | `{"$ref": None}` / `{"$ref": null}` | A reference value with no target. |
 
-These are the NativeHandle/CLI transport forms. The separate Core Py contract
-uses `PropertyValue`, `PropertyType`, `QueryKey` and related immutable objects;
-do not pass those objects to NativeHandle and assume an implicit adapter.
+These are the legacy NativeHandle/CLI transport forms, retained as conveniences
+on CoreHandle. Decimal JSON bigint tags still obey Python's decimal conversion
+guard; that limitation does not apply to the qualified typed Core bigint path.
 
 ## Property definitions
 
@@ -410,11 +427,13 @@ query/storage traversal, not key generation.
 | `StagingIOError` | Proven staging I/O noncommit, with cause and attempt identity; follow the failed-attempt acknowledgment/recovery contract. |
 | `CommitOutcomeUnknown` | Commit outcome is uncertain; determine the outcome before retrying the logical operation. |
 
-This is the shared Core Py vocabulary, not a promise that the partial native
-scripting bridge maps every C++ failure into it. Native scripting currently also
-propagates Python `ValueError`, `TypeError`, `OSError` and `RuntimeError` from its
-bridge. Native Files `OSError` carries operation/category/capability evidence.
-Preserve that evidence when reporting failures.
+The native provider maps named model failures into this Core Py vocabulary and
+preserves journal causes and attempt/outcome evidence. Boundary misuse and
+native I/O can additionally raise Python `ValueError`, `TypeError`, `OSError`
+or `RuntimeError`. Native Files `OSError` carries operation/category/capability
+evidence. Preserve that evidence when reporting failures. Translation coverage
+does not itself establish genuine native append-failure injection or physical
+power-cut qualification.
 
 ## Failure boundaries
 
@@ -468,12 +487,44 @@ working checkpoint reports 1,360 cases in 24 configurations; Shared's archived E
 checkpoint reports 1,104 cases, and its provider archives report 5,918. Those
 figures do not automatically qualify later logging or Python model-bridge work.
 
-The newer native Python scripting/CLI expansion records local Windows Debug
-25 passes plus one creation-capability skip, WSL Debug 26 passes, and a strict
-MSVC Release extension build. Its earlier seven-profile matrix covers the
-initial catalog/logging surface. Rosetta x86 Mac execution is not native Intel
-hardware evidence. Windows durable recursive-directory creation remains a Files
-limitation. Controlled fault tests do not certify every physical power cut.
+## Native Core Py and generated-object baseline
+
+The owner-reported final provider baseline passed **2,024 cases, with 16 expected
+Windows fresh-creation skips and zero failures/errors**, across 15 profile aliases
+and 30 Debug/Release configurations. The aliases cover **11 distinct**
+OS/compiler/filesystem combinations; paired Windows aliases ran separately.
+The package includes Core Py model/query/layer conformance, generated objects
+and folders, cached readings, snapshots, selected history, reopen and CLI checks.
+
+Frozen non-Pi capture:
+
+`8d74f9599b25b788934eee0102cb312771428b5efefbe6cf5181ad686dfb1992`
+
+Final Pi capture:
+
+`fda49587258b671808ec8edb671138e4161b49ad5d0985e7b6540d5dacd99e83`
+
+The two 870-file captures have byte-identical runtime/test source; differences
+are CMake timeout configurability and README/validation documentation. Owner
+comparison confirms the 12 `native/` and `src/` files at the pinned SharedPy
+revision match the qualified baseline. The later Windows durable-directory fix
+is outside these captures and needs separate qualification. Windows fresh
+creation remains an expected skip in that baseline.
+
+Mac/Pi workers inherited an 8,192-descriptor budget. Pi CTest used a 7,200-second
+test timeout; these are validation-worker settings, not library changes to an
+application's process limits. Explicit-close lifetime cases bound resource
+counts by the initial count plus eight rather than claiming literal zero delta.
+Windows 10 ran CPython 3.14.0rc3, explicitly a prerelease. Rosetta x86 Mac
+execution is not native Intel-hardware evidence. Controlled faults and error
+translation do not certify every physical power cut or a genuine UnitFiles
+append-failure injection.
+
+The bundled committed validation document predates the final completion
+addendum. The totals above record the owner's 18 November 2026 completion
+report. Uncommitted handoff and Windows creation notes were not silently copied
+into the source bundle. A future explicit source refresh can include them once
+their owner commits them.
 
 ## Repository map
 
@@ -489,14 +540,15 @@ records above define the exact qualification boundaries.
 def outputs(ref):
     index = """# Reference
 
-Application examples use YIDL-generated classes through `gyldan.ObjectHandle`,
-with the complete reference provider selected explicitly while native Shared
-adapter integration is being qualified. The intended native path uses the same
-object-facing interface; its availability is a versioned capability.
+Application examples use YIDL-generated classes through `gyldan.ObjectHandle`.
+Native Shared sessions supply the first-build Core Py provider through
+`ObjectHandle(database.get_handle("main"))`; the captured provider baseline is
+qualified. The separate reference provider remains useful when selected
+explicitly. Check the source/evidence record for exact platform and revision
+boundaries, particularly the separately changing Windows creation path.
 
-Pinned lower-level NativeHandle scripting and CLI contracts remain documented
-for reproducible scripts. Their current presence does not imply that the
-in-progress native Core Py adapter is already validated.
+Lower-level NativeHandle scripting conveniences and CLI contracts remain
+documented for reproducible scripts, alongside the generated-object interface.
 
 - [Python API](python.md): generated ObjectHandle/Core Py contracts first, then pinned native scripting and logging.
 - [CLI reference](cli.md): generated command signatures, options and defaults.

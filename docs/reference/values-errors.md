@@ -4,9 +4,19 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-core-py: src/gyldan_core/values.py](https://github.com/owebeeone/gyldan-core-py/blob/06276f31f580d49fb4b6b7615a1f2b745caafc7d/src/gyldan_core/values.py); [gyldan-core-py: src/gyldan_core/errors.py](https://github.com/owebeeone/gyldan-core-py/blob/06276f31f580d49fb4b6b7615a1f2b745caafc7d/src/gyldan_core/errors.py); [gyldan-core: include/gyldan/core/value.h](https://github.com/owebeeone/gyldan-core/blob/9b5cca6048c65308d6b634437c5eec931bf5de07/include/gyldan/core/value.h); [gyldan-core: include/gyldan/core/errors.h](https://github.com/owebeeone/gyldan-core/blob/9b5cca6048c65308d6b634437c5eec931bf5de07/include/gyldan/core/errors.h).
+Source: [gyldan-core-py: src/gyldan_core/values.py](https://github.com/owebeeone/gyldan-core-py/blob/77647844ef923bd1fca20f6052f9ab0f745b6f0e/src/gyldan_core/values.py); [gyldan-core-py: src/gyldan_core/errors.py](https://github.com/owebeeone/gyldan-core-py/blob/77647844ef923bd1fca20f6052f9ab0f745b6f0e/src/gyldan_core/errors.py); [gyldan-core: include/gyldan/core/value.h](https://github.com/owebeeone/gyldan-core/blob/bb2dbf802a3a6512bd3c032efd9ba71c5af2a8fc/include/gyldan/core/value.h); [gyldan-core: include/gyldan/core/errors.h](https://github.com/owebeeone/gyldan-core/blob/bb2dbf802a3a6512bd3c032efd9ba71c5af2a8fc/include/gyldan/core/errors.h).
 
-## Scalar kinds and native scripting transport
+## Generated objects and typed Core values
+
+Application code uses generated object attributes and collections through
+`ObjectHandle`. The native Core Py adapter transports `PropertyValue`,
+`PropertyType`, `QueryKey`, query conditions and captured schema descriptors.
+References are generated objects at the application layer and typed identities
+at the provider boundary. Unrestricted typed bigint values and integer keys use
+sign/magnitude transport, preserving values beyond CPython's decimal-digit guard
+without changing that process-wide guard.
+
+## Lower-level scripting and CLI transport
 
 | Kind | Native Python/CLI representation | Notes |
 | --- | --- | --- |
@@ -19,9 +29,9 @@ Source: [gyldan-core-py: src/gyldan_core/values.py](https://github.com/owebeeone
 | Reference | `{"$ref": "UUID"}` | Engine validates the visible target and required concept inheritance. |
 | Targetless reference | `{"$ref": None}` / `{"$ref": null}` | A reference value with no target. |
 
-These are the NativeHandle/CLI transport forms. The separate Core Py contract
-uses `PropertyValue`, `PropertyType`, `QueryKey` and related immutable objects;
-do not pass those objects to NativeHandle and assume an implicit adapter.
+These are the legacy NativeHandle/CLI transport forms, retained as conveniences
+on CoreHandle. Decimal JSON bigint tags still obey Python's decimal conversion
+guard; that limitation does not apply to the qualified typed Core bigint path.
 
 ## Property definitions
 
@@ -62,11 +72,13 @@ query/storage traversal, not key generation.
 | `StagingIOError` | Proven staging I/O noncommit, with cause and attempt identity; follow the failed-attempt acknowledgment/recovery contract. |
 | `CommitOutcomeUnknown` | Commit outcome is uncertain; determine the outcome before retrying the logical operation. |
 
-This is the shared Core Py vocabulary, not a promise that the partial native
-scripting bridge maps every C++ failure into it. Native scripting currently also
-propagates Python `ValueError`, `TypeError`, `OSError` and `RuntimeError` from its
-bridge. Native Files `OSError` carries operation/category/capability evidence.
-Preserve that evidence when reporting failures.
+The native provider maps named model failures into this Core Py vocabulary and
+preserves journal causes and attempt/outcome evidence. Boundary misuse and
+native I/O can additionally raise Python `ValueError`, `TypeError`, `OSError`
+or `RuntimeError`. Native Files `OSError` carries operation/category/capability
+evidence. Preserve that evidence when reporting failures. Translation coverage
+does not itself establish genuine native append-failure injection or physical
+power-cut qualification.
 
 ## Failure boundaries
 

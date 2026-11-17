@@ -4,6 +4,7 @@ Bind the catalog to the same native directory used for creation. Inventory first
 when you do not know which databases it contains:
 
 ```python
+from gyldan import ObjectHandle
 from gyldan_shared import Catalog
 
 catalog = Catalog("./data")
@@ -19,10 +20,12 @@ to repair or delete reported files manually.
 ```python
 with catalog.open(name="library", read_only=True) as database:
     database_id = database.database_id()
-    print(database.database_id())
+    objects = ObjectHandle(database.get_handle("main"))
+    print(objects.get_version())
 
 with catalog.open(database_id=database_id, read_only=True) as database:
-    print(database.database_id())
+    objects = ObjectHandle(database.get_handle("main"))
+    print(objects.get_version())
 ```
 
 Choose one selector per open. A name is convenient for a human-facing workflow;
@@ -46,22 +49,31 @@ the Python API additionally exposes UUID and root-journal selection.
 
 ## Generated objects and a native adapter
 
-Catalog selection and native session lifetime are separate from generated
-application objects. Use ObjectHandle over a qualified Core Py provider adapter;
-do not pass the smaller native scripting handle to it and expect missing
-interfaces to appear. The [main Library tutorial](../tutorials/library.md) selects
-its reference backend explicitly, while the [native example](../tutorials/native-library.md)
-proves file-backed reopening through the verified scripting surface.
+Catalog selection and session lifetime belong to Shared. The session's Core Py
+handle connects directly to generated application objects:
+
+```python
+with catalog.open(name="library", read_only=True) as database:
+    objects = ObjectHandle(database.get_handle("main"))
+    Book = objects.get_class("Book")
+    from gyldan import query
+    print([book.title for book in query(Book)])
+```
+
+This assumes Book is already defined. Use the persisted UUID with
+`objects.get(record_uuid)` when retrieving a particular record. The
+[main Library tutorial](../tutorials/library.md) shows a complete create/write/close/
+reopen sequence through native generated objects.
 
 ## Do not reuse closed handles
 
 ```python
 with catalog.open(name="library") as first:
-    old_handle = first.get_handle()
+    old_objects = ObjectHandle(first.get_handle("main"))
 
 with catalog.open(name="library") as second:
-    handle = second.get_handle()  # obtain a new handle for this session
-    print(handle.version)
+    objects = ObjectHandle(second.get_handle("main"))
+    print(objects.get_version())
 ```
 
 The old wrapper remains associated with the closed first session. Reopening

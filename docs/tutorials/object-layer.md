@@ -5,10 +5,11 @@ objects. Properties become attributes and query expressions use those classes.
 The example below uses `gyldan-test-py`, the in-memory reference provider. Its
 contents are not a persistent Shared database.
 
-The native Shared plugin currently supplies a scripting subset rather than the
-complete Core Py provider needed by `ObjectHandle`. Passing its `NativeHandle`
-to `ObjectHandle` is not a supported connection path. Use the [native Library
-tutorial](native-library.md) for file-backed records through that scripting surface.
+Shared now implements the same Core Py contract, so the generated-object
+workflow can run over native files too. This page deliberately selects the
+reference provider to explain the object facade in isolation. The
+[main Library tutorial](library.md) demonstrates the persistent Shared connection
+and close/reopen verification.
 
 The [runnable version](../downloads/object_layer.py) contains this complete flow.
 From a documentation checkout with its dependencies installed, run:

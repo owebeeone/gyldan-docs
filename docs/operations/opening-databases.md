@@ -5,11 +5,11 @@ and returns sessions for one selected database. A Gyldan Folder is a model
 record and has no role in filesystem selection.
 
 The examples on this page inspect administrative/session state. Application
-record examples primarily use the YIDL-generated object model through a
-compatible provider; the low-level native scripting handle remains useful for
-inspection while Shared Py's full object-provider adapter is integrated.
+record examples use the YIDL-generated object model through Shared Py's native
+Core Py adapter; the low-level scripting conveniences remain useful for inspection.
 
 ```python
+from gyldan import ObjectHandle
 from gyldan_shared import Catalog
 
 catalog = Catalog("./data")
@@ -18,7 +18,8 @@ for info in catalog.databases():
 
 with catalog.open(name="library", read_only=True) as database:
     print(database.database_id())
-    print(database.get_handle().version)
+    objects = ObjectHandle(database.get_handle("main"))
+    print(objects.get_version())
 ```
 
 ## Choose one selector
@@ -44,8 +45,8 @@ On a supported creation platform:
 
 ```python
 with catalog.create("library") as database:
-    handle = database.get_handle("main")
-    print(database.database_id(), handle.version)
+    objects = ObjectHandle(database.get_handle("main"))
+    print(database.database_id(), objects.get_version())
 ```
 
 `create` refuses a collision; `open` reuses existing storage. The portable name
@@ -55,9 +56,12 @@ and can contain underscores and hyphens internally. Reserved names such as
 `project_2026` are suitable. Filesystem paths can have a different, Unicode-rich
 spelling; they are not database names.
 
-Windows currently refuses the required durable recursive-directory creation.
-An existing directory made with `mkdir` does not remove that capability limit.
-See [platform capabilities](platforms.md).
+The captured provider baseline refused Windows durable recursive-directory
+creation. A newer Files change has separate local fresh-creation acceptance on
+local NTFS; its expanded GCI qualification is ongoing. ReFS and unqualified
+Windows routes still refuse. Check your build's capability record; making a
+directory by hand does not establish the required guarantee. See
+[platform capabilities](platforms.md).
 
 ## Own sessions explicitly
 
@@ -66,9 +70,15 @@ asking the catalog for a new session. Do not reuse model handles from a closed
 session, or carry an open native session into a forked process. Open a new
 session in the process that will use it.
 
-A scripting model handle retains its database wrapper. Explicit close still
-invalidates model access. A retained logging control can expose drained
-statistics without keeping the database's model storage alive.
+Native handles and generated/query/history facades may retain wrapper objects.
+Explicit session close revokes their native payloads and releases storage
+resources without waiting for garbage collection. Later access through retained
+facades refuses the closed session. A retained logging control can still expose
+drained statistics without keeping model storage alive.
+
+Long live histories can pin many mapped contexts and descriptors. The baseline
+Mac/Pi workers inherited an 8,192-descriptor budget; the library does not alter
+application limits automatically. See [resource capabilities](platforms.md).
 
 Read-only mode is a capability boundary. It does not grant permission to create
 missing schema or repair an unready database by writing. Opening a historical

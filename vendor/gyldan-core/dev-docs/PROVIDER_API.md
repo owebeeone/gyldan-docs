@@ -137,3 +137,29 @@ These include CORE-149 staging rollback, wrapper invalidation and successful
 new-transaction retry through the same still-open session after writer recovery.
 Core's own API seam tests and compiled suite are not evidence of a database
 implementation passing these behaviors.
+## Core-Py capture and inspection additions
+
+The native Python provider uses `snapshot(SnapshotState::visible)` to retain an
+immutable read-only view including accepted pending changes. Later writes or
+rollback cannot retarget it. `SnapshotState::committed` retains the transaction's
+starting committed view, as `fixed()` does. These are runtime captures, not new
+historical change numbers or durable records.
+
+`view_identity()` exposes the captured version, opaque pending revision and,
+where a transaction is present, its actual attempt UUID and typed
+`RevisionNumber`. The UUID remains stable through that transaction; the revision
+counts accepted operations. This permits cache freshness checks without reading
+stored property values. Committed captures have no pending transaction identity.
+
+`closure()` reports the persisted unit closure through `ClosureState`, including
+when another alias closed it. `changed_properties(LayerChange)` returns the
+effective selectors of that publication; the coordinate must belong to the
+receiver's captured ancestry and must not exceed its visible frontier. It does
+not flatten item history or compare unrelated handle-local counters.
+
+`ancestor(handle_uuid)` returns a read-only capture of that ancestor's suffix of
+the receiver's current captured ancestry. It does not consult a newer live
+parent view. An identity outside that ancestry is refused. This lets Core-Py
+nominate a layer's own history without accidentally filtering the child's
+coalesced visible-item history or observing parent commits beyond a transaction.
+

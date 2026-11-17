@@ -15,10 +15,22 @@ Uncommitted or newer code is outside that provenance until an explicit refresh.
 - Shared's archived E checkpoint records 1,104 cases over 24 configurations;
   its companion provider matrix records 5,918 cases. Later logging integration
   is outside those particular archives.
-- The native Python model/CLI expansion has local installed-wheel evidence:
-  Windows Debug 25 passes plus its expected creation-capability skip, WSL GCC
-  Debug 26 passes, and an MSVC Release extension build. Those local results do
-  not replace the earlier catalog/logging-only seven-profile GCI qualification.
+- Shared Py's native Core Py adapter baseline completed 15 GCI aliases and
+  30 Debug/Release configurations: 2,024 passes, 16 expected Windows
+  fresh-creation skips, and no failures/errors. These cover 11 distinct
+  OS/compiler/filesystem combinations. Paired Windows aliases are separate
+  executions; macOS x86 runs through Rosetta. The exact source snapshots and
+  qualification boundaries are recorded in [status](releases/status.md).
+- The baseline's Windows skips do not qualify the newer local-NTFS directory
+  creation fix. That change has separate owner-reported local acceptance and
+  an independent platform rerun; ReFS and unqualified routes still refuse
+  the strict directory barrier.
+
+The adapter owner supplied the final matrix completion and confirmed that the
+committed Shared Py runtime in this edition is byte-identical to the qualified
+runtime. The bundled committed validation document predates that final addendum;
+its earlier in-progress wording is retained as source evidence. This distinction
+does not turn later dependency changes into qualified baseline inputs.
 
 For exact evidence and later updates, follow the owner records in the source
 inventory and [feature status](releases/status.md). A documentation build checks

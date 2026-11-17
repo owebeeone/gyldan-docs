@@ -6,9 +6,10 @@ Python wrapper or a filesystem segment address.
 
 The native scripting API opens the root with `database.get_handle("main")`.
 Existing child UUIDs can be selected through the underlying handle lookup.
-The current CLI and `NativeHandle` do not expose child creation or merge
-commands. The broader Core/C++ model and the Python reference provider have
-additional layer APIs; their presence does not make them native CLI commands.
+The native Core Py provider supports single-parent COW/overlay child handles
+and merges. ObjectHandle wraps compatible child handles as generated-object
+views. Multiple-parent native inheritance remains unsupported, and the CLI
+still does not expose child creation or merge commands.
 
 ## The two child modes
 
@@ -43,9 +44,9 @@ An incompatible schema or reference target rejects the whole candidate rather
 than partially accepting records. Migration-aware conversion is deferred.
 
 Use only the layer operations exposed by your chosen provider and release. The
-[object-layer tutorial](../tutorials/object-layer.md) deliberately names its
-reference provider; the [native Library tutorial](../tutorials/native-library.md) uses
-only the current native scripting surface.
+[Library tutorial](../tutorials/library.md) uses generated objects over Shared
+with explicit provider selection; the [native scripting tutorial](../tutorials/native-library.md)
+retains the lower-level dictionary interface.
 
 ## Session lifetime
 

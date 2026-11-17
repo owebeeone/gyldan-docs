@@ -1,13 +1,14 @@
 # Reference
 
-Application examples use YIDL-generated classes through `gyldan.ObjectHandle`,
-with the complete reference provider selected explicitly while native Shared
-adapter integration is being qualified. The intended native path uses the same
-object-facing interface; its availability is a versioned capability.
+Application examples use YIDL-generated classes through `gyldan.ObjectHandle`.
+Native Shared sessions supply the first-build Core Py provider through
+`ObjectHandle(database.get_handle("main"))`; the captured provider baseline is
+qualified. The separate reference provider remains useful when selected
+explicitly. Check the source/evidence record for exact platform and revision
+boundaries, particularly the separately changing Windows creation path.
 
-Pinned lower-level NativeHandle scripting and CLI contracts remain documented
-for reproducible scripts. Their current presence does not imply that the
-in-progress native Core Py adapter is already validated.
+Lower-level NativeHandle scripting conveniences and CLI contracts remain
+documented for reproducible scripts, alongside the generated-object interface.
 
 - [Python API](python.md): generated ObjectHandle/Core Py contracts first, then pinned native scripting and logging.
 - [CLI reference](cli.md): generated command signatures, options and defaults.

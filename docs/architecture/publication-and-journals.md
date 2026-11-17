@@ -54,10 +54,10 @@ stopped native writer runs under newly acquired authority.
 
 An unknown commit outcome must retain its uncertainty until resolved through
 the appropriate provider mechanism. It cannot be translated into “rolled back”
-merely because an exception reached the application. The bundled low-level
-scripting checkpoint does not qualify the complete typed Core Py failure
-protocol. The generated-object/native adapter integration needs its own
-evidence; see
+merely because an exception reached the application. The later native Core Py
+adapter preserves typed staging/unknown-outcome classification and cleanup
+diagnostics. Its baseline does not inject an actual UnitFiles append failure;
+type mapping and native fault-path acceptance are distinct evidence. See
 [error handling](../operations/errors.md).
 
 ## Historical views

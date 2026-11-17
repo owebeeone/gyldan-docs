@@ -30,10 +30,10 @@ The number belongs to the selected handle. Retain the database identity and
 handle identity alongside it for a persistent workflow. A complete Version,
 returned by `get_version`, includes the selected ancestry coordinates.
 
-A persistent provider can reopen the database and produce a fresh historical
-handle. Reopening does not revive wrappers from a closed session. The reference
-provider used by the runnable generated-class tutorial does not persist data
-across process lifetimes.
+Shared can reopen the database and produce a fresh historical ObjectHandle.
+Reopening does not revive wrappers from a closed session. The optional explicit
+reference backend in the runnable tutorial has no persistence across owner
+lifetimes; it is not the native example's fallback.
 
 ## Native CLI inspection
 

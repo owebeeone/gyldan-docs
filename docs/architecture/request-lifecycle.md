@@ -1,8 +1,9 @@
 # From a command to a committed record
 
-Generated Python objects reach storage through the object facade and a compatible
-Core Py provider. Shared Py's native adapter integration is active work. Once an
-operation reaches native Shared, the same Engine model owns its semantics.
+Generated Python objects reach storage through ObjectHandle and Shared Py's
+native Core Py provider. Once an operation reaches native Shared, the same
+Engine model owns its semantics. The generated-object path is exercised in the
+captured provider baseline, including queries, folders, history and reopen.
 
 The existing native CLI and low-level Python scripting handle already follow
 the route described below. There is no CLI-only storage format or Python
@@ -57,9 +58,10 @@ pointers to callers.
 `NativeHandle.records` captures a committed fixed view before scanning identities
 and materializing results. Its `limit` and `offset` control returned records;
 they do not turn the scan into an indexed query. General query-expression
-bindings and generated-class access through the native Core Py adapter have
-their own integration and qualification boundary; the scripting scan checkpoint
-alone does not qualify them.
+bindings and generated-class queries through the native Core Py adapter are
+qualified by the later provider baseline. That evidence is distinct from the
+earlier dictionary-scan checkpoint; query syntax does not by itself promise
+physical index execution.
 
 ## Replay the logical work
 

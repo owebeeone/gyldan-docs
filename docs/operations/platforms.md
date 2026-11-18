@@ -45,6 +45,9 @@ operation == "sync_folder"
 unsupported_capability == True
 ```
 
+See [Creating a database on Windows ReFS](windows-refs.md) for platform flush
+behavior, crash durability limits and the opt-in ReFS path in builds that support it.
+
 Creating a directory by hand does not establish a missing capability. The plugin
 does not weaken the requirement or silently substitute Memory. Windows opening
 and model operations on an existing compatible native database are a separate,

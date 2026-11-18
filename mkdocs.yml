@@ -59,6 +59,7 @@ nav:
       - Errors and contention: operations/errors.md
       - Recovery and backups: operations/recovery-and-backups.md
       - Platform capabilities: operations/platforms.md
+      - Windows ReFS: operations/windows-refs.md
   - Architecture:
       - Repository layers: architecture/overview.md
       - Request lifecycle: architecture/request-lifecycle.md

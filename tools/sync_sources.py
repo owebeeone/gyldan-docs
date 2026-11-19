@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "source-manifest.json"
@@ -86,15 +88,18 @@ def wanted(repository: str, name: str) -> bool:
     return False
 
 
-def destination(name: str) -> Path:
-    path = (ROOT / name).resolve()
-    if not path.is_relative_to((ROOT / "vendor").resolve()):
+def destination(name: str, root: Path) -> Path:
+    path = (root / name).resolve()
+    if not path.is_relative_to((root / "vendor").resolve()):
         raise ValueError(f"bundle destination escapes vendor/: {name}")
     return path
 
 
-def check() -> dict:
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+def check(root: Path | None = None, manifest_path: Path | None = None) -> dict:
+    if manifest_path is None:
+        manifest_path = MANIFEST if root is None else root / MANIFEST.name
+    root = ROOT if root is None else root
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("schema_version") != 1:
         raise ValueError("unsupported source manifest")
     revisions = manifest.get("revisions")
@@ -122,22 +127,19 @@ def check() -> dict:
         if name in seen:
             raise ValueError(f"duplicate destination: {name}")
         seen.add(name)
-        data = destination(name).read_bytes()
+        data = destination(name, root).read_bytes()
         if hashlib.sha256(data).hexdigest() != entry["sha256"]:
             raise ValueError(f"source snapshot changed: {name}; refresh explicitly or restore its pinned bytes")
         if not wanted(repository, source):
             raise ValueError(f"source is outside the documentation allowlist: {name}")
-    actual = {file.relative_to(ROOT).as_posix() for file in (ROOT / "vendor").rglob("*") if file.is_file()}
+    actual = {file.relative_to(root).as_posix() for file in (root / "vendor").rglob("*") if file.is_file()}
     if actual != seen:
         raise ValueError(f"unmanifested or missing source files: {sorted(actual ^ seen)}")
     return manifest
 
 
-def sync(workspace: Path) -> dict:
-    if MANIFEST.exists():
-        old = check()  # Never silently overwrite locally changed bundled source.
-    else:
-        old = {"sources": []}
+def stage_refresh(workspace: Path, staging: Path) -> None:
+    (staging / "vendor").mkdir()
     entries = []
     revisions = {}
     for name in REPOSITORIES:
@@ -148,15 +150,11 @@ def sync(workspace: Path) -> dict:
         for source in sorted(path for path in tree if wanted(name, path)):
             data = git(repository, "show", f"{commit}:{source}")
             target = f"vendor/{name}/{source}"
-            file = destination(target)
+            file = destination(target, staging)
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(data)
             entries.append({"repository": name, "commit": commit, "path": source,
                             "destination": target, "sha256": hashlib.sha256(data).hexdigest()})
-    current = {entry["destination"] for entry in entries}
-    for entry in old["sources"]:
-        if entry["destination"] not in current:
-            destination(entry["destination"]).unlink()
     manifest = {
         "schema_version": 1,
         "description": "Selected committed documentation and API reference inputs, not a complete build-source capsule.",
@@ -164,8 +162,82 @@ def sync(workspace: Path) -> dict:
         "revisions": revisions,
         "sources": entries,
     }
-    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    return check()
+    (staging / MANIFEST.name).write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+@contextmanager
+def refresh_lock(build: Path):
+    with (build / "source-refresh.lock").open("a+b") as lock:
+        lock.seek(0)
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise ValueError("unable to acquire the source refresh lock") from error
+        yield
+
+
+def recover_refresh(refresh: Path, vendor: Path) -> None:
+    if not (refresh / ".source-refresh").is_file():
+        raise ValueError("unrecognized pending source refresh")
+    # Publication commits when the new manifest leaves the staged directory.
+    # Keep rollback idempotent in case recovery itself is interrupted.
+    if (refresh / MANIFEST.name).exists():
+        updated = refresh / "vendor"
+        backup = refresh / "previous-vendor"
+        if not updated.exists():
+            # A retry must not discard edits made to the live tree after interruption.
+            check(ROOT, refresh / MANIFEST.name)
+            vendor.rename(updated)
+        if backup.exists():
+            backup.rename(vendor)
+    with tempfile.TemporaryDirectory(prefix="retired-refresh-", dir=refresh.parent) as retired:
+        refresh.rename(Path(retired) / refresh.name)
+
+
+def sync(workspace: Path) -> dict:
+    vendor = ROOT / "vendor"
+    # Stage the complete refresh on the same filesystem before changing any
+    # live paths. Retain the previous bundle until the manifest is installed.
+    build = ROOT / "build"
+    build.mkdir(exist_ok=True)
+    build = build.resolve()
+    if not build.is_relative_to(ROOT.resolve()):
+        raise ValueError("source refresh staging must stay in the documentation checkout")
+    refresh = build / "pending-source-refresh"
+    with refresh_lock(build):
+        if refresh.resolve().parent != build or refresh.is_symlink():
+            raise ValueError("source refresh staging is a symlink")
+        if refresh.exists():
+            recover_refresh(refresh, vendor)
+        if MANIFEST.exists():
+            check()  # Never silently overwrite locally changed bundled source.
+        elif vendor.exists() and any(vendor.iterdir()):
+            raise ValueError("refusing to replace vendor files without a source manifest")
+
+        with tempfile.TemporaryDirectory(prefix="source-refresh-", dir=build) as temporary:
+            staged = Path(temporary) / "next"
+            staged.mkdir()
+            stage_refresh(workspace, staged)
+            manifest = check(staged)
+            (staged / ".source-refresh").touch()
+            staged.rename(refresh)
+        try:
+            if vendor.exists():
+                vendor.rename(refresh / "previous-vendor")
+            (refresh / "vendor").rename(vendor)
+            (refresh / MANIFEST.name).replace(MANIFEST)
+        finally:
+            recover_refresh(refresh, vendor)
+        return manifest
 
 
 def main() -> int:

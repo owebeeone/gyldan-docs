@@ -62,14 +62,14 @@ Custom construction/cloning supports non-default-constructible payloads and
 noncopyable stored reference fields. Payload restrictions remain `StoreObject`;
 no virtual object or runtime reference becomes admissible in persistent memory.
 
-Fixed wrappers retain a base fixed reference, a runtime pointer to its
-immutable encoded-self field, and creation-epoch provenance when known. None
-of this runtime metadata is persisted. An abandoned fixed handle stays invalid
-if the base later reuses its allocation identity. Prepared stored
-assignment clones between real provider-backed stored fields through
-`LayoutAccess::clone_field`; it does not decode or manufacture the provider's
-private reference word. A null uses the provider's all-zero stored null.
-Assignment validates the holder and admits the target before no-fail installation.
+Fixed wrappers retain a base fixed reference and creation-epoch provenance
+when known. An abandoned fixed handle stays invalid if the base later reuses
+its allocation identity. Assignment validates the holder, then resolves the
+target and its immutable encoded-self field in the destination view.
+Prepared assignment clones the provider's encoded field into the token
+through `LayoutAccess::clone_field`. Installation copies that encoding to the
+holder without resolving the target again. A null uses the provider's
+all-zero stored null.
 
 The same runtime copied reference intentionally resolves differently in
 different supplied views. Equal IDs in independent stores carry no origin bits;
@@ -119,9 +119,10 @@ journal retry abandons a failed apply instead of publishing a different layout.
 
 Repeated writes to this transaction's own copy allocate nothing and never set
 the table entry again. Removal leaves old roots and allocations untouched.
-There is no location cache: every copied read walks the selected radix root.
+There is no ID-to-location cache: every copied read walks the selected radix root.
 At most eleven radix node reads plus one bounded envelope read resolve a 64-bit
-ID. A successful read allocates no memory, formats no text and takes no lock.
+ID. A successful read allocates no memory, formats no text and performs no
+blocking synchronization.
 
 Checked diagnostics use a separate append-only address-digit index, not a
 database-sized container search. It records write ownership, epoch, and known
@@ -131,6 +132,17 @@ does not populate a first-read cache: absent local holder provenance is checked
 by the base where available, under the caller's valid-read lifetime precondition.
 Writer access always registers its current allocations before returning a lease.
 No diagnostic registry or root cache controls copied-object visibility.
+
+Each live table transaction has a bounded, process-local diagnostic cache of
+64 exact addresses, about one KiB. It memoizes only the address index's
+predecessor result, including misses. Every lookup still checks the requested
+extent; epoch, lifetime, owner, generation, selected root and provider checks
+remain active. Index mutations invalidate the whole cache, including allocation
+replacement or address reuse. Removal and transaction completion, abandonment
+and destruction request a whole-cache reset; moved transactions start empty.
+Concurrent cache users take a nonblocking claim and fall back to the original
+atomic index on contention. Published views use the uncached index. Neither
+the cache nor its entries are persisted or retained with historical epochs.
 
 With height h, branch body B and leaf body L, first write allocates at most
 `E(T) + (h - 1) * B + L` persistent object/node bytes. For standard width64,

@@ -4,7 +4,7 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-shared-py: src/gyldan_shared/cli.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/cli.py).
+Source: [gyldan-shared-py: src/gyldan_shared/cli.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/cli.py).
 
 The wheel installs `gyldan-shared`; `python -m gyldan_shared` is equivalent.
 Global options precede the command. These signatures/options are generated
@@ -34,6 +34,8 @@ create a database and its builtin schema.
 | --- | --- | --- |
 | `-h, --help` | — | show this help message and exit |
 | `NAME` | required |  |
+| `--allow-best-effort-directory-creation` | False | allow creation on local ReFS without confirmed directory durability |
+| `--quiet-warnings` | False | hide creation warnings on stderr |
 
 ### `databases`
 

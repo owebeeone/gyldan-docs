@@ -182,8 +182,9 @@ root-journal filename selects from that catalogue; it does not avoid the scan.
   logical file relationships, not a globally unique runtime database
   instance. Copying the folder preserves those UUIDs; opening the copy does
   not rewrite them to distinguish it from the original.
-- **CAT-35.** The files of a database are exactly the files in one folder
-  whose headers carry its database UUID. Nothing else lists them: not a root
+- **CAT-35.** The files of a database are exactly the eligible files in one folder
+  whose headers carry its database UUID, subject to CAT-37 and CAT-57.
+  Nothing else lists them: not a root
   file, and not a journal.
 - **CAT-36.** That folder is named `.gyldan`.
 - **CAT-37.** A file under a temporary name is not one of a database's files.
@@ -195,7 +196,7 @@ root-journal filename selects from that catalogue; it does not avoid the scan.
   and not a damaged header. A file replaced in that time is read as the file
   now there.
 - **CAT-39.** Every database open scans all files in its directory, subject
-  to the exclusions of CAT-32 and CAT-37, and produces the catalogue list of
+  to the exclusions of CAT-32, CAT-37 and CAT-57, and produces the catalogue list of
   file UUIDs with their database and unit ownership. This also applies when
   the caller supplies a symbolic name or root-journal filename. The scan
   reads common headers and the bounded kind-header metadata required by
@@ -249,8 +250,8 @@ root-journal filename selects from that catalogue; it does not avoid the scan.
   catalogue owns the filename convention; the
   kind owner supplies coordinates it does not interpret. Suffix spelling
   and replacement-file coordinates are design choices subject to CAT-54.
-- **CAT-51.** If a name and a header disagree, the header is believed and the
-  disagreement is reported.
+- **CAT-51.** For entries eligible for header inspection, if a name and a
+  header disagree, the header is believed and the disagreement is reported.
 - **CAT-52.** The full header scan is the normal discovery path for every
   open (CAT-39), including when names can be trusted. It finds renamed members
   and gives the complete catalogue observation from which selection is made.
@@ -281,6 +282,12 @@ root-journal filename selects from that catalogue; it does not avoid the scan.
   admit a file from another database, and a different prefix cannot hide a
   member found by header inspection. Exact suffix and extension spelling
   belongs to the design.
+- **CAT-57.** The name `logs` directly under `.gyldan` is reserved exclusively
+  for diagnostic logging. No database member or unrelated file may use that
+  name. Catalogue inventory skips the entry before opening or reading it,
+  regardless of its entry type or contents. A database member renamed to
+  `logs` is therefore outside inventory and receives no name-mismatch
+  diagnostic.
 
 ### Creating files
 

@@ -4,7 +4,7 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/5fb9aa47b7e62d9e8bc88ad55d2c38ab4415e296/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/77647844ef923bd1fca20f6052f9ab0f745b6f0e/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/core_provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/core_provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/69b7cf7b7556ca087841661d98fd0c2e09556484/src/gyldan_shared/_logging.py).
+Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/fff5637ae41d1a43f64ffd57c247e41bfbc0fb83/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/core_provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/core_provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/_logging.py).
 
 ## Choose the interface
 
@@ -31,7 +31,7 @@ creation skips from later Windows directory changes. The lower-level
 NativeHandle scripting conveniences remain available through CoreHandle for
 existing scripts and the CLI.
 
-Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/5fb9aa47b7e62d9e8bc88ad55d2c38ab4415e296/src/gyldan/objects.py).
+Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/fff5637ae41d1a43f64ffd57c247e41bfbc0fb83/src/gyldan/objects.py).
 
 ### `ObjectHandle`
 
@@ -45,9 +45,9 @@ Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python
 | `transaction()` | See the owner contract for provider obligations and errors. |
 | `at(version)` | See the owner contract for provider obligations and errors. |
 | `create_handle(mode, *, parents=())` | See the owner contract for provider obligations and errors. |
-| `define(declaration, *, name=None)` | Create/check a concept from class annotations in the caller's transaction. |
+| `define(declaration, *, name=None)` | Apply a class declaration in the caller's transaction. |
 
-Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/77647844ef923bd1fca20f6052f9ab0f745b6f0e/src/gyldan_core/interfaces.py).
+Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec/src/gyldan_core/interfaces.py).
 
 ### `ConceptInstance`
 
@@ -63,7 +63,7 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 | `get_concept_name()` | See the owner contract for provider obligations and errors. |
 | `get_property_definitions()` | See the owner contract for provider obligations and errors. |
 | `get_property_definition(property_name: str)` | See the owner contract for provider obligations and errors. |
-| `define_property(name: str, property_type: PropertyType, required: bool, default: PropertyValue \| None=None)` | See the owner contract for provider obligations and errors. |
+| `define_property(name: str, property_type: PropertyType, required: bool, default: PropertyValue \| None=None, *, validator: 'Rule \| None'=None)` | See the owner contract for provider obligations and errors. |
 | `use_property(property_id: str)` | See the owner contract for provider obligations and errors. |
 | `create_instance()` | See the owner contract for provider obligations and errors. |
 | `get_concept_builder(concept_name: str)` | See the owner contract for provider obligations and errors. |
@@ -153,6 +153,7 @@ ReFS and unqualified routes refuse. See [platform capabilities](../operations/pl
 | Member | Contract |
 | --- | --- |
 | `database_id()` | Delegates to the native session/provider; native errors propagate. |
+| `creation_warnings` | Diagnostics from this successful creation; empty on open. |
 | `database_identity()` | Delegates to the native session/provider; native errors propagate. |
 | `is_read_only()` | Delegates to the native session/provider; native errors propagate. |
 | `transaction_outcome(handle_uuid, transaction_uuid)` | Delegates to the native session/provider; native errors propagate. |
@@ -168,9 +169,9 @@ Open real Shared storage; environment logging is applied before recovery.
 GYLDAN_ENABLE_LOGS accepts a severity, a true value (warning), or a false
 value (disabled). An explicit log_level overrides the environment.
 
-### `create_database(path, name, *, log_level=None, log_directory=None, segment_size=None)`
+### `create_database(path, name, *, log_level=None, log_directory=None, segment_size=None, directory_durability='required')`
 
-Create through Shared; preserve native durability/capability refusals.
+Create with required directory sync or explicitly allow best effort on local ReFS.
 
 ## `Catalog`
 
@@ -178,7 +179,7 @@ Create through Shared; preserve native durability/capability refusals.
 | --- | --- |
 | `__init__(path)` | Delegates to the native session/provider; native errors propagate. |
 | `databases()` | Delegates to the native session/provider; native errors propagate. |
-| `create(name, **options)` | Delegates to the native session/provider; native errors propagate. |
+| `create(name, *, directory_durability='required', **options)` | Delegates to the native session/provider; native errors propagate. |
 | `open(database_id=None, **options)` | Delegates to the native session/provider; native errors propagate. |
 
 ## `CoreHandle`
@@ -236,7 +237,7 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `get_property_definitions()` | Delegates to the native session/provider; native errors propagate. |
 | `get_own_property_definitions()` | Delegates to the native session/provider; native errors propagate. |
 | `get_property_definition(property_name)` | Delegates to the native session/provider; native errors propagate. |
-| `define_property(name, property_type, required, default=None)` | Delegates to the native session/provider; native errors propagate. |
+| `define_property(name, property_type, required, default=None, *, validator=None)` | Delegates to the native session/provider; native errors propagate. |
 | `use_property(property_id)` | Delegates to the native session/provider; native errors propagate. |
 | `create_instance()` | Delegates to the native session/provider; native errors propagate. |
 | `get_concept_builder(concept_name)` | Delegates to the native session/provider; native errors propagate. |

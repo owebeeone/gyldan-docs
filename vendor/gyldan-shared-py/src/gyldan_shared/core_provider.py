@@ -65,7 +65,8 @@ def _property(value):
     if isinstance(value, PropertyDescriptor):
         return value
     metadata = []
-    for name in ("target_concept", "python_name", "shape", "element_type", "value_type"):
+    for name in ("target_concept", "python_name", "shape", "element_type", "value_type",
+                 "validator"):
         item = value.get(name)
         if item is not None:
             if isinstance(item, (tuple, list)):
@@ -199,22 +200,8 @@ class CoreHandle(NativeHandle, Handle):
         if operation == "instances":
             return [item.get_instance_id() for item in self.instances_of(*arguments)]
         if operation == "read":
-            identity, = arguments
-            view = self.snapshot()
-            concept = view._core("concept_of", identity)
-            fields = []
-            for definition in view._core("definitions", concept, False):
-                name = definition["name"]
-                scalar = view._core("try_get", identity, name, None)
-                if scalar is not None:
-                    fields.append((name, None, _legacy_output(scalar)))
-                for key in view._core("keys", identity, name):
-                    if key is None:
-                        continue
-                    value = view._core("try_get", identity, name, key)
-                    if value is not None:
-                        fields.append((name, key, _legacy_output(value)))
-            return view._core("concept_name", concept), fields
+            concept, fields = self._core("read_record", *arguments)
+            return concept, [(name, key, _legacy_output(value)) for name, key, value in fields]
         raise NotAcceptable("unknown_model_operation")
 
     def database_identity(self):
@@ -505,15 +492,19 @@ class NativeInstance(ConceptInstance):
             raise NotAcceptable("undefined_property")
         return definitions[property_name]
 
-    def define_property(self, name, property_type, required, default=None):
+    def define_property(self, name, property_type, required, default=None, *, validator=None):
+        from gyldan_core._property_validator import property_validator_json
+
         self._writable()
         _text(name, nonempty=True)
         if not isinstance(property_type, PropertyType) or type(required) is not bool:
             raise NotAcceptable("invalid_definition")
         if default is not None and (not isinstance(default, PropertyValue) or default.property_type is not property_type):
             raise NotAcceptable("invalid_definition")
+        validator_json = property_validator_json(validator, property_type, default)
         return self._handle._core("define_property", self._identity, name, property_type.value,
-                                 required, None if default is None else _value(default))
+                                 required, None if default is None else _value(default),
+                                 validator_json)
 
     def use_property(self, property_id):
         self._writable()

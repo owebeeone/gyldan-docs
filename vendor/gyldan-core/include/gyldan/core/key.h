@@ -37,19 +37,23 @@ template <class Traits = FoundationTraits> class BasicKey {
     }
 
     static BasicKey index(ListPosition position) {
-        return BasicKey(NumericCodec::integer(NumericCodec::to_external(position)));
+        const auto value = NumericCodec::to_external(position);
+        if (const auto small = compact_integer(value)) {
+            return BasicKey(*small);
+        }
+        return BasicKey(BigInteger::from_int64(value));
     }
 
     static BasicKey integer(const BigInteger &value) {
-        if (const auto small = value.to_int64()) {
-            return BasicKey(NumericCodec::integer(*small));
+        if (const auto small = compact_integer(value.to_int64())) {
+            return BasicKey(*small);
         }
         return BasicKey(value);
     }
 
     static BasicKey integer(BigInteger &&value) {
-        if (const auto small = value.to_int64()) {
-            return BasicKey(NumericCodec::integer(*small));
+        if (const auto small = compact_integer(value.to_int64())) {
+            return BasicKey(*small);
         }
         return BasicKey(std::move(value));
     }
@@ -168,6 +172,14 @@ template <class Traits = FoundationTraits> class BasicKey {
 
     template <class T> explicit BasicKey(T value) : payload_(std::move(value)) {}
 
+    static std::optional<Integer> compact_integer(std::optional<std::int64_t> value) {
+        using Representation = typename Integer::representation;
+        if (value && std::in_range<Representation>(*value)) {
+            return NumericCodec::from_external<Integer>(static_cast<Representation>(*value));
+        }
+        return std::nullopt;
+    }
+
     template <class T> const T &get() const {
         if (const auto *value = std::get_if<T>(&payload_)) {
             return *value;
@@ -184,7 +196,7 @@ template <class Traits = FoundationTraits> class BasicKey {
         if (a == nullptr && b == nullptr) {
             return left.as_large_integer() <=> right.as_large_integer();
         }
-        // A large arm never fits int64. Its sign alone orders it against any small arm.
+        // A large arm lies outside the small representation's signed range.
         if (a != nullptr) {
             return right.as_large_integer().sign() == bigint::Sign::negative
                        ? std::strong_ordering::greater

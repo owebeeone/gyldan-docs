@@ -29,7 +29,10 @@ enum class ValueFault {
     mixed_condition_bounds,
     invalid_condition,
     invalid_segment_size,
-    value_too_large
+    value_too_large,
+    invalid_validator,
+    unsupported_validator,
+    validator_failed
 };
 enum class StateFault {
     number_exhausted,
@@ -122,6 +125,15 @@ inline std::string describe(ValueFault reason) {
     }
     case ValueFault::value_too_large: {
         return "value exceeds storage limit";
+    }
+    case ValueFault::invalid_validator: {
+        return "invalid property validator";
+    }
+    case ValueFault::unsupported_validator: {
+        return "property validator is outside the supported schema policy";
+    }
+    case ValueFault::validator_failed: {
+        return "property validator refused the value";
     }
     }
     return "invalid model value";

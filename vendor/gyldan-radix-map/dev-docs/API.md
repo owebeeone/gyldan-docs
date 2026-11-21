@@ -12,9 +12,13 @@ Construction takes `(tx, root)`; call `set(key,value)` for each change, then
 `std::move(batch).commit()` to install without throwing and obtain the new root.
 Dropping a batch leaves old working and published roots unchanged, although
 unreachable fixed allocations may remain. Paths shared within a batch are
-prepared once. Failed/committed batches reject further sets with the named
-`InvalidBatchUse` reasons. No writer/root mutation or transaction closure may
-interleave preparation and commit; commit is single-use, like Store field tokens.
+prepared once. The batch installs only the final prepared write for each
+branch link, leaf entry, and presence word. A failed or committed batch rejects
+further preparation and inspection with the named `InvalidBatchUse` reasons.
+Preparation and inspection check writer liveness before consulting the batch
+mirrors. No writer/root mutation or transaction closure may interleave
+preparation and commit.
+Commit is single-use, like Store field tokens.
 
 `prepared_root()` is for preparing the owner's publication fields, not for
 lookup or publication before commit. `Map::StoredRoot::prepare(tx, field,root)`
@@ -24,6 +28,12 @@ a fallible step. This uses Store's validated `FieldSlot::member` accessor.
 Plain versus semantic value codecs are distinguished by whether their held
 and runtime types are identical, so custom Store HeldValue codecs can hold
 inline data and real stored references. Node admissibility is unchanged.
+For removal, a custom semantic codec specializes
+`gyldan::radix_map::EmptySlot<S, Value>` with `static Value make()`. The value
+returned by `make()` must encode as an all-zero held slot through the Store
+binding. Plain values and Store reference families have default implementations.
+Presence is independent of that representation, so an occupied zero value or
+null reference remains a valid entry.
 
 `Map::Location` is a runtime `LeafLocation` (physical fixed leaf reference plus
 typed slot index), explicitly inadmissible as persistent plain data.

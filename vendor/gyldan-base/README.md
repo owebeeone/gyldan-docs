@@ -4,7 +4,9 @@ The vocabulary every other gyldan repository shares: numbers that carry their
 meaning, the one UUID type, bytes and checksums, numbers with a fixed byte
 order for stored layouts, the rule for what may be placed in store memory, and
 the one shared error. Header-only C++23, depending on nothing but the standard
-library. See [the requirements](dev-docs/REQUIREMENTS.md) and
+library and, for CRC-32C instructions, the compiler's intrinsics and the query
+whether the processor has them: `cpuid`, or on Linux AArch64 the C library's
+`getauxval` (BASE-1). See [the requirements](dev-docs/REQUIREMENTS.md) and
 [the design](dev-docs/DESIGN.md).
 
 Base names no idea of the model and none of storage (BASE-3). In particular it
@@ -48,7 +50,8 @@ const auto offset = base::ByteOffset::at(5).aligned_up(base::Alignment::word());
 | `wire.h`, `fixed.h` | width tags `WireU8` … `WireI64`, `Lossless`; `Fixed<Tag>` and `FixedU8` … `FixedI64` | BASE-40 to 48 |
 | `plain_value.h`, `store_object.h` | `PlainValue`; `StoreObject` and `holds_no_address` | BASE-50, 51 |
 | `error.h` | `Damaged` and `Damage`; `InvalidArgument` and `ArgumentFault` | BASE-60 to 65 |
-| `detail/` | host checks and integer rules. Not an interface. | BASE-46 |
+| `detail/` | host checks, integer rules and the portable CRC-32C parts. Not an interface. | BASE-46 |
+| `platforms/<name>/…/detail/crc32c_hardware.h` | the CRC-32C instructions of one compiler and target. Not an interface. | BASE-31 |
 
 The production UUID source, which takes entropy from the operating system,
 belongs to gyldan-files (BASE-24).
@@ -82,6 +85,18 @@ belongs to gyldan-files (BASE-24).
 - **`Sha256::add` can refuse** a message longer than SHA-256 allows (more
   than 2^61 bytes), and `finish()` is `const`: it finishes a copy, as the
   design proposes.
+- **CRC-32C uses the processor's instructions where it has them**: SSE4.2's
+  `crc32` on x86-64 and the CRC32 extension on AArch64, which update the same
+  register as the software tables, so every checksum is identical. Long input
+  runs in three lanes at once (8 KiB lanes, then 256-byte lanes), joined by
+  zero-run tables computed at compile time. The build includes exactly one
+  `platforms/<name>` directory: `x86_64-msvc`, `x86_64-gnu` (GCC or Clang),
+  `aarch64-linux`, `aarch64-darwin`, or `software` for any other compiler or
+  target and for a build of several macOS architectures at once; CMake prints
+  its choice. The processor is asked once per process: through `cpuid` on
+  x86-64, and on Linux AArch64 through the hardware capabilities the kernel
+  gives the process (`getauxval`, which makes no system call). Constant
+  evaluation always uses the software update.
 - **NumberAccess is used only at representation boundaries** (`number.h`,
   `byte_quantity.h`, `byte_codec.h`, `crc32c.h`) and in tests. A source-rule
   test enforces this, together with the rule against preprocessor

@@ -1,4 +1,4 @@
-// The conversions a gyldan::bigint::BigInt refuses, each with a named reason.
+// Gyldan BigInt refusals, each with a named reason.
 //
 // Each error derives from the standard exception the interface names, so a
 // caller that catches std::invalid_argument or std::domain_error still catches
@@ -20,6 +20,23 @@ enum class DoubleFault {
     not_a_number, // NaN
     infinite,     // either infinity
     fractional,   // a finite value with a nonzero fractional part
+};
+
+enum class AllocatorFault { unequal };
+
+// An operation between bound values with unequal allocators.
+class InvalidAllocator : public std::invalid_argument {
+  public:
+    explicit InvalidAllocator(AllocatorFault reason)
+        : std::invalid_argument("BigInt assignment and swap require equal allocators"),
+          reason_(reason) {}
+
+    AllocatorFault reason() const noexcept {
+        return reason_;
+    }
+
+  private:
+    AllocatorFault reason_;
 };
 
 // Decimal text that BigInt::parse refused.

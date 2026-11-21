@@ -21,6 +21,11 @@ boundary. `Value::integer` takes `IntegerValue`; `Key::index` takes `ListPositio
 small representation, while a noninteger key raises `wrong_key_kind`.
 `Value::as_reference` returns the optional UUID target and refuses nonreferences.
 
+An alternate key integer binding is a signed named type supported by
+`NumericCodec`. Position and bigint inputs use that type when its
+representation can hold the value. A narrower binding keeps out-of-range
+values in the bigint arm, with the same equality and ordering by value.
+
 The traits bigint contract is the existing BigInt factory, `to_int64`, `sign`,
 comparison and text-export surface; comparison of normalized small/wide keys
 uses sign and references rather than constructing/copying bigints. Value and key

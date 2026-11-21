@@ -3,6 +3,9 @@
 from .values import ROOT_CONCEPT_ID, ROOT_PROPERTY_CONCEPT_ID
 from .values import PropertyType as T
 
+VALIDATOR_PROPERTY_ID = "e470b9aa-3089-5cf8-a103-06d497f91c29"
+NAME_VALIDATOR_JSON = '{"op":"is_identifier","operand":{"kind":"$self"}}'
+
 # identity, name, type, required, owner, shape, target
 _DEFINITIONS = (
     (
@@ -104,4 +107,5 @@ _DEFINITIONS = (
         None,
         None,
     ),
+    (VALIDATOR_PROPERTY_ID, "validator", T.STRING, False, "property", None, None),
 )

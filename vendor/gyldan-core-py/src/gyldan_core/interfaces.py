@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .conditions import Condition
 from .values import (
@@ -17,6 +18,9 @@ from .values import (
     TransactionOutcome,
     Version,
 )
+
+if TYPE_CHECKING:
+    from gyldan_validator import Rule
 
 
 @dataclass(frozen=True)
@@ -123,6 +127,8 @@ class ConceptInstance(ABC):
         property_type: PropertyType,
         required: bool,
         default: PropertyValue | None = None,
+        *,
+        validator: "Rule | None" = None,
     ) -> str: ...
     @abstractmethod
     def use_property(self, property_id: str) -> None: ...

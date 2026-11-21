@@ -62,6 +62,13 @@ value-copy semantics. All const
 operations can run concurrently on the same value when no thread mutates that
 value through assignment. It has no global mutable state, cache, lock or file.
 
+The internal storage binding selects the magnitude's in-process allocator.
+Copy assignment, move assignment and swap require equal allocators.
+An unequal pair raises `InvalidAllocator` with `AllocatorFault::unequal`
+before either value changes. Copy assignment prepares its new buffer using
+the destination allocator. Move assignment and swap are nonthrowing for
+bindings whose allocator is always equal, including the public BigInt.
+
 For conversion refusals, the proposed local error types are `InvalidDecimal`,
 derived from `std::invalid_argument`, and `InvalidDouble`, derived from
 `std::domain_error`. Each exposes a nonthrowing `reason()` returning its own

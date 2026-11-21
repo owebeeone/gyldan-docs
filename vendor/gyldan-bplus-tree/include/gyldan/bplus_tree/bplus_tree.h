@@ -651,12 +651,17 @@ class BPlusTree {
         validate(context, root);
         const auto walk = [&](auto &&self, NodeRef at, std::uint64_t level) -> void {
             NodeView<Context> view(context, at, level);
+            if (level == 0) {
+                visit(view);
+                return;
+            }
+            const auto child_count = view.count();
+            if (child_count == EntryCount::of(0)) {
+                detail::damaged();
+            }
             visit(view);
-            if (level != 0) {
-                const auto count = base::NumberAccess::raw(view.count());
-                for (std::uint64_t i = 0; i < count; ++i) {
-                    self(self, view.child(SlotPosition::of(i)), level - 1);
-                }
+            for (std::uint64_t i = 0; i < base::NumberAccess::raw(child_count); ++i) {
+                self(self, view.child(SlotPosition::of(i)), level - 1);
             }
         };
         if (!root.is_empty()) {
@@ -691,6 +696,11 @@ class BPlusTree {
         }
         return result;
     }
+
+    template <class Context>
+    static auto path_to(Context &&, const Root &, const Probe &)
+        requires(!std::is_lvalue_reference_v<Context>)
+    = delete;
 
   private:
     template <class PrepareKey>

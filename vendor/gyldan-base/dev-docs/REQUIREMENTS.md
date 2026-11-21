@@ -17,7 +17,8 @@ for the same things.
 
 ## Where it sits
 
-- **Uses:** the C++ standard library only.
+- **Uses:** the C++ standard library and, for CRC-32C only, the compiler's
+  CRC-32C intrinsics and the query whether the processor has them (BASE-1).
 - **Used by:** gyldan-store, gyldan-generations, gyldan-bplus-tree,
   gyldan-grow-list, gyldan-radix-map, gyldan-object-table, gyldan-files,
   gyldan-catalog, gyldan-journal, gyldan-mapped, gyldan-core, gyldan-engine,
@@ -30,8 +31,13 @@ for the same things.
 
 ### General
 
-- **BASE-1.** It depends on nothing but the C++ standard library. It makes no
-  operating-system call and opens no file.
+- **BASE-1.** It depends on nothing but the C++ standard library, with one
+  exception for CRC-32C (BASE-31): the compiler's intrinsics for the
+  processor's CRC-32C instructions, and the query whether the processor has
+  them. That query is `cpuid` on x86-64, and on Linux AArch64 the C library's
+  `getauxval`, which reads the hardware capabilities the kernel gave the
+  process when it started. It makes no operating-system call and opens no
+  file.
 - **BASE-2.** It is header-only. A test includes only what it tests.
 - **BASE-3.** It names no idea of the model (concept, instance, property,
   layer) and no idea of storage (segment, generation, journal).

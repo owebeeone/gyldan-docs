@@ -356,7 +356,8 @@ shortcuts. The old proposed Catalog::databases/database/unassigned spellings
 are replaced by accessors on one Inventory to avoid unrelated implicit scans.
 
 Scan reads a validated fixed prefix then only the bounded remaining header.
-It skips provider-recognized temporary names and operational lock names,
+It skips provider-recognized temporary names, operational lock names and
+the reserved diagnostic `logs` entry (CAT-57),
 ignores non-family files, retains unassigned malformed/unsupported headers,
 and invokes kind readers only after common validation. It opens no bodies,
 takes no locks and changes no files. Proving that a temporary hard link may

@@ -37,13 +37,15 @@ class Look:
     def __post_init__(self):
         if self.property_name is not None:
             _text(self.property_name, nonempty=True)
-        _key(self.key)
+        canonical_key = _key(self.key)
         if (
             not isinstance(self.kind, LookKind)
-            or (self.kind is LookKind.ENTRY and self.key is None)
+            or (self.kind is LookKind.ENTRY and canonical_key == _key(None))
             or (self.kind is not LookKind.ENTRY and self.key is not None)
         ):
             raise NotAcceptable("invalid_look")
+        if self.kind is LookKind.ENTRY and not isinstance(self.key, QueryKey):
+            object.__setattr__(self, "key", QueryKey(self.key))
 
     @classmethod
     def single_value(cls):
@@ -206,7 +208,7 @@ class Condition:
 
     @classmethod
     def negation(cls, part):
-        return ~part
+        return cls(ConditionKind.NOT, (part,))
 
 
 __all__ = [

@@ -254,7 +254,8 @@ Every database open performs these discovery steps before selecting its
 database, including an open by symbolic stem or root-journal filename:
 
 1. Obtain published entries, excluding the provider's staging namespace and
-   known operational lock names. Open candidates using ordinary Files filename
+   known operational lock names and the reserved diagnostic `logs` entry
+   (CAT-57). Open candidates using ordinary Files filename
    resolution; retain opened-handle physical identity and link count. Catalog
    performs no symlink or target-containment checks.
 2. Read a fixed-size prefix. Ignore non-family files. An exact truncated

@@ -51,8 +51,11 @@ select `osx_architectures` when targeting a particular architecture.
 
 The runner passes the compiler path to CMake and verifies the actual executable,
 family, major/full version and target architecture after configuration, before
-building. This makes a label such as `rpi` identify a concrete machine and
-compiler rather than whichever `c++` happens to be first on its PATH.
+building. The target check reads CMake's compiled C++ ABI probe to identify
+the CPU architecture and pointer width. A missing or unrecognized probe fails
+the target check. For a universal macOS target, use a semicolon-separated
+`target_arch` such as `arm64;x86_64`. Every requested slice must match.
+The worker records widths for each compiled architecture in the report.
 
 Each platform selects `transport: ssh`, `local` or `wsl`. `local_names` may list
 native hostnames that should run locally instead of SSH back to themselves.
@@ -94,8 +97,25 @@ gyldan-gci probe --platforms rpi,win11-x64-ntfs,macos-arm
 gyldan-gci list
 gyldan-gci --dry-run
 gyldan-gci --platforms wsl-gcc,wsl-clang,rpi --max-workers 2
+gyldan-gci --platforms rpi --test-environments btrfs
 gyldan-gci --config /path/to/private/config.yml --repo /path/to/cpp-repo
 ```
+
+On Linux, a platform can define named `test_environments` in the private
+configuration. Each entry specifies an existing absolute `fixture_root` and
+an expected `filesystem` as reported by `findmnt`. GCI builds once per preset,
+then runs CTest once per selected environment using those artifacts. Each
+test run gets a fresh temporary directory on the checked filesystem and its
+own result and JUnit file. Omit `--test-environments` to select all configured
+environments. A filesystem mismatch fails that environment and leaves the
+others eligible to run. A platform with no test environments runs CTest once.
+
+The Pi example keeps its cache and build scratch on external XFS and tests on
+XFS and Btrfs. The optional Linux `build_mount` requires the configured cache
+to be on a mount distinct from the system root. GCI checks the effective mount
+of the cache, source, build, install and scratch directories, including the
+tool and pip caches. It refuses paths on a different nested mount and
+serializes configure and build across requests using the same cache root.
 
 `--parallel` and `--sequential` are mutually exclusive argparse flags. Parallel
 execution is the default. `--max-workers` caps concurrent platforms; per-host
@@ -103,6 +123,10 @@ execution is the default. `--max-workers` caps concurrent platforms; per-host
 machines when several platforms share one host. With no platform selection,
 all entries except `enabled: false` run. Explicit selection of an unavailable
 platform fails rather than reporting a skip as a pass.
+
+A test run requires at least one preset per selected platform. Omit
+`presets` to use `debug` and `release`. An empty list is allowed for
+`list` and `probe` and is rejected by test runs, including test dry runs.
 
 `probe` checks Python, CMake, CTest and an optional `compiler_probe` command. It
 does not compile a project and is not evidence of a successful project build.
@@ -117,15 +141,21 @@ does not compile a project and is not evidence of a successful project build.
 3. Compress one source snapshot and a SHA-256 manifest. Stream the same payload
    to every worker over SSH, directly to local Python, or through WSL. Worker
    code goes through stdin so Windows SSH command-line limits do not truncate it.
-4. Verify the manifest and all file hashes before updating a private owned cache.
-   Replace changed source files, preserve unchanged timestamps, and remove only
-   files recorded in the previous source manifest. Remote reference repos and
-   scratch directories are never used as build destinations.
+4. Verify the manifest, all file hashes and that source paths are distinct on
+   the worker filesystem before updating a private owned cache. When reusing a
+   cache, probe new names in temporary directories that inherit the affected
+   source directory's lookup policy. WSL 1 does not inherit per-directory
+   NTFS case settings, so a probe there can reject names the live directory
+   would otherwise distinguish. Replace changed source files, preserve
+   unchanged timestamps, and remove only files recorded in the previous
+   source manifest. Remote reference repos and scratch directories are never
+   used as build destinations.
 5. For each configured preset (normally Debug and Release), configure, verify
-   compiler expectations, build, run CTest with `--no-tests=error`, and install
-   the package into a snapshot-specific prefix. Presets must enable the project
-   tests. Package-consumer and source-consumer checks should be CTest tests in
-   the project so local runs and GitHub Actions execute the same checks.
+   compiler expectations, build, and run CTest with `--no-tests=error`. Once all
+   selected test environments for the preset pass, install the package into a
+   snapshot-specific prefix. Presets must enable the project tests.
+   Package-consumer and source-consumer checks should be CTest tests in the
+   project so local runs and GitHub Actions execute the same checks.
 6. Print platform completion as it arrives and write a combined JSON summary
    plus separate full logs under `~/.gci/runs/` on the controller. JUnit files
    remain in each worker's build directory.
@@ -184,8 +214,10 @@ of a collection run records the project and every member.
 Cache locks prevent simultaneous runs from changing the same platform's source
 and build tree. An interrupted process may leave a lock; check the recorded PID
 and host before removing it manually. Do not clear a lock belonging to a live
-run. Compiler/configuration changes select a separate cache. Build caches and
-per-run source archives are retained for diagnosis; prune them when idle.
+run. After lock recovery, the next run removes any recorded source path probe
+before refreshing or building the source. Compiler/configuration changes select
+a separate cache. Build caches and per-run source archives are retained for
+diagnosis; prune them when idle.
 
 SSH must be reachable from the controller, not just from one central machine.
 Private configs can differ between machines to account for SSH aliases, keys,

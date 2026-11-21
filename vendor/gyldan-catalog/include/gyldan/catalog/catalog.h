@@ -197,6 +197,9 @@ template <class Traits> class Catalog {
             }
             detail::InventoryBuilder::sort_problems(database);
         }
+        if constexpr (requires { folder_.prune_expired_identities(); }) {
+            folder_.prune_expired_identities();
+        }
         return inventory;
     }
 

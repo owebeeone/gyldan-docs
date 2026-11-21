@@ -2,7 +2,9 @@
 
 Status: 17 November 2026. Behavioral requirements. [API.md](API.md) selects the
 implemented interface; [VALIDATION.md](VALIDATION.md) records passing checks and
-remaining acceptance gates, including Windows durable directory creation.
+remaining acceptance gates. Local Windows NTFS directory creation is now
+qualified; ReFS/remote restrictions and the hardware-validation boundary are
+recorded there. The behavioral requirements below are unchanged.
 
 ## Purpose
 
@@ -73,6 +75,11 @@ and a power loss can be simulated exactly.
   of bytes that remain in the file.
 - **FILES-14.** A file can be identified physically, so that two paths to one
   file are known to be the same file and a copy is known to be another.
+  At the end of a Catalog rescan, Files prunes expired entries from its
+  process-local native identity registry. Cleanup uses the registry's
+  synchronization and weak-reference lifetime checks. It preserves shared
+  identity state for every live reference and requires no additional
+  filesystem queries.
 - **FILES-15.** Cutting a file to a length greater than its own leaves the
   file as it is, on disk and in memory alike. Cutting never lengthens a file.
 - **FILES-16.** Where a file system does not offer the call that reaches the
@@ -130,6 +137,14 @@ and a power loss can be simulated exactly.
 - **FILES-25.** A folder can be made, together with every ancestor that is
   missing. The making is durable when the call returns: the parent of each
   folder made has had its entries made durable, deepest first.
+  This is the default. A two-stage creation caller can explicitly allow best
+  effort on local Windows ReFS. The first stage synchronizes the affected
+  parents and checks the catalog directory itself before returning it. Files
+  reports the ReFS route separately and gives the caller a second flush to
+  run after publishing files. That pass uses the same directory identities
+  and synchronizes the catalog first, then its affected parents. Successful
+  ReFS flushes leave directory persistence unconfirmed. A supported durable
+  route still takes precedence, and native synchronization failures propagate.
 - **FILES-26.** Making a folder that is already there succeeds. It makes
   durable again what an earlier attempt that was interrupted may have left
   unsynced: the folder's own entry in its parent, and the entry of each

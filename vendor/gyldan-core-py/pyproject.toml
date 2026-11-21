@@ -1,10 +1,12 @@
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "gyldan-core-py"
 version = "0.1.0"
+license = "GPL-3.0-only"
+license-files = ["LICENSE", "COPYRIGHT"]
 description = "Pure Python Gyldan model contracts and provider conformance tests"
 requires-python = ">=3.12"
 readme = "README.md"
@@ -12,6 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+validation = ["gyldan-validator>=0.1.0,<0.2"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/gyldan_core"]

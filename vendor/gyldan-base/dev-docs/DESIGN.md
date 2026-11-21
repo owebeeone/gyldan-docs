@@ -10,8 +10,11 @@ or runtime test result claimed by this design pass.
 This repository supplies the shared C++ vocabulary: semantic-number machinery,
 byte quantities, UUID values and source concepts, byte views and codecs,
 CRC-32C, SHA-256, fixed-order integer fields, storage admissibility concepts and
-the shared `Damaged` exception. It has no production dependency beyond the C++
-standard library. It knows neither database model nor storage organization.
+the shared `Damaged` exception. Beyond the C++ standard library, its only
+production dependencies are the ones BASE-1 allows for CRC-32C: the compiler's
+CRC-32C intrinsics and the query whether the processor has them (`cpuid`;
+`getauxval` on Linux AArch64). It knows neither database model nor storage
+organization.
 
 An implementation agent may add headers, isolated tests and their build
 description in this member. It may not implement OS entropy, file operations,
@@ -23,8 +26,8 @@ only. External libraries and the other members are reference-only inputs.
 Test dependencies are GoogleTest and the generic support of
 [gyldan-testing](../../gyldan-testing/dev-docs/REQUIREMENTS.md). That support's
 production dependency on base does not make base depend on it in production.
-Bootstrap compilation of base headers must work with the standard library
-alone, before the shared testing harness exists.
+Bootstrap compilation of base headers must work with nothing beyond what BASE-1
+allows, before the shared testing harness exists.
 
 Follow the [shared brief](../../dev-docs/DESIGN_BRIEF.md),
 [contract ownership](../../dev-docs/DEPENDENCY_CONTRACTS.md) and the stated
@@ -45,7 +48,7 @@ unit without a compiled base library.
 | `uuid.h`, `uuid_source.h` | Canonical UUID bytes/text/order/hash, source concept, deterministic test source | OS entropy, global uniqueness registry |
 | `bytes.h`, `byte_codec.h` | Owning bytes, borrowed views, bounded field reading/writing | File, frame or model formats |
 | `fixed.h` | Exact-width big-endian fields and safe conversions | Atomic publication or pointer packing |
-| `crc32c.h`, `sha256.h` | Portable incremental checksums | OS acceleration, cryptographic authentication policy |
+| `crc32c.h`, `sha256.h` | Incremental checksums; CRC-32C uses processor instructions where present | Checksums computed by the operating system or another library, cryptographic authentication policy |
 | `plain_value.h`, `store_object.h` | One definition of admissible value/object rules and stored-field declarations | Allocation, relocation or transaction state |
 | `error.h` | `Damaged`, common damage reasons, base-local errors | Common superclass for all Gyldan errors |
 
@@ -251,18 +254,41 @@ read-modify-write and must not be used as one.
 
 ## Checksums
 
-CRC-32C and SHA-256 are header-only portable software implementations. They
-have fixed-size state, allocate nothing, consume exactly the supplied octets
-and are independent of chunk boundaries. Neither includes framing, padding
-belonging to a file format, or an omitted checksum field on the caller's behalf.
+CRC-32C and SHA-256 are header-only. SHA-256 is portable software; CRC-32C
+has a portable software update and uses processor instructions where present
+(below). They have fixed-size state, allocate nothing, consume exactly the
+supplied octets and are independent of chunk boundaries. Neither includes
+framing, padding belonging to a file format, or an omitted checksum field on
+the caller's behalf.
 
 CRC-32C uses the Castagnoli polynomial, reflected update convention, initial
-all-one state and final complement. A compile-time table is a local performance
-choice. `value()` does not reset or mutate the running state. `Checksum32` is
+all-one state and final complement. Compile-time lookup tables are a local
+performance choice. The software update uses eight compile-time slicing tables
+to process eight octets together, with bytewise tails. Explicit octet assembly keeps this
+independent of host byte order and alignment; it remains allocation-free and
+usable during constant evaluation. All supplied octets still contribute to
+the same checksum, including across arbitrary incremental chunk boundaries.
+`value()` does not reset or mutate the running state. `Checksum32` is
 a semantic type; writing it as a field uses the normal big-endian codec.
 Protocol-specific checksum byte ordering from a reference must not override
 Gyldan's field order. Test against the vectors in
 [RFC 3720 appendix B.4](https://www.rfc-editor.org/rfc/rfc3720#appendix-B.4).
+
+At run time, CRC-32C uses the processor's CRC-32C instructions when the build
+can reach them and the processor has them: SSE4.2's `crc32` on x86-64 and the
+CRC32 extension on AArch64. Both update the same reflected register as the
+software tables, so the checksum is identical on every path. Because each
+instruction waits for the previous result on its register, long input is
+split into three equal lanes updated together (8 KiB lanes, then 256-byte
+lanes, then the remainder in order), and the lanes are joined by advancing a
+register over a lane of zero bytes: multiplication by x^(8n) modulo the
+polynomial, tabulated at compile time. The instructions for one compiler and
+target are in `platforms/<name>/gyldan/base/detail/crc32c_hardware.h`; the
+build selects exactly one directory by the include path, and `software`
+otherwise, so no source has a preprocessor conditional. The processor is
+asked once per process (`cpuid` on x86-64; the kernel's hardware capabilities
+through `getauxval` on Linux AArch64; always present on arm64 macOS).
+Constant evaluation always uses the software update.
 
 SHA-256 follows [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final):
 fixed block processing, a partial-block buffer and tracked message length,
@@ -396,9 +422,11 @@ than reimplement the base rules.
 Testing source checks inspect syntax rather than regular-expression brace
 counts: every `if`, `else`, loop and `do` body is compound; attributes remain
 with their declaration; every platform source is included in the inventory.
-Base itself needs no conditional platform section. Actual tests on all three
-supported targets remain implementation work; a syntax audit is not a claim
-that Linux or Windows binaries have already run.
+Base's only platform section is the CRC-32C instruction header, selected by the
+include path rather than by a conditional; the source-rule check covers every
+platform directory. Actual tests on all three supported targets remain
+implementation work; a syntax audit is not a claim that Linux or Windows
+binaries have already run.
 
 ## Implementation sequence and completion
 

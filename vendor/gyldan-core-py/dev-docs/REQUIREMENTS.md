@@ -124,7 +124,8 @@ counterpart of [gyldan-core](../../gyldan-core/dev-docs/REQUIREMENTS.md).
 ### Concepts and definitions
 
 - **PYC-21.** `define_property` creates a definition and attaches it to the
-  concept. On a name the concept itself already has, it revises that
+  concept. A refused creation or attachment leaves the pending transaction
+  unchanged. On a name the concept itself already has, it revises that
   definition instead: the definition keeps its identity, the same id is
   returned, every concept sharing it sees the revision, and the old default
   is removed when none is given. A revision takes the old default away
@@ -562,7 +563,7 @@ are calls of gyldan-core's `Handle` unless marked.
 | `ConceptInstance.get_concept_name` | `concept_name` |
 | `ConceptInstance.get_property_definitions` | `all_property_definitions` |
 | `ConceptInstance.get_property_definition` | `property_definition` |
-| `ConceptInstance.define_property` | on a new name: `create_instance` of `property` with its `name`, `property_type`, `required` and `default`, then `set` of one entry of the concept's `properties`. On a name the concept itself has: `set` on that definition, and `remove` of its `default` when none is given |
+| `ConceptInstance.define_property` | on a new name: `create_property_definition` with the owning concept, the name, and initial definition properties. On a name the concept itself has: `set` on that definition, and `remove` of its `default` when none is given |
 | `ConceptInstance.use_property` | `concept_of`, to see that the instance is a property definition; `try_get` of the definition's `name`, `property_type` and `required`; then `set` of one entry of the concept's `properties` |
 | `ConceptInstance.create_instance` | `create_instance` with no name and no initial values |
 | `ConceptInstance.get_concept_builder`, then `ConceptBuilder.build` | `create_instance` with the name and the builder's values |

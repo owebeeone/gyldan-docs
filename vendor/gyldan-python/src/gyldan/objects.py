@@ -23,6 +23,7 @@ from gyldan_core import (
 )
 
 from .collections import ListView, MapView
+from .concepts import apply_definition, definition_from_class, is_declaration
 from .generation import ClassFacts, class_facts, factory, property_facts, signature
 from .keys import KeyMap
 
@@ -145,6 +146,8 @@ class ObjectHandle:
             raise NotAllowed("handle_closed")
         if self._transaction.failure is not None:
             raise self._transaction.failure
+        if self._transaction._rollback_only is not None:
+            raise self._transaction._rollback_only
 
     def create(self, concept, **properties):
         self._writable()
@@ -162,15 +165,18 @@ class ObjectHandle:
             prop = facts.properties[attribute]
             values = self._encode_field(prop, value)
             encoded.extend(
-                (prop.storage_name, key, payload)
+                (prop.storage_name, key.value, payload)
                 for key, payload in values.items()
                 if payload is not _REMOVE
             )
+        return self._build_instance(identity, name, encoded)
+
+    def _build_instance(self, identity, name, encoded):
         definition = self._backend.get_instance(identity)
         builder = definition.get_concept_builder(name)
         try:
             for storage_name, key, value in encoded:
-                builder.set_keyed_property(storage_name, key.value, value)
+                builder.set_keyed_property(storage_name, key, value)
             created = builder.build()
         except StagingIOError as error:
             self._transaction._staging_failed(error)
@@ -269,12 +275,14 @@ class ObjectHandle:
         )
 
     def define(self, declaration, *, name=None):
-        """Create/check a concept from class annotations in the caller's transaction.
+        """Apply a class declaration in the caller's transaction.
 
-        str/int/float/bool annotations declare scalar fields; int means bigint.
-        List/map/reference declarations remain expressible as ordinary metadata.
+        Decorated classes reconcile their concept's own fields. Plain classes
+        add or check scalar annotations. An int annotation means bigint.
         """
         self._writable()
+        if is_declaration(declaration):
+            return apply_definition(self, definition_from_class(declaration, name=name))
         from typing import get_type_hints
 
         if not isinstance(declaration, type):
@@ -343,6 +351,20 @@ class _State:
         target = self.owner._wrap(metadata)
         return current(target) if committed else target
 
+    def _rebind_reference(self, value):
+        if value is not None and (
+            value._state.owner is not self.owner
+            or isinstance(value._state, _CurrentState)
+        ):
+            return self.owner.get(instance_id(value))
+        return value
+
+    def _collection_entry(self, prop, value):
+        if prop.property_type is T.CONCEPT_INSTANCE:
+            self.owner._encode_scalar(prop, value)
+            return self._rebind_reference(value)
+        return value
+
     def _decode(self, reading, prop, committed):
         if prop.shape in _MANY:
             pairs = []
@@ -391,7 +413,7 @@ class _State:
             if self._mutable() and not committed:
                 if name not in self.collections:
                     view = ListView if prop.shape.endswith("list") else MapView
-                    self.collections[name] = view(self, name)
+                    self.collections[name] = view(self, prop)
                 return self.collections[name]
             if prop.shape.endswith("list"):
                 return tuple(value)
@@ -418,39 +440,63 @@ class _State:
         self._alive()
         prop = next(p for p in self.facts.properties.values() if p.storage_name == name)
         self.owner._encode_field(prop, value)
+        is_reference = prop.property_type is T.CONCEPT_INSTANCE
+        if prop.shape.endswith("list"):
+            value = (
+                [self._rebind_reference(item) for item in value]
+                if is_reference
+                else list(value)
+            )
+        elif prop.shape.endswith("map"):
+            if is_reference:
+                value = (
+                    (key, self._rebind_reference(item)) for key, item in value.items()
+                )
+            value = KeyMap(value, guard=self.owner._writable)
+        elif is_reference:
+            value = self._rebind_reference(value)
         if name not in self.initial:
             self._touch(name, prop, self._reading(name, prop, False))
-        if prop.shape.endswith("list"):
-            value = list(value)
-        elif prop.shape.endswith("map"):
-            value = KeyMap(value, guard=self.owner._writable)
-        elif (
-            prop.property_type is T.CONCEPT_INSTANCE
-            and value is not None
-            and (
-                value._state.owner is not self.owner
-                or isinstance(value._state, _CurrentState)
-            )
-        ):
-            value = self.owner.get(instance_id(value))
         self.working[name] = value
 
     def changes(self):
         result = []
-        desired = {}
+        desired_default = {}
         for prop in self.facts.properties.values():
             name = prop.storage_name
             if name not in self.working:
                 continue
             values = self.owner._encode_field(prop, self.working[name])
-            desired[name] = values
+            if prop.shape.endswith("list"):
+                original = self.initial[name]
+                if (
+                    len(values) == len(original)
+                    and values.keys() != original.keys()
+                    and all(key.kind == "integer" and key.value >= 0 for key in original)
+                    and list(values.values()) == [original[key] for key in sorted(original)]
+                ):
+                    # Compact list views preserve the stored positions when their
+                    # typed values are unchanged, including after a flushed edit.
+                    values = original
+            if name == "default":
+                desired_default = values
             previous = self.staged[name]
             for key in dict.fromkeys((*previous, *values)):
                 old, new = previous.get(key, _REMOVE), values.get(key, _REMOVE)
                 if old is new or old == new:
                     continue
                 result.append((name, key, new))
-        return result, desired
+
+        if desired_default and any(name == "property_type" for name, _, _ in result):
+            key = QueryKey(None)
+            old = self.staged["default"].get(key, _REMOVE)
+            new = desired_default.get(key, _REMOVE)
+            if old is not _REMOVE and new is not _REMOVE:
+                # A type revision must go between removing and restoring the default.
+                result.append(("default", key, _REMOVE))
+                if old == new:
+                    result.append(("default", key, new))
+        return result
 
     def clear(self):
         self.working.clear()
@@ -480,6 +526,7 @@ class Transaction:
         self.participants = {}
         self.created = []
         self.failure = None
+        self._rollback_only = None
 
     def __enter__(self):
         if self.owner._transaction is not None or self.active:
@@ -488,6 +535,7 @@ class Transaction:
             raise NotAllowed("fixed" if self.owner._fixed else "stale_after_io_failure")
         self.change_number = None
         self.failure = None
+        self._rollback_only = None
         self.participants.clear()
         self.created.clear()
         try:
@@ -510,11 +558,10 @@ class Transaction:
             raise
 
     def _apply_changes(self):
-        prepared = [(state, *state.changes()) for state in self.participants.values()]
         operations = [
             (state, name, key, value)
-            for state, changes, _ in prepared
-            for name, key, value in changes
+            for state in self.participants.values()
+            for name, key, value in state.changes()
         ]
 
         def priority(item):
@@ -527,15 +574,8 @@ class Transaction:
                 return 3
             return 4 if name in {"properties", "extends"} else 2
 
-        # Remove an existing default before a same-transaction type revision.
-        for state, changes, _ in prepared:
-            if (
-                any(name == "property_type" for name, _, _ in changes)
-                and "default" in state.working
-            ):
-                self.owner._backend.get_instance(state.identity).remove_property(
-                    "default"
-                )
+        # A later edit may be refused. Record each successful provider mutation
+        # so a retry or reversion starts from the edits the provider has accepted.
         for state, name, key, value in sorted(operations, key=priority):
             instance = self.owner._backend.get_instance(state.identity)
             if value is _REMOVE:
@@ -543,12 +583,10 @@ class Transaction:
                     instance.remove_property(name)
                 else:
                     instance.remove_keyed_property(name, key)
+                state.staged[name].pop(key, None)
             else:
                 instance.set_keyed_property(name, key, value)
-        for state, _, desired in prepared:
-            state.staged.update(
-                {name: dict(values) for name, values in desired.items()}
-            )
+                state.staged[name][key] = value
 
     def __exit__(self, exc_type, exc, traceback):
         try:
@@ -559,6 +597,9 @@ class Transaction:
             if exc is not None:
                 self._discard(exc)
                 return False
+            if self._rollback_only is not None:
+                self._discard(self._rollback_only)
+                raise self._rollback_only
             try:
                 self._flush()
                 self.change_number = self.owner._backend.commit()

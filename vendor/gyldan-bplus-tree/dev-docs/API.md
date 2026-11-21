@@ -74,8 +74,9 @@ coordinates a domain's writes; do not interleave another writer/session over
 that State. The allocator's transaction rules still apply.
 
 `B::Reader<S::published>(published, captured_state, tree_id)` is the published
-read context. Contexts and their allocator must outlive cursors and borrowed
-key spans. Reject temporary contexts when creating cursors. Closed writer
+read context. Contexts and their allocator must outlive cursors, inspection
+paths and borrowed key spans. Cursor factories and `path_to` reject temporary
+contexts at compile time. Closed writer
 access is refused by the provider. The writer tracks a separate mutation epoch
 for each tree, including empty trees; unrelated tree edits do not invalidate a
 cursor. The persistent marker prevents colliding slot IDs in another domain

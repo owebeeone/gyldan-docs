@@ -558,6 +558,9 @@ either.
 - **CORE-86.** A concept has a name that is not empty and that no other
   concept the handle can see has. A creation or a write that would break
   this is refused with a value error.
+  Concept names, property definition names and the keys that attach
+  definitions under a property name satisfy the built-in identifier
+  validator.
 - **CORE-87.** A write to a property definition is refused with a value error
   if it has a key, gives an empty name, gives a `property_type` that is not
   the name of a property type, or would leave the default with a type other
@@ -566,6 +569,11 @@ either.
   definitions the handle sees. It is refused with a value error if the
   instance's concept does not have the property, its own or inherited, or if
   the value's type is not the property's declared type.
+  A definition may carry an optional `validator` JSON string. This is
+  ordinary unkeyed property metadata and is included in a property
+  definition read. A provider refuses assignments that fail an active
+  validator and refuses invalid or unsupported rules at installation.
+  See the [validator syntax](../../gyldan-validator/dev-docs/VALIDATOR_SYNTAX.md).
 - **CORE-88.** A property declared `unknown` accepts a value of any concrete
   type. A definition's default is a value of the type that definition
   declares, so a definition declared `unknown` has no default.
@@ -585,6 +593,12 @@ either.
 - **CORE-91.** An instance can be created together with initial property
   values in one call. Each is checked as a write is. If the name or any
   initial value is refused, nothing of the instance remains in the
+  transaction.
+  `create_property_definition` creates a property definition and attaches it
+  to the named owner concept under the supplied name in one call. The name
+  is supplied separately from the initial properties. The call requires an
+  available name and validates the definition and its attachment, including
+  conflicts in descendant concepts, before admitting either to the pending
   transaction.
 - **CORE-95.** A call that takes a concept raises a value error for an
   instance that is not a concept and a key error for one the handle cannot
@@ -869,6 +883,8 @@ public:
     virtual std::string concept_name(const Uuid& of_concept) const = 0;                // CORE-97
     virtual Uuid create_instance(const Uuid& of_concept, std::string_view name,
                                  const std::vector<InitialProperty>& initial = {}) = 0; // CORE-90, CORE-91
+    virtual Uuid create_property_definition(const Uuid& owner, std::string_view name,
+                                            const std::vector<InitialProperty>& initial) = 0; // CORE-91
     virtual bool concept_is_a(const Uuid& of_concept, const Uuid& ancestor) const = 0;
 
     // Properties
@@ -976,6 +992,7 @@ Both are instances of `concept`.
 | `element_type` | `property` | `987953db-2d6c-50d9-9675-07bce176a9d0` | `string` | no | | |
 | `value_type` | `property` | `4229c350-b547-58b5-90ca-1f163f853645` | `string` | no | | |
 | `target_concept` | `property` | `bb61bdfb-580f-5566-801a-a8c3bcae1686` | `concept_instance` | no | | |
+| `validator` | `property` | `e470b9aa-3089-5cf8-a103-06d497f91c29` | `string` | no | | |
 
 `name` and `python_name` are each one definition, shared by the two
 concepts. Each definition is an instance of `property` and holds its own
@@ -983,6 +1000,9 @@ concepts. Each definition is an instance of `property` and holds its own
 where the table gives one. `python_name`, `shape`, `element_type` and
 `value_type` are kept for whatever generates classes from concepts; the
 database writes them when it is made and does not read them.
+The shared `name` definition carries the value-only `is_identifier` rule
+with `$self` as its operand. A property definition without `validator`
+has no rule.
 
 ## Tests required
 

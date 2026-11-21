@@ -23,11 +23,12 @@ with catalog.open(name="example", log_level="debug") as database:
     pass
 ```
 
-Creation inherits Files' platform capabilities. Windows currently refuses
-durable recursive-directory creation; the exception exposes
-`operation == "sync_folder"` and `unsupported_capability == True`. Opening an
-existing native database works. This plugin preserves that error rather than
-weakening durability or substituting an in-memory database.
+Creation inherits Files' platform capabilities. Local Windows NTFS supports
+fresh durable recursive-directory creation with ordinary directory write
+permissions. ReFS and unqualified Windows routes still refuse it, exposing
+`operation == "sync_folder"` and `unsupported_capability == True`.
+See [Windows creation validation](dev-docs/WINDOWS_CREATION_VALIDATION.md) for
+fresh typed-object and independent-process evidence and its limits.
 
 Sessions implement `gyldan_core.StorageIf`; `database.get_handle("main")` returns
 a Core Py handle suitable for `gyldan.ObjectHandle`. The handle also retains the
@@ -88,7 +89,7 @@ gyldan-shared --catalog ./data --database example versions
 
 The wheel installs `gyldan-shared`; `python -m gyldan_shared` is equivalent.
 Historical `list`/`show --at` reads never rewind the database. See the guide for
-the Windows creation capability limit, JSON value tags and transaction rules.
+the filesystem creation capabilities, JSON value tags and transaction rules.
 
 ## Logging
 
@@ -142,10 +143,19 @@ cmake --build --preset debug --parallel 1
 ctest --preset debug
 ```
 
-On slower machines, configure `GYLDAN_SHARED_PY_TEST_TIMEOUT` to allow enough
-time for the installed-wheel build and the complete seeded native stress suite
-(for example, `-DGYLDAN_SHARED_PY_TEST_TIMEOUT=7200`). This changes only CTest's
-time budget; it does not reduce the test traces.
+With installed Python tests enabled, the build prepares the wheels and test
+environment for that configuration. CTest reuses them, so changing the test
+fixture filesystem does not rebuild the wheels.
+
+On slower machines, configure `GYLDAN_SHARED_PY_TEST_TIMEOUT` to give CTest
+enough time to run the installed native Python suite, including the complete
+seeded stress tests (for example, `-DGYLDAN_SHARED_PY_TEST_TIMEOUT=7200`).
+Wheel preparation runs during the build and uses the enclosing build command
+or GCI task's separate deadline.
+POSIX stress-test workers also need an open-file budget of at least 8,192 for
+the retained native history mappings. Set the budget on the worker process;
+the library does not change application limits. See the validation record for
+the measured live-history resource demand and the tested worker settings.
 
 Source builds use sibling C++ repositories or an installed `gyldan-shared`
 CMake package. Set `GYLDAN_DEPENDENCY_ROOT` / `CMAKE_PREFIX_PATH` as needed.
@@ -154,5 +164,33 @@ environment, and use public UnitFiles APIs to seed an existing native database
 on every platform. Provider-neutral model, query and single-parent history
 cases run against actual Shared, alongside generated-object, folder, typed-key,
 reading-cache, close/reopen and CLI regression tests. The fixtures do not invent
-database bytes or bypass the production creation refusal.
+database bytes or bypass the production creation contract. Separate fresh-path
+tests call `Catalog.create` and run the books example with absent ancestors;
+local NTFS requires success and ReFS requires the precise unsupported refusal.
 See [validation](dev-docs/VALIDATION.md).
+
+### Opt-in performance measurement
+
+The regular pytest suite collects `tests/test_performance.py` but skips it unless
+`--run-performance` is supplied. In an environment with the Shared Py and Python
+object-layer wheels installed:
+
+```sh
+python -m pytest -q -s tests/test_performance.py --run-performance
+```
+
+Each of two cases creates 1,000 typed objects, each with a freshly computed,
+distinct integer and string: `one-transaction` inserts all objects in one
+transaction; `separate-transactions` commits each object separately. It reports
+creation time, commit time, total time, records per second and fields per second
+(two fields per record), both on stdout (`-s`) and as JUnit
+testsuite properties when `--junitxml=results.xml` is supplied. The commit phase
+includes the object facade's transaction flush and native commit. Integer values
+run from 1,000 to 1,999; strings have the form `record-00000000`. Each case creates
+a fresh database through Python's `Catalog.create`, using production defaults
+(not the small-segment regression fixture). It requires a filesystem supporting
+fresh native creation; Windows cases skip on volumes other than local NTFS.
+Database/schema setup and full close/reopen readback checks are
+outside the timed section. There is no timing threshold. Use a Release
+native build for representative timings and record its build configuration with
+the results.

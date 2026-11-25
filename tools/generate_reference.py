@@ -94,6 +94,13 @@ implements it. Open a database session, then construct
 `ObjectHandle(database.get_handle("main"))` for generated classes, queries,
 transactions, folders and captured historical views.
 
+For current alpha schema evolution, see the separate
+[Python migration API](migrations.md) and
+[migration tutorial](../tutorials/schema-migrations.md).
+
+For current alpha graph selections, saved lenses and live updates, see
+[Graph queries and watches](active-queries.md).
+
 The pinned `gyldan_shared` source additionally exposes a lower-level scripting
 subset using plain dictionaries and tagged values. Its signatures are recorded
 later on this page so existing scripts and CLI behavior remain reproducible.
@@ -551,6 +558,8 @@ Lower-level NativeHandle scripting conveniences and CLI contracts remain
 documented for reproducible scripts, alongside the generated-object interface.
 
 - [Python API](python.md): generated ObjectHandle/Core Py contracts first, then pinned native scripting and logging.
+- [Python migration API](migrations.md): alpha proposals, reports, converters and transaction rules.
+- [Graph queries and watches](active-queries.md): lenses, tracked evaluation, active UI queries and resume.
 - [CLI reference](cli.md): generated command signatures, options and defaults.
 - [C++ packages](cpp.md): exported targets, public headers and provider boundaries.
 - [Values, keys, schema and errors](values-errors.md): kinds, transport and failure semantics.

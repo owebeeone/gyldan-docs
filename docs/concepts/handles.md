@@ -39,9 +39,14 @@ relative order. There is no implied globally shared creation counter.
 
 ## Merges are transactions
 
-The current engine merge model validates a destination candidate atomically.
-An incompatible schema or reference target rejects the whole candidate rather
-than partially accepting records. Migration-aware conversion is deferred.
+Each merge validates one receiving parent's prospective schema and publishes
+its effects as one change. In the qualified alpha migration API, a merge that
+needs conversion uses the receiving parent's approved path and a complete
+selection of its required inputs. An incompatible hop refuses atomically.
+
+An overlay that commits a conversion owns the fields it wrote. A COW child
+keeps its birth ancestry and can publish a local migration against that
+view. See [migration-aware reads and merges](../reference/migrations.md#live-reads-history-and-direct-parent-merge).
 
 Use only the layer operations exposed by your chosen provider and release. The
 [Library tutorial](../tutorials/library.md) uses generated objects over Shared

@@ -6,7 +6,10 @@ promise that every component at a common alpha tag has the same qualification.
 The [source manifest](reference/sources.md) records the exact committed member
 revisions used for API signatures, bundled owner documents and the dependency
 map. Narrative pages explain those interfaces and cite qualification boundaries.
-Uncommitted or newer code is outside that provenance until an explicit refresh.
+The [Python migration guide](tutorials/schema-migrations.md) and
+[API reference](reference/migrations.md) cite their separate, later alpha
+checkpoint. The bundled snapshots for generated references retain their
+original provenance.
 
 ## Reading validation claims
 

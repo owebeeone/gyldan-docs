@@ -16,6 +16,8 @@ Python, command-line and C++ documentation together.
 | Use a terminal | [CLI quickstart](getting-started/cli.md) |
 | Learn by building something | [Library tutorial](tutorials/library.md) |
 | Use generated Python classes and queries | [Object-layer tutorial](tutorials/object-layer.md) |
+| Build a lens or keep a UI query current | [Graph queries and watches](reference/active-queries.md) |
+| Evolve an existing concept | [Python migrations tutorial](tutorials/schema-migrations.md) |
 | Integrate C++ components | [C++ package reference](reference/cpp.md) |
 | Diagnose a database | [Operational guide](operations/opening-databases.md) |
 

@@ -14,6 +14,13 @@ implements it. Open a database session, then construct
 `ObjectHandle(database.get_handle("main"))` for generated classes, queries,
 transactions, folders and captured historical views.
 
+For current alpha schema evolution, see the separate
+[Python migration API](migrations.md) and
+[migration tutorial](../tutorials/schema-migrations.md).
+
+For current alpha graph selections, saved lenses and live updates, see
+[Graph queries and watches](active-queries.md).
+
 The pinned `gyldan_shared` source additionally exposes a lower-level scripting
 subset using plain dictionaries and tagged values. Its signatures are recorded
 later on this page so existing scripts and CLI behavior remain reproducible.

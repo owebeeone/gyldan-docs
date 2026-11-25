@@ -48,6 +48,50 @@ Shared backend.
   reference environment, with data changes 5 and 6. This check does not exercise
   native file creation.
 
+## Schema migration tutorial
+
+25 November 2026. All five Python blocks in
+`docs/tutorials/schema-migrations.md` passed in order in one fresh Reference
+database. The run used Windows CPython 3.13.5 and the isolated package install
+from the [qualified migration checkpoint](docs/reference/migrations.md).
+It exercised publication, live conversion rollback, bulk conversion,
+fixed records, a compatible default, stopped and strict assessments,
+validator retention, and a rejected reassignment followed by a valid repair.
+Both handles were idle at the end of the run.
+
+`python tools/build.py` passed bundled provenance and generated reference
+checks, all 15 documentation tests, strict MkDocs and rendered link and search
+checks for 44 HTML pages. Chrome checks at 390 and 1440 pixels confirmed
+that both new pages render their guidance without page-level overflow.
+
+## Graph queries and active watches
+
+25 November 2026. Ran the Python blocks from the component's
+`docs/graph-queries-and-watches.md` with Windows CPython 3.13.5 and the
+qualified migration checkpoint's installed packages. The Reference example
+verified parameterized traversal, a missing reference, metadata-only updates,
+and removal from a selection. The Native Shared example used an existing
+catalog seeded by the native fixture. It verified a snapshot, a live patch,
+checkpoint recovery after a disconnected write, and an exact-version read.
+Additional checks covered a skipped patch base, silent unchanged resume,
+timeouts, a concurrent read refusal, cancellation and close.
+
+The Windows Native Shared run finished in 7 minutes 25 seconds with 42
+passes and 40 deselections. The command ran from the workspace root with
+the qualified installed packages and native fixture configured.
+
+```bash
+gyldan-shared-py/build/native/migration-preflight-env/Scripts/python.exe \
+  -m pytest -q -p no:cacheprovider gyldan-shared-py/tests/test_changes.py \
+  gyldan-shared-py/tests/test_core_provider.py -k 'test_changes or TestNativeLens'
+```
+
+`python tools/build.py` passed all 15 documentation tests, strict MkDocs,
+and rendered link and search checks for 45 HTML pages. The component site
+passed `python -m mkdocs build --strict`. Chrome verified the component
+guide, Python reference and documentation-site overview at 390 and 1440
+pixels without page-level overflow.
+
 ## Native adapter evidence refresh
 
 The Shared Py owner reported final baseline qualification on 18 November:

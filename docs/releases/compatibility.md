@@ -43,10 +43,12 @@ There is no additional invented baseline marker in this design. Core builtin
 UUIDs are fixed, and the recorded bootstrap is the root's ordinary change 1.
 The provider's existing record/file format metadata remains a separate concern.
 
-Automatic schema migrations and migration-aware merges are deferred. Current
-merge validation rejects incompatible results atomically. Do not describe a
-new property type, changed reference target or renamed schema identity as an
-automatic migration of previously stored instances.
+The [Python schema migration API](../reference/migrations.md) evolves existing
+concepts on qualified alpha revisions. An application explicitly prepares,
+assesses and publishes a transition. Live reads can then stage supported
+conversions, and a merge can use the receiving parent's approved path.
+These operations work within the model's schema and history. Earlier alpha
+storage formats and APIs carry no backward compatibility guarantee.
 
 ## Before an upgrade
 

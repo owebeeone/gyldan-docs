@@ -32,6 +32,7 @@ nav:
   - Tutorials:
       - Build a library: tutorials/library.md
       - Generated Python objects: tutorials/object-layer.md
+      - Evolve a concept with migrations: tutorials/schema-migrations.md
       - Low-level native library: tutorials/native-library.md
   - Understand Gyldan:
       - The data model: concepts/model.md
@@ -49,6 +50,8 @@ nav:
   - Reference:
       - Overview: reference/index.md
       - Python: reference/python.md
+      - Python migrations: reference/migrations.md
+      - Graph queries and watches: reference/active-queries.md
       - CLI: reference/cli.md
       - C++ packages: reference/cpp.md
       - Values and errors: reference/values-errors.md

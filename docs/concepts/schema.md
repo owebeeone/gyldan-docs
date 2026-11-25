@@ -76,12 +76,14 @@ Person merely because both have a name field.
 
 ## Evolving definitions
 
-The object layer binds generated wrappers to visible schema signatures. If a
-definition changes, look an instance up again in the desired handle view rather
-than assuming an old wrapper has acquired a different class. Historical handles
-generate classes for their captured schema.
+For ordinary schema edits, look an instance up in the desired handle view
+when you need its current generated class. Historical handles generate
+classes for their captured schema.
 
-Migration management and migration-aware merges remain separate work. The
-engine rejects incompatible merge candidates atomically; it does not silently
-convert old records to fit an unrelated target schema. Native scripting schema
-creation is described separately in [Native Library](../tutorials/native-library.md).
+An explicitly published migration can evolve the fields or validators of an
+existing concept. A live reference follows that record's effective definition
+and values when conversion succeeds. A fixed view keeps its captured definition
+and values. Compatible additions such as an optional field with a default can
+still use an ordinary schema edit. See the
+[migration tutorial](../tutorials/schema-migrations.md) and
+[Python migration API](../reference/migrations.md).

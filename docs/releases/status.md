@@ -1,6 +1,7 @@
 # Implementation and qualification status
 
-Status reviewed 18 November 2026. Gyldan is in active development. This page
+Provider baseline reviewed 18 November 2026. Migration qualification added
+25 November 2026. Gyldan is in active development. This page
 separates available interfaces from the exact source snapshots that have test
 evidence. A newer working tree does not inherit an earlier matrix automatically.
 
@@ -16,6 +17,7 @@ that documentation-delivery state.
 | Surface | Available scope | Important boundary |
 | --- | --- | --- |
 | Python application model | YIDL-generated classes, transactions, queries, collections and folder helpers through ObjectHandle/Core Py | Native Shared adapter implemented; use `ObjectHandle(database.get_handle("main"))`; completed captured baseline reported below |
+| [Python schema migrations](../reference/migrations.md) | Read-only preflight, guarded publication, live and bulk conversion, local COW migrations and direct-parent merge | Qualified on `main` for alpha. Converter data must come from the record being migrated. |
 | Shared administration and low-level CLI | Catalog create/list/open, logging, scripting transactions, concepts, records, folders and historical views | Scripting conveniences remain available alongside the Core Py adapter; child/merge CLI commands are not exposed there |
 | C++ Engine/Memory | Model, real storage bindings, queries, history, merges and logical capture/replay | Memory does not provide native file durability |
 | C++ Shared | Native factory, journal/mapped assembly, recovery, activation and sealed repair | Functional evidence and physical device power-loss acceptance remain separate |
@@ -29,6 +31,7 @@ that documentation-delivery state.
 | Archived Shared E | 13 profiles, 24 fresh XML reports, 1,104 passing cases; zero failures/errors/skips | Native frozen source; newer logging/dependency changes excluded |
 | Shared E provider source | 88 fresh XML reports, 5,918 passing cases across Files/Catalog/Journal/Mapped | Exact provider inputs/projections audited; later source changes excluded |
 | Native Core Py provider/generated classes | Owner-reported completion: 2,024 passed, 16 expected Windows fresh-creation skips, zero failures/errors, 30 Debug/Release configurations across 15 profile aliases | Eleven distinct OS/compiler/filesystem combinations; exact frozen captures below; later Windows creation changes excluded |
+| Record-local schema migrations | 484 Reference/Core Py/Python passes, 1 skip. 13 installed Windows Shared passes. Full Raspberry Pi Release on external XFS passed 183 tests with 7 skips and no failures or errors. | [Locked alpha migration qualification](https://github.com/owebeeone/gyldan-wz/blob/eff2fb5a082eb6b837ad497dcc12492ab2d5afdb/dev-docs/IMPLEMENTATION_STATUS.md) |
 | New Windows directory-creation change | Separate local NTFS acceptance for Files, public C++ creation and installed Python generated-object persistence/reopen | Expanded GCI ongoing; ReFS/unqualified routes refuse; not part of the 2,024-pass baseline |
 | Earlier Shared Python catalog/logging bridge | Seven GCI profiles, Debug and Release; 22 plugin tests per configuration | Historical source `807da8b772292000a7771029144428c67a2a52cc8727ecabc5fef598f3bba1fd`; precedes Core Py adapter |
 | Earlier native model/CLI expansion | Installed Debug wheels: WSL 26 passed; Windows 25 passed plus one creation-capability skip; MSVC Release build | Historical scripting-only checkpoint, superseded by the provider baseline for generated-object capability |
@@ -83,7 +86,8 @@ application resource-limit change.
 - Long live histories can require a higher process descriptor budget. Explicit
   close releases native resources without garbage collection; the library does
   not raise application limits automatically.
-- Migrations and destructive CLI restore are not supplied by the recorded bridge.
+- The earlier provider matrix predates the Python migration API. The recorded
+  CLI still has no destructive restore command.
 - Physical query indexes, reclamation and other explicitly deferred features
   are separate from the working first-build model semantics.
 - Functional native recovery tests do not establish power-cut survival for

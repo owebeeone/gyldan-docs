@@ -11,14 +11,18 @@ guide covers the application-facing contract and examples for this surface.
 | Subscribe to changes to a selection | Open `Catalog.open_changes`, pair it with a Core reader for the same resolved handle, and iterate `graph.watch_selection`. |
 | Refresh a custom projection after commits | Read the change handle directly and evaluate against `reader.at(change.version)` for the exact delivered view. |
 
-A UI consumer needs a separate checkpoint for each authorized database,
-handle, selection and parameter set. Keep the applied rows with the complete
-version. Replace the view on a fresh snapshot, including an empty one. For a
-patch with an unfamiliar base, compute a delta from your checkpoint if both
-versions are available in the same scope, or request a fresh snapshot.
-Restart the subscription when scope changes and discard late messages from
-the previous scope. UI ordering and the server-to-browser protocol belong to
-the application.
+A UI consumer needs a separate checkpoint for each verified authorization
+and visibility scope, database, handle, selection and parameter set. Keep
+the applied rows with the complete version. Replace the view on a fresh
+snapshot, including an empty one. Apply patches only with matching ordered
+ancestry and a forward target. For a forward patch with an unfamiliar base,
+recompute from the checkpoint if both versions are available in the same
+scope, or request a fresh snapshot.
+
+On authorization or scope loss, hide prior rows and provenance, retire
+the subscription and discard its late messages even when the data version
+matches. Once the new scope is authorized, start it from its own snapshot.
+UI ordering and the server-to-browser protocol belong to the application.
 
 The [Python operator and lifecycle reference](https://owebeeone.github.io/gyldan/python-reference/#graph-selections-and-change-notifications)
 covers traversal and projections, result shapes, read timeouts, cancellation

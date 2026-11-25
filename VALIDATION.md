@@ -73,18 +73,39 @@ verified parameterized traversal, a missing reference, metadata-only updates,
 and removal from a selection. The Native Shared example used an existing
 catalog seeded by the native fixture. It verified a snapshot, a live patch,
 checkpoint recovery after a disconnected write, and an exact-version read.
-Additional checks covered a skipped patch base, silent unchanged resume,
-timeouts, a concurrent read refusal, cancellation and close.
+The seeded route exercises an existing catalog and does not qualify native
+fresh creation. The Reference guide also passed in a new virtual environment
+after installing the source packages listed in the guide.
+
+Author-run review probes exercised a delayed notification after startup and
+resume, duplicate and skipped patch bases, incompatible ancestry, unavailable
+history, cancellation before and after read settlement, and independent
+reader and change-handle cleanup. Both providers passed keyed collection
+reads at the delivered version, metadata-only updates after a keyed edit,
+and coherent fixed-version evaluation with a writer commit during Reference
+evaluation. The Gyld gateway's Concepts test passed its old-scope closure
+and stale-revision refusal checks. Browser authorization invalidation was
+checked against the pinned source, without running the browser client.
 
 The Windows Native Shared run finished in 7 minutes 25 seconds with 42
 passes and 40 deselections. The command ran from the workspace root with
 the qualified installed packages and native fixture configured.
 
 ```bash
-gyldan-shared-py/build/native/migration-preflight-env/Scripts/python.exe \
-  -m pytest -q -p no:cacheprovider gyldan-shared-py/tests/test_changes.py \
+stage=gyldan-shared-py/build/native/migration-cow-merge-r2-verified
+export PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="$(cygpath -aw "$stage")"
+export GYLDAN_SHARED_PY_FIXTURE="$(cygpath -aw "$stage/shared_py_fixture.exe")"
+export GYLDAN_VALIDATOR_NATIVE="$(cygpath -aw .gwz/gyldan-docs-check/Lib/site-packages/gyldan_validator/_native/gyldan_validator.dll)"
+python_check=gyldan-shared-py/build/native/migration-preflight-env/Scripts/python.exe
+"$python_check" -m pytest -q -p no:cacheprovider gyldan-shared-py/tests/test_changes.py \
   gyldan-shared-py/tests/test_core_provider.py -k 'test_changes or TestNativeLens'
 ```
+
+After the review corrections, collect-only selected those same 42 cases and
+the focused `test_changes.py` run passed all 13. For another build, use its
+matching installed packages and the `shared_py_fixture` executable built by
+the Shared Py CMake test configuration.
 
 `python tools/build.py` passed all 15 documentation tests, strict MkDocs,
 and rendered link and search checks for 45 HTML pages. The component site

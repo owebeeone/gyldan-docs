@@ -32,6 +32,24 @@ python tools/generate_reference.py
 python tools/build.py
 ```
 
+## Run the examples
+
+The build parses every example but does not execute one, because execution
+needs the Gyldan packages and a native build. Run them separately, with an
+interpreter that can import `gyldan`, `gyldan_core`, `gyldan_testing` and
+`gyldan_shared`:
+
+```sh
+python tools/run_examples.py
+```
+
+It runs each script under `examples/` in a fresh temporary directory, against
+the Reference provider and the native Shared provider where the script offers
+both. It also executes, in order, the Python blocks of the pages whose examples
+form one sequence: the read index page, the migration reference and the
+migration tutorial. Run it after changing an example or a page it covers, and
+record the environment in `VALIDATION.md`.
+
 Review `source-manifest.json`, the selected files under `vendor/`, regenerated
 reference pages and any narrative changes together. The normal build verifies
 these snapshots without network access to the component repos. A source refresh

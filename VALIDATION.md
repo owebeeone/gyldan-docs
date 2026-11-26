@@ -23,6 +23,31 @@ rendered page/reference counts are emitted by `tools/check_site.py` on each buil
 
 ## Executed examples
 
+### 26 November 2026, read index and migration examples
+
+`python tools/run_examples.py` ran 10 examples with 0 failures on macOS
+(arm64, Apple Clang 21, CPython 3.13.12):
+
+- `examples/library.py` on the Reference and native Shared providers,
+  `examples/object_layer.py` and `examples/native_library.py`;
+- `examples/read_index.py` on a fresh native catalog: the index is on by
+  default, a repeated read is served with no fetch, a commit is absorbed
+  without a restart, and reads agree with the index switched off and on;
+- `examples/schema_migrations.py` on the Reference provider and on a fresh
+  native Shared database;
+- every Python block, in order, of `docs/operations/read-index.md`,
+  `docs/reference/migrations.md` and `docs/tutorials/schema-migrations.md`.
+
+The packages were not installed wheels. `gyldan-python`, `gyldan-core-py`,
+`gyldan-test-py` and the Python part of `gyldan-shared-py` were imported from
+the workspace sources at the revisions in `source-manifest.json`. The native
+extension was compiled from `gyldan-shared-py/native/module.cpp` against the
+workspace headers at those revisions, linked with static libraries from an
+earlier local build of workspace revision `f73f053`. No other platform ran
+these examples.
+
+### Earlier runs
+
 - `examples/library.py --backend reference` passes using the existing installed
   Windows CPython 3.13 object-layer/reference-provider environment. It exercises
   generated Author/Book classes, references, queries, folders, rollback, updates

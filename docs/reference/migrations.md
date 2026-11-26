@@ -11,6 +11,12 @@ coordinated component revisions. The earlier provider baseline in the
 [Qualified workspace and evidence](https://github.com/owebeeone/gyldan-wz/blob/eff2fb5a082eb6b837ad497dcc12492ab2d5afdb/dev-docs/IMPLEMENTATION_STATUS.md) ·
 [Python facade source](https://github.com/owebeeone/gyldan-python/blob/837818a18845235531629ef524023a61ace6fd69/src/gyldan/migrations.py)
 
+The examples on this page run in order, each continuing from the one before,
+on the in-memory Reference provider from `gyldan-test-py`. The same calls
+work with a native Shared `ObjectHandle`. The
+[runnable tutorial](../downloads/schema_migrations.py) runs the longer worked
+flow against either provider.
+
 ## Entry points
 
 | Call | Input and effect |
@@ -29,6 +35,64 @@ caller's transaction. A failed conversion or validation in a bulk run
 discards that run's batch and preserves earlier pending work in the attempt.
 If the exception leaves a transaction context, the context rolls back that
 transaction. See [transactions and visibility](../concepts/transactions.md).
+
+A complete pass through the entry points: install, configure the runner,
+prepare and check on the idle handle, stage in a transaction, then convert.
+
+```python
+from gyldan import ObjectHandle, concept, concept_property, instance_id
+from gyldan.migrations import (
+    PythonMigrationRunner,
+    check_migrations,
+    configure_runner,
+    install,
+    migration_view,
+    prepare_schema_change,
+    run_migrations,
+    stage_schema_change,
+)
+from gyldan_testing import MemoryStorage
+
+root = MemoryStorage().get_handle("root")
+handle = ObjectHandle(root)
+configure_runner(handle)                      # trust stored Python on this endpoint
+
+@concept(name="Reading")
+class Reading:
+    celsius: float
+
+with handle.transaction():
+    install(handle)                           # once per database, then commit
+    handle.define(Reading)
+with handle.transaction():
+    reading = handle.create("Reading", celsius=21.5)
+reading_id = instance_id(reading)
+
+@concept(name="Reading")
+class ReadingInKelvin:
+    kelvin: float = concept_property(required=True)
+
+to_kelvin = """\
+class ToKelvin:
+    def migrator(self, old, new):
+        new.kelvin = old.celsius + 273.15
+"""
+
+prepared = prepare_schema_change(handle, {
+    "name": "celsius_to_kelvin",
+    "definition": ReadingInKelvin,
+    "migrator": {"source": to_kelvin, "class_name": "ToKelvin"},
+})
+report = check_migrations(prepared)           # on the idle handle
+assert report.complete and report.eligible
+
+with handle.transaction() as transaction:
+    stage_schema_change(transaction, prepared, report.token)
+
+with handle.transaction():
+    assert run_migrations(handle, "Reading") == 1
+assert reading.kelvin == 294.65
+```
 
 ## Proposals
 
@@ -56,6 +120,23 @@ If target UUIDs were assigned during preparation, you can use
 prepare and assess that typed proposal again. Use the resulting prepared object
 and its token when staging.
 
+A proposal without a converter changes the declared fields only. This one adds
+an optional field and asks for every affected value to pass before publication.
+
+```python
+@concept(name="Reading")
+class CheckedReading:
+    kelvin: float = concept_property(required=True)
+    site: str
+
+strict = prepare_schema_change(handle, {
+    "name": "add_site",
+    "definition": CheckedReading,
+    "validator_policy": "require_repair",
+})
+assert strict.proposal.name == "add_site"
+```
+
 ## Reports and retries
 
 | Field on `MigrationReport` | Meaning |
@@ -78,6 +159,29 @@ migration and step when available. `outcome` is one of
 `conversion_failed` or `unreadable`. Check `reason` and
 `blocks_publication` alongside the outcome. For example, a retained invalid
 value can require repair without blocking publication.
+
+Collect rows through the callback, read the counts, and stage with the token
+of the complete report. A callback that returns `False` stops the scan.
+
+```python
+rows = []
+
+def collect(row):
+    rows.append(row)
+    return True                               # False stops the scan
+
+report = check_migrations(strict, report=collect)
+assert report.complete and report.eligible and report.token is not None
+print(report.blocking_count, {outcome.value: count for outcome, count in report.counts if count})
+for row in rows:
+    print(row.record == reading_id, row.outcome.value, row.reason, row.blocks_publication)
+
+stopped = check_migrations(strict, report=lambda row: False)
+assert not stopped.complete and stopped.token is None
+
+with handle.transaction() as transaction:
+    stage_schema_change(transaction, strict, report.token)
+```
 
 An intervening write or topology change can invalidate the assessment. If
 staging or commit refuses a stale token, end the failed attempt if still
@@ -113,6 +217,45 @@ attestation. Omission uses the built-in local resolver. Preflight can run
 the converter to validate a detached candidate. Keep it free of database
 mutations, transaction lifecycle calls and external side effects.
 
+A converter that reads tagged values imports `migration_view` in its own
+source. Here the runner is given explicitly, and the converter reads the old
+record through its view and assigns the new field directly.
+
+```python
+@concept(name="Reading")
+class LabelledReading:
+    kelvin: float = concept_property(required=True)
+    site: str
+    label: str
+
+labelled = """\
+from gyldan.migrations import migration_view
+
+class AddLabel:
+    def migrator(self, old, new):
+        source = migration_view(old)          # tagged values, by stored name
+        kelvin = source.get("kelvin")
+        assert source.keys("kelvin") == ()
+        new.label = f"{kelvin.value:.1f} K"
+"""
+
+configure_runner(handle, PythonMigrationRunner(modules=()))
+with_label = prepare_schema_change(handle, {
+    "name": "add_label",
+    "definition": LabelledReading,
+    "migrator": {"source": labelled, "class_name": "AddLabel"},
+})
+label_report = check_migrations(with_label)
+assert label_report.complete and label_report.eligible
+with handle.transaction() as transaction:
+    stage_schema_change(transaction, with_label, label_report.token)
+with handle.transaction():
+    assert run_migrations(handle, "Reading") == 1
+assert reading.label == "294.6 K" or reading.label == "294.7 K", reading.label
+print(reading.label)
+
+```
+
 !!! warning "Alpha converters are record-local"
     All record data used by a converter must come from the record being
     migrated. This applies to another record on the same handle, a reference
@@ -147,5 +290,49 @@ mutations, transaction lifecycle calls and external side effects.
   applicable keyed and scalar slots. A successful hop writes only the parent.
   The child's local state stays unchanged and its effective view follows
   ordinary handle semantics. See [handles and layers](../concepts/handles.md).
+
+A live read stages its conversion in the open transaction, rollback discards
+it, and a fixed view taken before the change keeps the earlier definition.
+Clearing the runner at the end stops stored Python from running on this
+endpoint.
+
+```python
+fixed = handle.at(handle.get_version()).get(reading_id)
+
+@concept(name="Reading")
+class RoundedReading:
+    kelvin: float = concept_property(required=True)
+    label: str
+    rounded: int = concept_property(required=True)
+
+rounding = """\
+class Round:
+    def migrator(self, old, new):
+        new.rounded = round(old.kelvin)
+"""
+
+rounded = prepare_schema_change(handle, {
+    "name": "round_kelvin",
+    "definition": RoundedReading,
+    "migrator": {"source": rounding, "class_name": "Round"},
+})
+rounded_report = check_migrations(rounded)    # before the write transaction opens
+with handle.transaction() as transaction:
+    stage_schema_change(transaction, rounded, rounded_report.token)
+published = handle.get_version()
+
+with handle.transaction():
+    assert reading.rounded == 295             # the live read stages the conversion
+    handle.rollback()                         # and rollback discards it
+assert handle.get_version() == published
+
+with handle.transaction():
+    assert reading.rounded == 295             # staged again, committed this time
+assert handle.get_version() != published
+
+assert fixed.label == "294.6 K" and not hasattr(fixed, "rounded")
+
+configure_runner(handle, None)                # stored Python no longer runs here
+```
 
 Start with the [worked examples and pitfalls](../tutorials/schema-migrations.md).

@@ -8,6 +8,14 @@ no configuration.
 Use this page to check that the index is working, to measure what it is doing,
 or to rule it out when diagnosing a problem.
 
+The examples below run in order against a fresh catalog directory. The
+[runnable version](../downloads/read_index.py) contains the complete flow with
+its checks:
+
+```sh
+python examples/read_index.py /path/to/fresh-catalog
+```
+
 ## What it does and does not do
 
 - It never changes what a read returns. A read answered from the index returns
@@ -28,16 +36,31 @@ are not served by the index.
 
 ## Check that it is on
 
+Create a small database to read from. The index is on as soon as the database
+is open.
+
 ```python
 from gyldan_shared import Catalog
 
-with Catalog("./data").open(name="library") as database:
+catalog = Catalog("./read-index-data")
+
+with catalog.create("library") as database:
     state = database.read_index_statistics()
     print(state["built"], state["enabled"])
+
+    handle = database.get_handle("main")
+    with handle.transaction():
+        handle.define_concept("Book", {
+            "title": {"property_type": "string", "required": True},
+            "pages": "number",
+        })
+    with handle.transaction():
+        books = [handle.create_record("Book", {"title": title, "pages": pages})
+                 for title, pages in (("Dune", 412), ("Emma", 474), ("Ulysses", 730))]
 ```
 
-Both are `True` for a standard build. `built` is `False` only for an engine
-compiled without the index, and then `enabled` is `False` as well.
+Both values are `True` for a standard build. `built` is `False` only for an
+engine compiled without the index, and then `enabled` is `False` as well.
 
 ## Read the counters
 
@@ -46,16 +69,34 @@ was opened. Take it before and after the work you want to measure and
 subtract.
 
 ```python
-with Catalog("./data").open(name="library") as database:
+def pages(handle):
+    return [handle.record(book)["properties"]["pages"] for book in books]
+
+with catalog.open(name="library") as database:
     handle = database.get_handle("main")
-    before = database.read_index_statistics()
-    for name in ("concept", "property"):
-        handle.get_concept(name).get_property_definitions()
+
+    start = database.read_index_statistics()
+    assert pages(handle) == [412, 474, 730]      # fetched from storage and kept
+    first = database.read_index_statistics()
+    assert pages(handle) == [412, 474, 730]      # served from the index
+    again = database.read_index_statistics()
+
+    print("first read fetched", first["fetches"] - start["fetches"])
+    print("repeat read fetched", again["fetches"] - first["fetches"],
+          "and was served", again["hits"] - first["hits"])
+    assert again["fetches"] == first["fetches"] and again["hits"] > first["hits"]
+
+    with handle.transaction():
+        handle.set(books[0], "pages", 500)
+    assert pages(handle) == [500, 474, 730]
     after = database.read_index_statistics()
-    served = after["hits"] - before["hits"]
-    fetched = after["fetches"] - before["fetches"]
-    print(f"{served} served from the index, {fetched} read from storage")
+    print("changes absorbed", after["absorbed_changes"] - again["absorbed_changes"],
+          "restarts", after["restarts"] - again["restarts"])
+    assert after["restarts"] == again["restarts"]
 ```
+
+A commit is absorbed on the next read. It does not empty the index: only the
+value the commit rewrote is fetched again.
 
 | Entry | Meaning |
 | --- | --- |
@@ -90,10 +131,19 @@ What to expect:
 ## Switch it off and on
 
 ```python
-with Catalog("./data").open(name="library") as database:
-    database.set_read_index(False)   # every read now goes to storage
-    ...
-    database.set_read_index(True)
+with catalog.open(name="library") as database:
+    handle = database.get_handle("main")
+    indexed = pages(handle)
+
+    database.set_read_index(False)               # every read now goes to storage
+    off = database.read_index_statistics()
+    assert off["enabled"] is False
+    assert pages(handle) == indexed
+    assert database.read_index_statistics()["hits"] == off["hits"]
+
+    database.set_read_index(True)                # starts empty again
+    assert database.read_index_statistics()["enabled"] is True
+    assert pages(handle) == indexed
 ```
 
 `set_read_index` takes a `bool` and affects that open database only.

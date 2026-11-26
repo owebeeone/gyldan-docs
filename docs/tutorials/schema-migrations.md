@@ -14,6 +14,14 @@ source revisions and proposal options. The same calls work with a supported
 native Shared `ObjectHandle`. If your conversion depends on other records
 or handles, start with [what to avoid](#what-to-avoid).
 
+The [runnable version](../downloads/schema_migrations.py) contains this
+complete flow with its checks, for either provider:
+
+```sh
+python examples/schema_migrations.py --backend reference
+python examples/schema_migrations.py --backend shared --path /path/to/fresh-catalog
+```
+
 ## Split one field into two
 
 Set up a fresh database, install migration support and keep a fixed view of the

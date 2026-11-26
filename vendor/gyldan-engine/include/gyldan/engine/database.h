@@ -3,6 +3,7 @@
 #pragma once
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <exception>
 #include <functional>
 #include <map>
@@ -11,11 +12,15 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 #include <gyldan/base/uuid_source.h>
 #include <gyldan/core/storage.h>
 #include <gyldan/engine/merge.h>
+#include <gyldan/engine/migration_merge.h>
+#include <gyldan/engine/migration_publication.h>
+#include <gyldan/engine/migration_resolution.h>
 #include <gyldan/engine/query.h>
 #include <gyldan/engine/transaction.h>
 #include <gyldan/engine/database_history.h>
@@ -24,6 +29,10 @@
 #include <gyldan/engine/core_history.h>
 
 namespace gyldan::engine {
+namespace detail {
+struct MigrationFixtureAccess;
+}
+
 class JournalCommitOutcomeUnknown : public core::CommitOutcomeUnknown {
     JournalResult result_;
 
@@ -61,6 +70,8 @@ struct StorageAdmissionLost {
 // a stopped known-noncommitted writer under the newly acquired storage proof,
 // before a new attempt UUID is drawn. A refused repair can be retried in-session.
 template <class Factory> class BasicDatabase {
+    friend struct detail::MigrationFixtureAccess;
+
   public:
     using Storage = typename Factory::Storage;
     using View = ModelView<Storage>;
@@ -76,6 +87,9 @@ template <class Factory> class BasicDatabase {
         std::optional<core::Uuid> attempt;
         base::Bytes prior{};
         bool lazy_history = false;
+        // Whether `creations` and `touched` name everything this publication
+        // changed. The read index absorbs only complete lists.
+        read_index::ChangeLists lists = read_index::ChangeLists::complete;
 
         UnitHistoryMetadata history_metadata() const {
             return lazy_history ? UnitMetadata<Storage>::history_metadata(storage)
@@ -115,10 +129,97 @@ template <class Factory> class BasicDatabase {
         std::map<std::pair<core::Uuid, core::Uuid>, core::TransactionOutcome> outcomes;
         std::shared_ptr<Unit> root;
         std::string root_name;
-        bool rebuilding = false;
+        // Set under `metadata` by the replay receiver, which then replaces unit
+        // histories without it. Atomic so that a reader of the read index can
+        // test it.
+        std::atomic<bool> rebuilding{false};
+        std::thread::id rebuilder;
+        std::shared_ptr<read_index::ReadIndex> read_index =
+            std::make_shared<read_index::ReadIndex>();
 
         State(core::Uuid id, Factory supplied) : logical(id), factory(std::move(supplied)) {
             drawn.insert(id);
+        }
+
+        // A layer taken from one publication of a hydrated unit, with the
+        // stamp that lets it use the read index. The caller is in the
+        // critical section that looked the publication up. While a catch-up
+        // replay is rebuilding, only the receiver's own thread stamps: it
+        // replaces histories without the metadata mutex.
+        Layer stamped(core::Uuid handle, core::ChangeNumber change,
+                      typename Storage::View storage) const {
+            if (rebuilding && std::this_thread::get_id() != rebuilder) {
+                return Layer{handle, change, std::move(storage), {}};
+            }
+            // Only the root's first change omits its lists (ENG-122). A handle
+            // is taken for the root until the root is known.
+            const auto first_change = root && root->id != handle
+                                          ? read_index::FirstChange::complete
+                                          : read_index::FirstChange::omitted;
+            auto stamp = read_index->attest(handle, change, first_change);
+            return Layer{handle, change, std::move(storage), std::move(stamp)};
+        }
+
+        // The read index's history source: the changes of `handle` after
+        // `after` through `through`, with the lineage and the rebuilding state
+        // read in the same critical section.
+        read_index::HistoryFetch index_history(const core::Uuid &handle, core::ChangeNumber after,
+                                               core::ChangeNumber through) const {
+            read_index::HistoryFetch result;
+            std::vector<std::shared_ptr<const Publication>> points;
+            bool root_unit = false;
+            {
+                std::lock_guard lock(metadata);
+                if (rebuilding) {
+                    result.outcome = read_index::HistoryOutcome::rebuilding;
+                    return result;
+                }
+                result.lineage = read_index->lineage(handle);
+                const auto found = units.find(handle);
+                if (found == units.end()) {
+                    return result;
+                }
+                const auto &unit = found->second;
+                root_unit = unit->parent.expired();
+                for (const auto &point : unit->history) {
+                    if (after < point->change && point->change <= through) {
+                        points.push_back(point);
+                    }
+                }
+            }
+            // Lists and created rows are read from pinned publications, outside
+            // the metadata mutex.
+            for (const auto &point : points) {
+                auto lists = point->history_metadata();
+                read_index::AbsorbedChange change{point->change, std::move(lists.touched), {},
+                                                  point->lists};
+                // Root bootstrap omits its lists by requirement (ENG-122).
+                if (root_unit && point->change == core::ChangeNumber::first()) {
+                    change.lists = read_index::ChangeLists::incomplete;
+                }
+                for (const auto &created : lists.creations) {
+                    const auto row = Layout::instance(point->storage, created);
+                    if (!row) {
+                        change.lists = read_index::ChangeLists::incomplete;
+                        break;
+                    }
+                    change.created.push_back({created, row->concept_id});
+                }
+                result.changes.push_back(std::move(change));
+            }
+            result.outcome = read_index::HistoryOutcome::fetched;
+            return result;
+        }
+
+        static void connect_read_index(const std::shared_ptr<State> &state) {
+            state->read_index->history_source(
+                [weak = std::weak_ptr<State>(state)](const core::Uuid &handle,
+                                                     core::ChangeNumber after,
+                                                     core::ChangeNumber through) {
+                    const auto owner = weak.lock();
+                    return owner ? owner->index_history(handle, after, through)
+                                 : read_index::HistoryFetch{};
+                });
         }
 
         enum class Refresh { current, last_admitted };
@@ -128,7 +229,8 @@ template <class Factory> class BasicDatabase {
             if (refresh == Refresh::current) {
                 const_cast<State *>(this)->refresh_unlocked(unit);
             }
-            std::vector<Layer> result{{unit->id, unit->latest->change, unit->latest->storage}};
+            std::vector<Layer> result{
+                stamped(unit->id, unit->latest->change, unit->latest->storage)};
             if (const auto parent = unit->parent.lock()) {
                 auto ancestors = unit->mode == core::HandleMode::cow
                                      ? unit->creation_base
@@ -165,7 +267,7 @@ template <class Factory> class BasicDatabase {
                 refresh_unlocked(unit);
             }
             const auto point = checkpoint_unlocked(unit, change);
-            std::vector<Layer> layers{{unit->id, point->change, point->storage}};
+            std::vector<Layer> layers{stamped(unit->id, point->change, point->storage)};
             layers.insert(layers.end(), point->base.begin(), point->base.end());
             return View(std::move(layers), identity);
         }
@@ -183,7 +285,7 @@ template <class Factory> class BasicDatabase {
                     throw core::KeyError(core::KeyFault::unknown_change);
                 }
                 const auto point = checkpoint_unlocked(current, coordinate.change);
-                layers.push_back({current->id, point->change, point->storage});
+                layers.push_back(stamped(current->id, point->change, point->storage));
                 current = current->parent.lock();
             }
             if (current) {
@@ -201,7 +303,7 @@ template <class Factory> class BasicDatabase {
                     throw base::Damaged(base::Damage::missing, "unit metadata ancestor");
                 }
                 const auto point = checkpoint_unlocked(found->second, coordinate.change);
-                layers.push_back({coordinate.handle, coordinate.change, point->storage});
+                layers.push_back(stamped(coordinate.handle, coordinate.change, point->storage));
             }
             return layers;
         }
@@ -267,6 +369,11 @@ template <class Factory> class BasicDatabase {
                                 item.link ? std::optional(item.link->attempt) : std::nullopt,
                                 item.link ? std::move(item.link->prior) : base::Bytes{},
                                 true});
+                // The oldest retained generation of a reloaded history may stand
+                // in for a pruned one, with lists that are not that change's.
+                if (!incremental && &item == &saved.front()) {
+                    publication->lists = read_index::ChangeLists::incomplete;
+                }
                 const auto first_at_change =
                     !previous_change || *previous_change != publication->change;
                 if (first_at_change) {
@@ -305,6 +412,9 @@ template <class Factory> class BasicDatabase {
             if (incremental) {
                 unit->history.insert(unit->history.end(), history.begin(), history.end());
             } else {
+                // A new lineage: the counter first, then the history, then the
+                // latest publication, in one uninterrupted region.
+                read_index->history_replaced(unit->id);
                 unit->history = std::move(history);
                 unit->creation_base = std::move(birth);
             }
@@ -354,6 +464,9 @@ template <class Factory> class BasicDatabase {
             }
             active.push_back(id);
             if constexpr (requires { factory.open(id); }) {
+                if constexpr (!requires { factory.open_for_migration_assessment(id); }) {
+                    core::require_outside_migration_callback();
+                }
                 auto storage = factory.open(id);
                 const auto descriptor = UnitMetadata<Storage>::require(storage.latest());
                 if (!descriptor.definition.parent || descriptor.definition.id != id ||
@@ -473,15 +586,41 @@ template <class Factory> class BasicDatabase {
         using Attempt = decltype(std::declval<Journal &>().begin(core::Uuid{}, core::Uuid{}));
         using Txn = Transaction<Storage, Attempt>;
 
+        struct AcceptedPrefix {
+            View causal_source;
+            core::MigrationRecordPatch patch;
+            migration::StepSlots slots;
+            std::set<core::Uuid> dependencies;
+            std::vector<core::Uuid> path;
+        };
+
+        struct MaterializedRecord {
+            View source;
+            core::MigrationRecordPatch patch;
+            migration::StepSlots slots;
+            std::set<core::Uuid> dependencies;
+            core::Uuid receipt;
+            std::map<core::Uuid, AcceptedPrefix> prefixes;
+        };
+
+        struct PublicationSeal {
+            std::shared_ptr<const migration::Assessment<View>> assessed;
+            std::shared_ptr<const void> authorities;
+        };
+
         struct Open {
             std::unique_ptr<typename Storage::Writer> writer;
             std::unique_ptr<Txn> logical;
             base::Bytes prior;
+            core::TransactionOrigin origin;
+            std::map<core::Uuid, MaterializedRecord> materialized;
+            std::optional<PublicationSeal> publication;
 
             Open(std::unique_ptr<typename Storage::Writer> storage,
-                 std::unique_ptr<Txn> transaction, base::Bytes mark)
+                 std::unique_ptr<Txn> transaction, base::Bytes mark,
+                 core::TransactionOrigin source)
                 : writer(std::move(storage)), logical(std::move(transaction)),
-                  prior(std::move(mark)) {}
+                  prior(std::move(mark)), origin(source) {}
 
             ~Open() {
                 if (writer) {
@@ -493,10 +632,20 @@ template <class Factory> class BasicDatabase {
             }
         };
 
+        struct RollbackAttempt {
+            core::Uuid attempt;
+            core::TransactionOrigin origin;
+            core::RevisionNumber revision;
+        };
+
         struct Endpoint {
             std::unique_ptr<Open> transaction;
             std::optional<View> retained, failure_backup, base_failure_backup;
             std::exception_ptr rollback_error{};
+            std::optional<RollbackAttempt> rollback_attempt;
+            std::shared_ptr<core::MigrationRunner> migration_runner;
+            std::shared_ptr<const migration::EndpointIdentity> migration_identity =
+                std::make_shared<const migration::EndpointIdentity>();
         };
 
         struct Repair {
@@ -604,6 +753,9 @@ template <class Factory> class BasicDatabase {
               process(std::move(guard)) {}
 
         void check(bool writing = false) const {
+            if (writing) {
+                core::require_outside_migration_callback();
+            }
             process->check();
             if (closed) {
                 throw core::StateError(core::StateFault::closed_handle);
@@ -676,7 +828,9 @@ template <class Factory> class BasicDatabase {
             found->second.unit.reset();
         }
 
-        std::shared_ptr<Endpoint> endpoint(const std::shared_ptr<Unit> &unit) {
+        std::shared_ptr<Endpoint>
+        endpoint(const std::shared_ptr<Unit> &unit,
+                 const std::shared_ptr<core::MigrationRunner> &inherited_runner) {
             std::lock_guard lock(database->metadata);
             if (closed) {
                 throw core::StateError(core::StateFault::closed_handle);
@@ -689,6 +843,7 @@ template <class Factory> class BasicDatabase {
                 return found->second;
             }
             auto result = std::make_shared<Endpoint>();
+            result->migration_runner = inherited_runner;
             endpoints.emplace(unit->id, result);
             return result;
         }
@@ -787,6 +942,7 @@ template <class Factory> class BasicDatabase {
                 } else if (endpoint->rollback_error) {
                     release(registered_unit(id), endpoint);
                     endpoint->rollback_error = {};
+                    endpoint->rollback_attempt.reset();
                 }
             }
             if constexpr (requires { database->factory.retire_writing(); }) {
@@ -827,10 +983,32 @@ template <class Factory> class BasicDatabase {
             endpoint->retained = std::move(endpoint->base_failure_backup);
             endpoint->failure_backup.reset();
             endpoint->base_failure_backup.reset();
+            const auto &open = *endpoint->transaction;
+            endpoint->rollback_attempt =
+                RollbackAttempt{attempt, open.origin, open.logical->logical_revision()};
             endpoint->rollback_error = std::current_exception();
             release(unit, endpoint);
             std::lock_guard lock(database->metadata);
             unit->writer_open = true;
+        }
+
+        void handle_staging_error(const std::shared_ptr<Unit> &unit,
+                                  const std::shared_ptr<Endpoint> &endpoint, core::Uuid attempt,
+                                  JournalError &error) {
+            error.set_context(unit->id, attempt);
+            if (error.result().failure != JournalFailure::io &&
+                error.result().durability != Durability::unknown) {
+                return;
+            }
+            outcome(unit->id, attempt,
+                    error.result().durability == Durability::unknown
+                        ? core::TransactionOutcome::unknown()
+                        : core::TransactionOutcome::not_committed());
+            if (known_staging_io(error)) {
+                rollback_only(unit, endpoint, attempt);
+            } else {
+                journal_failure(error, attempt);
+            }
         }
 
         void acknowledge(const std::shared_ptr<Unit> &unit,
@@ -839,6 +1017,7 @@ template <class Factory> class BasicDatabase {
                 return;
             }
             auto error = std::exchange(endpoint->rollback_error, {});
+            endpoint->rollback_attempt.reset();
             endpoint->retained.reset();
             {
                 std::lock_guard lock(database->metadata);
@@ -872,6 +1051,7 @@ template <class Factory> class BasicDatabase {
                 if (endpoint->transaction || endpoint->rollback_error) {
                     release(registered_unit(id), endpoint, true);
                     endpoint->rollback_error = {};
+                    endpoint->rollback_attempt.reset();
                     endpoint->retained.reset();
                 }
             }
@@ -883,6 +1063,7 @@ template <class Factory> class BasicDatabase {
         }
 
         std::unique_ptr<typename Storage::Writer> begin_writer(const std::shared_ptr<Unit> &unit) {
+            core::require_outside_migration_callback();
             try {
                 if constexpr (requires {
                                   database->factory.begin(unit->storage, definition(unit));
@@ -899,6 +1080,25 @@ template <class Factory> class BasicDatabase {
                     throw core::WriterBusy();
                 }
                 throw;
+            }
+        }
+
+        std::shared_ptr<const void> reserve_publication_units(std::span<const core::Uuid> units) {
+            if (units.empty()) {
+                return {};
+            }
+            if constexpr (requires { database->factory.reserve_migration_units(units); }) {
+                auto holds = database->factory.reserve_migration_units(units);
+                return std::make_shared<decltype(holds)>(std::move(holds));
+            } else {
+                auto holds = std::make_shared<std::vector<std::unique_ptr<PrivateWriter>>>();
+                holds->reserve(units.size());
+                for (const auto id : units) {
+                    auto hold = std::make_unique<PrivateWriter>();
+                    hold->writer = begin_writer(registered_unit(id));
+                    holds->push_back(std::move(hold));
+                }
+                return holds;
             }
         }
 
@@ -979,8 +1179,16 @@ template <class Factory> class BasicDatabase {
             }
         }
 
-        void start(const std::shared_ptr<Unit> &unit, const std::shared_ptr<Endpoint> &endpoint) {
+        void start(const std::shared_ptr<Unit> &unit, const std::shared_ptr<Endpoint> &endpoint,
+                   core::TransactionOrigin origin = core::TransactionOrigin::explicit_user,
+                   const core::Version *expected = nullptr) {
             check(true);
+            if (endpoint->transaction &&
+                endpoint->transaction->origin == core::TransactionOrigin::migration_read &&
+                origin == core::TransactionOrigin::explicit_user) {
+                endpoint->transaction->origin = origin;
+                return;
+            }
             if (endpoint->transaction || endpoint->rollback_error) {
                 throw core::StateError(core::StateFault::transaction_open);
             }
@@ -1000,13 +1208,17 @@ template <class Factory> class BasicDatabase {
                 recover_if_needed(unit->id);
                 prepare_failure_views();
                 const auto base = database->capture(unit);
+                if (expected && base.version() != *expected) {
+                    throw core::StateError(core::StateFault::migration_capture_changed);
+                }
                 const auto attempt = reserve_repair_and_next(unit->id);
                 attempted = attempt;
                 outcome(unit->id, attempt, core::TransactionOutcome::unknown());
                 auto recording = journal.begin(unit->id, attempt);
                 const auto prior = recording.publication_bytes();
                 auto logical = std::make_unique<Txn>(base, attempt, std::move(recording));
-                auto open = std::make_unique<Open>(std::move(writer), std::move(logical), prior);
+                auto open =
+                    std::make_unique<Open>(std::move(writer), std::move(logical), prior, origin);
                 {
                     std::lock_guard lock(database->metadata);
                     unit->writer_open = true;
@@ -1042,8 +1254,10 @@ template <class Factory> class BasicDatabase {
             }
         }
 
+        template <class DirectGuard>
         core::ChangeNumber commit(const std::shared_ptr<Unit> &unit,
-                                  const std::shared_ptr<Endpoint> &endpoint) {
+                                  const std::shared_ptr<Endpoint> &endpoint,
+                                  DirectGuard &&guard_direct_schema) {
             check(true);
             if (!endpoint->transaction) {
                 throw core::StateError(core::StateFault::no_transaction);
@@ -1053,7 +1267,22 @@ template <class Factory> class BasicDatabase {
             const auto before = logical.base_view().layers().front().change;
             std::optional<core::ChangeNumber> change;
             JournalResult durable{Durability::refused, JournalFailure::ordinary};
+            std::shared_ptr<const void> direct_authorities;
             try {
+                if (open.publication) {
+                    try {
+                        migration::require_publication_target(*open.publication->assessed->prepared,
+                                                              logical.view());
+                    } catch (const core::StateError &error) {
+                        if (error.reason() == core::StateFault::migration_token_stale) {
+                            throw core::StateError(core::StateFault::schema_changed);
+                        }
+                        throw;
+                    }
+                } else {
+                    direct_authorities = guard_direct_schema(logical);
+                }
+                finalize_receipts(open);
                 const auto prepared = logical.prepare(before);
                 if (!prepared.change) {
                     logical.rollback();
@@ -1097,23 +1326,28 @@ template <class Factory> class BasicDatabase {
                 release(unit, endpoint);
                 return *prepared.change;
             } catch (...) {
-                if (!change) {
-                    // Preparation failed before the writer applied any changes.
-                    // start() already reserved the outcome entry.
-                    logical.rollback();
-                    release(unit, endpoint, true);
-                    throw;
-                }
                 const auto error = std::current_exception();
                 bool rollback_visible = false;
                 try {
                     std::rethrow_exception(error);
                 } catch (JournalError &failed) {
+                    if (!change && failed.phase() == JournalPhase::staging &&
+                        (failed.result().failure == JournalFailure::io ||
+                         failed.result().durability == Durability::unknown)) {
+                        // Receipt finalization can append records before the write has a change.
+                        handle_staging_error(unit, endpoint, logical.attempt_id(), failed);
+                        throw;
+                    }
                     failed.set_context(unit->id, logical.attempt_id());
-                    rollback_visible = failed.phase() == JournalPhase::staging &&
-                                       failed.result().failure == JournalFailure::io &&
-                                       failed.result().durability == Durability::refused;
+                    rollback_visible = known_staging_io(failed);
                 } catch (...) {
+                }
+                if (!change) {
+                    // Preparation failed before the writer applied any changes.
+                    // start() already reserved the outcome entry.
+                    logical.rollback();
+                    release(unit, endpoint, true);
+                    std::rethrow_exception(error);
                 }
                 outcome(unit->id, logical.attempt_id(),
                         durable.durability == Durability::unknown
@@ -1179,15 +1413,93 @@ template <class Factory> class BasicDatabase {
             }
         }
 
-        class Handle final : public core::HandleProvider<> {
+        void finalize_receipts(Open &open) {
+            if (open.materialized.empty()) {
+                return;
+            }
+            const auto current = open.logical->view();
+            std::vector<SlotDelta> revised;
+            for (const auto &[record, application] : open.materialized) {
+                auto slots = application.patch.slots;
+                for (auto &entry : slots) {
+                    entry.value = current.resolve_slot(record, entry.slot.property,
+                                                       entry.slot.key).value;
+                }
+                const auto digest = migration::patch_digest(record, std::move(slots));
+                const auto value = core::Value::string(migration::encoding::hex(digest));
+                if (current.try_get(application.receipt, "writes_digest") != value) {
+                    revised.push_back({{application.receipt, "writes_digest", core::Key::none()},
+                                       value});
+                }
+            }
+            if (!revised.empty()) {
+                prepare_failure_views();
+                open.logical->attach_migration_batch({}, revised, {},
+                                                     Txn::MigrationBatchKind::materialization);
+            }
+        }
+
+        class Handle final : public core::HandleProvider<>,
+                             public std::enable_shared_from_this<Handle> {
+            friend struct Session;
+
+            struct MigrationRead {
+                std::recursive_mutex mutex;
+                View capture;
+                View projected;
+                std::shared_ptr<Endpoint> owner;
+                std::shared_ptr<core::MigrationRunner> runner;
+                std::optional<core::Uuid> attempt;
+                std::set<core::Uuid> complete;
+                std::map<core::Uuid, migration::DetachedPath<View>> planned;
+                std::unique_ptr<migration::ConversionCapture<View>> converter;
+
+                MigrationRead(View view, std::shared_ptr<Endpoint> endpoint,
+                              std::shared_ptr<core::MigrationRunner> selected_runner)
+                    : capture(std::move(view)), projected(capture), owner(std::move(endpoint)),
+                      runner(std::move(selected_runner)),
+                      attempt(capture.view_identity().transaction_uuid) {}
+            };
+
             std::shared_ptr<Session> session_;
             std::shared_ptr<Unit> unit_;
             std::shared_ptr<Endpoint> endpoint_;
             std::optional<View> fixed_;
+            std::shared_ptr<MigrationRead> captured_migration_read_;
+            std::shared_ptr<core::MigrationRunner> fixed_runner_;
+            std::shared_ptr<const migration::EndpointIdentity> fixed_migration_identity_;
+
+            // Derived concepts for the last schema state this handle listed.
+            // Committed layers are fixed for a version and a pending delta is
+            // immutable, so the pair identifies the state; holding the delta
+            // keeps its address from being reused.
+            struct Descendants {
+                std::mutex mutex;
+                std::optional<core::Version> version;
+                std::shared_ptr<const PendingDelta> pending;
+                std::shared_ptr<ConceptDescendants> concepts;
+            };
+            std::shared_ptr<Descendants> descendants_ = std::make_shared<Descendants>();
 
             View current() const {
                 session_->check();
                 return fixed_ ? *fixed_ : session_->read(unit_, *endpoint_);
+            }
+
+            // current(), carrying this handle's derived-concept cache, for
+            // listing instances.
+            View listing() const {
+                auto view = current();
+                auto version = view.version();
+                const std::lock_guard lock(descendants_->mutex);
+                auto &cache = *descendants_;
+                if (!cache.concepts || cache.version != version ||
+                    cache.pending != view.pending()) {
+                    cache.version = std::move(version);
+                    cache.pending = view.pending();
+                    cache.concepts = std::make_shared<ConceptDescendants>();
+                }
+                return view.with_descendants(cache.concepts);
             }
 
             View snapshot_view(core::SnapshotState state) const {
@@ -1201,9 +1513,932 @@ template <class Factory> class BasicDatabase {
                 return current().committed();
             }
 
+            std::shared_ptr<core::MigrationRunner> migration_runner() const {
+                if (fixed_) {
+                    return fixed_runner_;
+                }
+                std::lock_guard lock(session_->database->metadata);
+                return endpoint_->migration_runner;
+            }
+
+            std::shared_ptr<MigrationRead> migration_read(View view,
+                                                          bool attachable) const {
+                if (fixed_) {
+                    return std::make_shared<MigrationRead>(std::move(view), nullptr, fixed_runner_);
+                }
+                std::shared_ptr<Endpoint> owner;
+                std::shared_ptr<core::MigrationRunner> runner;
+                {
+                    const std::lock_guard lock(session_->database->metadata);
+                    if (attachable && !session_->stale && !unit_->closed &&
+                        !endpoint_->rollback_error) {
+                        owner = endpoint_;
+                    }
+                    runner = endpoint_->migration_runner;
+                }
+                return std::make_shared<MigrationRead>(std::move(view), std::move(owner),
+                                                       std::move(runner));
+            }
+
+            void check_migration_admission(const MigrationRead &read) const {
+                if (read.attempt &&
+                    (!read.owner->transaction ||
+                     read.owner->transaction->logical->attempt_id() != *read.attempt)) {
+                    throw core::StateError(core::StateFault::migration_context_ended);
+                }
+                try {
+                    session_->check(true);
+                } catch (const core::StateError &error) {
+                    if (error.reason() == core::StateFault::read_only) {
+                        throw core::StateError(core::StateFault::migration_requires_write);
+                    }
+                    throw;
+                }
+                if (const auto &open = read.owner->transaction;
+                    open && open->logical->base_view().version() != read.capture.version()) {
+                    throw core::StateError(core::StateFault::migration_capture_changed);
+                }
+            }
+
+            bool bind_migration_attempt(MigrationRead &read) const {
+                if (!read.owner) {
+                    return false;
+                }
+                check_migration_admission(read);
+                const auto base = read.capture.version();
+                if (const auto &open = read.owner->transaction) {
+                    read.attempt = open->logical->attempt_id();
+                    return false;
+                }
+                session_->with_storage_admission([&] {
+                    session_->start(unit_, read.owner, core::TransactionOrigin::migration_read,
+                                    &base);
+                });
+                read.attempt = read.owner->transaction->logical->attempt_id();
+                return true;
+            }
+
+            static const MaterializedRecord *captured_application(const View &view,
+                                                                   core::Uuid record,
+                                                                   const Open &open) {
+                if (!view.pending()) {
+                    return nullptr;
+                }
+                const auto found = open.materialized.find(record);
+                if (found == open.materialized.end()) {
+                    return nullptr;
+                }
+                const auto &result = found->second;
+                const auto key = migration::receipt_key(record, result.patch.target_schema);
+                const auto receipt = view.try_get_store(migration::applied_store_property, key);
+                return receipt == core::Value::reference(result.receipt) ? &result : nullptr;
+            }
+
+            static typename View::ResolvedSlot observation_slot(const View &view,
+                                                                 core::Uuid record,
+                                                                 std::string_view name,
+                                                                 const core::Key &key,
+                                                                 const Open &open) {
+                auto slot = view.resolve_slot(record, name, key);
+                if (const auto *application = captured_application(view, record, open)) {
+                    const auto output = application->slots.find({record, std::string(name), key});
+                    // Compare logical inputs without the synthetic patch. A
+                    // different value from a later ordinary edit still counts.
+                    if (output != application->slots.end() && slot.value == output->second.value) {
+                        return application->source.resolve_slot(record, name, key);
+                    }
+                }
+                return slot;
+            }
+
+            static std::set<core::Key> observation_keys(const View &view, core::Uuid record,
+                                                       std::string_view name, const Open &open) {
+                const auto keys = view.keys(record, name);
+                std::set<core::Key> result(keys.begin(), keys.end());
+                if (const auto *application = captured_application(view, record, open)) {
+                    auto from = application->slots.lower_bound(
+                        {record, std::string(name), core::Key::none()});
+                    for (; from != application->slots.end(); ++from) {
+                        const auto &[owner, property, key] = from->first;
+                        if (owner != record || property != name) {
+                            break;
+                        }
+                        if (!key.is_none()) {
+                            if (observation_slot(view, record, name, key, open).value) {
+                                result.insert(key);
+                            } else {
+                                result.erase(key);
+                            }
+                        }
+                    }
+                }
+                return result;
+            }
+
+            static bool same_observations(const View &before, const View &after,
+                                          const core::MigrationRecordPatch &patch,
+                                          const Open &open) {
+                const auto equal_slot = [&](core::Uuid record, std::string_view property,
+                                            const core::Key &key) {
+                    const auto previous = observation_slot(before, record, property, key, open);
+                    const auto selected = observation_slot(after, record, property, key, open);
+                    return previous.value == selected.value && previous.layer == selected.layer;
+                };
+                for (const auto &row : patch.reads) {
+                    const auto old = before.instance_origin(row.record);
+                    if (old != after.instance_origin(row.record)) {
+                        return false;
+                    }
+                    if (!old) {
+                        continue;
+                    }
+                    if (row.kind == "schema") {
+                        if (migration::encoding::graph(migration::capture_graph(before, {old->first})) !=
+                            migration::encoding::graph(migration::capture_graph(after, {old->first}))) {
+                            return false;
+                        }
+                    } else if (row.kind == "keys") {
+                        const auto keys = observation_keys(before, row.record, row.property, open);
+                        if (keys != observation_keys(after, row.record, row.property, open) ||
+                            !std::ranges::all_of(keys, [&](const auto &key) {
+                                return equal_slot(row.record, row.property, key);
+                            })) {
+                            return false;
+                        }
+                    } else if (row.kind == "slot" &&
+                               !equal_slot(row.record, row.property, row.key)) {
+                        return false;
+                    }
+                }
+                return std::ranges::all_of(patch.slots, [&](const auto &change) {
+                    return equal_slot(change.slot.instance, change.slot.property, change.slot.key);
+                });
+            }
+
+            static bool baseline_matches(const Open &open, const View &capture, const View &source,
+                                         const core::MigrationRecordPatch &patch,
+                                         const std::set<core::Uuid> &dependencies) {
+                if (!same_observations(source, capture, patch, open)) {
+                    return false;
+                }
+                std::set<core::Uuid> seen{patch.record};
+                std::vector<core::Uuid> pending(dependencies.begin(), dependencies.end());
+                while (!pending.empty()) {
+                    const auto id = pending.back();
+                    pending.pop_back();
+                    const auto found = open.materialized.find(id);
+                    if (!seen.insert(id).second || found == open.materialized.end() ||
+                        captured_application(capture, id, open)) {
+                        continue;
+                    }
+                    const auto &record = found->second;
+                    if (!same_observations(record.source, capture, record.patch, open)) {
+                        return false;
+                    }
+                    pending.insert(pending.end(), record.dependencies.begin(),
+                                   record.dependencies.end());
+                }
+                return true;
+            }
+
+            static bool baseline_matches(const Open &open, const View &capture,
+                                         const MaterializedRecord &baseline) {
+                return baseline_matches(open, capture, baseline.source, baseline.patch,
+                                        baseline.dependencies);
+            }
+
+            static std::vector<SlotDelta> owned_slots(const core::MigrationRecordPatch &patch) {
+                std::vector<SlotDelta> slots;
+                slots.reserve(patch.slots.size());
+                for (const auto &change : patch.slots) {
+                    slots.push_back({change.slot, change.value});
+                }
+                return slots;
+            }
+
+            static std::set<core::Uuid> observed_dependencies(
+                const migration::DetachedConversion &conversion, const View &capture,
+                const Open &open) {
+                const auto &patch = *conversion.patch;
+                std::set<core::Uuid> result(conversion.dependencies.begin(),
+                                             conversion.dependencies.end());
+                for (const auto &row : patch.reads) {
+                    if (row.side == "target" && row.record != patch.record &&
+                        captured_application(capture, row.record, open)) {
+                        result.insert(row.record);
+                    }
+                }
+                return result;
+            }
+
+            static std::optional<typename migration::ConversionCapture<View>::AcceptedProjection>
+            accepted_projection(const MigrationRead &read, core::Uuid record,
+                                std::optional<core::Uuid> ending) {
+                if (!read.owner || !read.owner->transaction ||
+                    read.owner->transaction->logical->attempt_id() != read.attempt) {
+                    return {};
+                }
+                const auto &open = *read.owner->transaction;
+                const auto &accepted = open.materialized;
+                const auto found = accepted.find(record);
+                if (found == accepted.end()) {
+                    return {};
+                }
+                const auto &baseline = found->second;
+                auto path = migration::resolve_stored_path(read.capture, record, ending);
+                if (path.steps.empty()) {
+                    return {};
+                }
+                const auto epoch = path.steps.back().target.id;
+                const auto *slots = &baseline.slots;
+                if (epoch == baseline.patch.target_schema) {
+                    if (!baseline_matches(open, read.capture, baseline)) {
+                        throw core::StateError(core::StateFault::migration_capture_changed);
+                    }
+                } else {
+                    const auto found_prefix = baseline.prefixes.find(epoch);
+                    if (found_prefix == baseline.prefixes.end()) {
+                        return {};
+                    }
+                    const auto &prefix = found_prefix->second;
+                    if (prefix.causal_source.view_identity() != path.source.view_identity() ||
+                        !std::ranges::equal(path.steps, prefix.path, std::ranges::equal_to{},
+                                            &migration::DetachedStep::migration) ||
+                        !baseline_matches(open, read.capture, baseline.source, prefix.patch,
+                                          prefix.dependencies)) {
+                        throw core::StateError(core::StateFault::migration_capture_changed);
+                    }
+                    slots = &prefix.slots;
+                }
+                return typename migration::ConversionCapture<View>::AcceptedProjection{
+                    std::move(path.source),
+                    path.target_capture ? std::move(*path.target_capture) : read.capture,
+                    *slots};
+            }
+
+            std::size_t attach_migration_results(
+                MigrationRead &read,
+                const std::vector<const migration::DetachedConversion *> &results) const {
+                session_->check();
+                std::map<core::Uuid, MaterializedRecord> baselines;
+                migration::MetadataBatch batch;
+                std::vector<SlotDelta> projection;
+                auto completed = read.complete;
+                if (read.owner && (!read.owner->transaction || !read.attempt ||
+                                   read.owner->transaction->logical->attempt_id() != *read.attempt)) {
+                    throw core::StateError(core::StateFault::migration_context_ended);
+                }
+                auto *open = read.owner ? read.owner->transaction.get() : nullptr;
+                auto latest = open ? open->logical->view() : read.capture;
+                for (const auto *result : results) {
+                    const auto &patch = *result->patch;
+                    if (!completed.insert(patch.record).second) {
+                        continue;
+                    }
+                    const auto slots = owned_slots(patch);
+                    if (!open) {
+                        projection.insert(projection.end(), slots.begin(), slots.end());
+                        continue;
+                    }
+                    if (const auto accepted = open->materialized.find(patch.record);
+                        accepted != open->materialized.end()) {
+                        const auto &baseline = accepted->second;
+                        if (baseline.patch.target_schema != patch.target_schema ||
+                            migration::patch_digest(patch.record, baseline.patch.slots) !=
+                                migration::patch_digest(patch.record, patch.slots) ||
+                            !baseline_matches(*open, read.capture, baseline)) {
+                            throw core::StateError(core::StateFault::migration_capture_changed);
+                        }
+                        projection.insert(projection.end(), slots.begin(), slots.end());
+                        continue;
+                    }
+                    if (read.capture.view_identity().revision != latest.view_identity().revision &&
+                        !same_observations(read.capture, latest, patch, *open)) {
+                        throw core::StateError(core::StateFault::migration_capture_changed);
+                    }
+                    const migration::AppliedReceipt receipt{
+                        session_->next(), unit_->id, patch.record, patch.actual_concept,
+                        migration::ReceiptKind::converted, patch.target_schema, result->source_schema,
+                        result->path, result->source_version, result->runtime_digest, patch.reads,
+                        patch.retained, migration::patch_digest(patch.record, patch.slots)};
+                    auto metadata = migration::receipt_batch(latest, receipt);
+                    batch.instances.insert(batch.instances.end(),
+                                           std::make_move_iterator(metadata.instances.begin()),
+                                           std::make_move_iterator(metadata.instances.end()));
+                    batch.slots.insert(batch.slots.end(), slots.begin(), slots.end());
+                    batch.slots.insert(batch.slots.end(),
+                                       std::make_move_iterator(metadata.slots.begin()),
+                                       std::make_move_iterator(metadata.slots.end()));
+                    batch.stores.insert(batch.stores.end(),
+                                        std::make_move_iterator(metadata.stores.begin()),
+                                        std::make_move_iterator(metadata.stores.end()));
+                    projection.insert(projection.end(), slots.begin(), slots.end());
+                    const auto projected = read.converter->projected(patch.record).projected;
+                    std::map<core::Uuid, AcceptedPrefix> prefixes;
+                    for (const auto &earlier : read.converter->completed_prefixes(patch.record)) {
+                        const auto &converted = *earlier.conversion;
+                        const auto &earlier_patch = *converted.patch;
+                        prefixes.emplace(earlier_patch.target_schema,
+                                         AcceptedPrefix{*earlier.source, earlier_patch,
+                                                        *earlier.slots,
+                                                        observed_dependencies(converted, read.capture,
+                                                                              *open),
+                                                        converted.path});
+                    }
+                    baselines.emplace(patch.record,
+                                      MaterializedRecord{read.capture, patch, *projected.slots,
+                                                         observed_dependencies(*result, read.capture,
+                                                                               *open),
+                                                         receipt.id, std::move(prefixes)});
+                }
+                auto projected = read.projected.project_slots(projection);
+                const auto attached = baselines.size();
+                if (open && attached != 0) {
+                    mutate_in(*open->logical, read.owner, [&](Txn &txn) {
+                        txn.attach_migration_batch(batch.instances, batch.slots, batch.stores,
+                                                   Txn::MigrationBatchKind::materialization);
+                    });
+                    open->materialized.merge(baselines);
+                }
+                read.projected = std::move(projected);
+                read.complete = std::move(completed);
+                return attached;
+            }
+
+            migration::ConversionCapture<View> &migration_converter(MigrationRead &read) const {
+                if (!read.converter) {
+                    const auto mode =
+                        read.owner ? core::MigrationMode::live : core::MigrationMode::historical;
+                    read.converter = std::make_unique<migration::ConversionCapture<View>>(
+                        read.capture, session_->database->logical, unit_->label, read.runner, mode,
+                        read.owner ? read.attempt : std::nullopt,
+                        [&read](core::Uuid selected, std::optional<core::Uuid> ending) {
+                            if (!ending) {
+                                if (const auto found = read.planned.find(selected);
+                                    found != read.planned.end()) {
+                                    return found->second;
+                                }
+                            }
+                            return migration::resolve_stored_path(read.capture, selected, ending);
+                        },
+                        [&read](core::Uuid selected, std::optional<core::Uuid> ending) {
+                            return accepted_projection(read, selected, ending);
+                        });
+                }
+                return *read.converter;
+            }
+
+            bool materialize(MigrationRead &read, core::Uuid record) const {
+                session_->check();
+                if (!read.capture.instance_origin(migration::migration_concept) ||
+                    read.complete.contains(record)) {
+                    return false;
+                }
+                auto path = migration::resolve_stored_path(read.capture, record);
+                if (path.steps.empty()) {
+                    read.complete.insert(record);
+                    return false;
+                }
+                if (read.owner && !read.owner->transaction) {
+                    check_migration_admission(read);
+                    (void)migration::attest_path_runtime(read.runner, path.steps);
+                } else if (!read.runner) {
+                    (void)migration::attest_path_runtime(read.runner, path.steps);
+                }
+                const bool started = bind_migration_attempt(read);
+                try {
+                    if (read.owner) {
+                        const auto &open = *read.owner->transaction;
+                        const auto &records = open.materialized;
+                        if (const auto found = records.find(record); found != records.end()) {
+                            const auto &baseline = found->second;
+                            if (baseline.patch.target_schema != path.steps.back().target.id ||
+                                !baseline_matches(open, read.capture, baseline)) {
+                                throw core::StateError(core::StateFault::migration_capture_changed);
+                            }
+                            auto projected = read.projected.project_slots(owned_slots(baseline.patch));
+                            read.complete.insert(record);
+                            read.projected = std::move(projected);
+                            return false;
+                        }
+                    }
+                    read.planned.emplace(record, std::move(path));
+                    const auto results = migration_converter(read).batch(record);
+                    attach_migration_results(read, results);
+                    return read.owner && !results.empty();
+                } catch (...) {
+                    if (started && read.owner->transaction &&
+                        read.owner->transaction->logical->attempt_id() == read.attempt &&
+                        read.owner->transaction->logical->materializations() == 0 &&
+                        read.owner->transaction->logical->logical_revision() ==
+                            core::RevisionNumber::initial()) {
+                        read.owner->transaction->logical->rollback();
+                        session_->release(unit_, read.owner, true);
+                    }
+                    throw;
+                }
+            }
+
+            std::shared_ptr<MigrationRead> effective_capture() const {
+                return captured_migration_read_ ? captured_migration_read_
+                                                : migration_read(current(), true);
+            }
+
+            template <class Function>
+            decltype(auto) read_record(core::Uuid record, Function &&function) const {
+                if (captured_migration_read_) {
+                    const std::lock_guard held(captured_migration_read_->mutex);
+                    (void)materialize(*captured_migration_read_, record);
+                    return std::forward<Function>(function)(captured_migration_read_->projected);
+                }
+                auto view = current();
+                if (!view.instance_origin(migration::migration_concept)) {
+                    return std::forward<Function>(function)(view);
+                }
+                auto read = migration_read(std::move(view), true);
+                (void)materialize(*read, record);
+                return std::forward<Function>(function)(read->projected);
+            }
+
+            class QueryRead {
+                std::shared_ptr<const Handle> handle_;
+                std::shared_ptr<MigrationRead> read_;
+
+              public:
+                QueryRead(std::shared_ptr<const Handle> handle,
+                          std::shared_ptr<MigrationRead> read)
+                    : handle_(std::move(handle)), read_(std::move(read)) {}
+
+                core::ViewIdentity view_identity() const {
+                    return read_->capture.view_identity();
+                }
+
+                core::Uuid concept_of(core::Uuid instance) const {
+                    return read_->capture.concept_of(instance);
+                }
+
+                std::vector<core::Uuid> instances_of(core::Uuid concept_id) const {
+                    return read_->capture.instances_of(concept_id);
+                }
+
+                bool migration_aware(core::Uuid concept_id) const {
+                    return read_->capture.instance_origin(migration::migration_concept) &&
+                           migration::migration_subject(read_->capture, concept_id).has_value();
+                }
+
+                void materialize(core::Uuid instance) const {
+                    const std::lock_guard held(read_->mutex);
+                    (void)handle_->materialize(*read_, instance);
+                }
+
+                std::optional<core::Value> try_get(core::Uuid instance, std::string_view property,
+                                                   const core::Key &key = core::Key::none()) const {
+                    const std::lock_guard held(read_->mutex);
+                    materialize(instance);
+                    return read_->projected.try_get(instance, property, key);
+                }
+
+                std::vector<core::Key> keys(core::Uuid instance,
+                                            std::string_view property) const {
+                    const std::lock_guard held(read_->mutex);
+                    materialize(instance);
+                    return read_->projected.keys(instance, property);
+                }
+            };
+
+            QueryRead query_read(View view) const {
+                return QueryRead(this->shared_from_this(), captured_migration_read_
+                                                               ? captured_migration_read_
+                                                               : migration_read(std::move(view), true));
+            }
+
+            void check_application_slot(core::Uuid instance, std::string_view property,
+                                        const core::Key &key) const {
+                const auto kind = current().concept_of(instance);
+                const auto reserved_declaration =
+                    instance == core::builtins::concept_id && property == "properties" &&
+                    key == core::Key::text(std::string(migration::migration_head_property));
+                if (migration::is_vocabulary_record(instance) ||
+                    migration::is_metadata_concept(kind) || reserved_declaration ||
+                    (kind == core::builtins::concept_id &&
+                     property == migration::migration_head_property)) {
+                    throw core::StateError(core::StateFault::immutable_migration_metadata);
+                }
+            }
+
+            void create_current_record(Txn &txn, core::Uuid id, core::Uuid concept_id,
+                                       std::string_view name,
+                                       const std::vector<core::InitialProperty> &initial) const {
+                const auto view = txn.view();
+                const auto subject = view.instance_origin(migration::migration_concept)
+                                         ? migration::migration_subject(view, concept_id)
+                                         : std::nullopt;
+                if (!subject) {
+                    txn.create(id, concept_id, name, initial);
+                    return;
+                }
+                const auto path =
+                    migration::visible_path(migration::migration_authority(view), *subject,
+                                            [&](const core::Version &coordinate) {
+                                                return migration::pinned_version(view, coordinate);
+                                            });
+                const auto target = migration::receiving_step(path.back(), view).target.id;
+                const InstanceDelta instance{id, concept_id};
+                const migration::AppliedReceipt receipt{
+                    session_->next(), unit_->id, id, concept_id, migration::ReceiptKind::created,
+                    target, std::nullopt, {}, std::nullopt, std::nullopt, {}, {},
+                    migration::patch_digest(id, {})};
+                auto batch = migration::receipt_batch(view.project_instance(instance), receipt);
+                batch.instances.insert(batch.instances.begin(), instance);
+                if (!name.empty()) {
+                    batch.put(id, "name", core::Value::string(std::string(name)));
+                }
+                for (const auto &value : initial) {
+                    batch.put(id, value.property, value.value, value.key);
+                }
+                txn.attach_migration_batch(batch.instances, batch.slots, batch.stores,
+                                           Txn::MigrationBatchKind::logical);
+            }
+
+            const std::shared_ptr<const migration::EndpointIdentity> &migration_endpoint() const {
+                return fixed_ ? fixed_migration_identity_ : endpoint_->migration_identity;
+            }
+
+            void require_idle_migration_endpoint_unlocked() const {
+                session_->check();
+                if (!fixed_ && (endpoint_->transaction || endpoint_->rollback_error)) {
+                    throw core::StateError(core::StateFault::transaction_open);
+                }
+            }
+
+            typename Storage::View migration_participant_storage_unlocked(core::Uuid id) const {
+                auto &database = *session_->database;
+                if constexpr (requires { database.factory.open_for_migration_assessment(id); }) {
+                    return database.factory.open_for_migration_assessment(id).latest();
+                } else {
+                    if (const auto known = database.units.find(id); known != database.units.end()) {
+                        const auto &unit = known->second;
+                        if (unit->recovery_attempt || unit->recovery_change) {
+                            throw core::StateError(core::StateFault::migration_scan_incomplete);
+                        }
+                        return unit->writer_open ? unit->latest->storage : unit->storage.latest();
+                    }
+                    throw core::StateError(core::StateFault::migration_scan_incomplete);
+                }
+            }
+
+            std::vector<Layer> migration_birth_layers(const std::vector<Layer> &parent,
+                                                      const UnitDefinition &child) const {
+                if (parent.size() != child.creation_version.size()) {
+                    throw core::StateError(core::StateFault::migration_scan_incomplete);
+                }
+                std::vector<Layer> result;
+                for (std::size_t i = 0; i != parent.size(); ++i) {
+                    const auto birth = child.creation_version[i];
+                    if (birth.handle != parent[i].handle || birth.change > parent[i].change) {
+                        throw core::StateError(core::StateFault::migration_scan_incomplete);
+                    }
+                    auto storage = parent[i].storage;
+                    for (;;) {
+                        const auto saved = UnitMetadata<Storage>::require(storage);
+                        if (saved.definition.id != birth.handle ||
+                            saved.database_uuid != session_->database->logical ||
+                            saved.change < birth.change) {
+                            throw core::StateError(core::StateFault::migration_scan_incomplete);
+                        }
+                        if (saved.change == birth.change) {
+                            result.push_back({birth.handle, birth.change, std::move(storage)});
+                            break;
+                        }
+                        auto previous = storage.previous();
+                        if (!previous) {
+                            throw core::StateError(core::StateFault::migration_scan_incomplete);
+                        }
+                        storage = std::move(*previous);
+                    }
+                }
+                return result;
+            }
+
+            enum class MigrationCapture { assessment, direct_probe, direct_recheck };
+
+            // Build pins under the metadata mutex, then release it before
+            // compiling the candidate graph or running any report/converter.
+            void
+            capture_migration_views(migration::Prepared<View> &result,
+                                    const View *active_base = nullptr,
+                                    MigrationCapture capture = MigrationCapture::assessment) const {
+                auto &database = *session_->database;
+                const std::lock_guard lock(database.metadata);
+                if (!active_base) {
+                    require_idle_migration_endpoint_unlocked();
+                }
+                result.runner = fixed_ ? fixed_runner_ : endpoint_->migration_runner;
+                const auto selected = active_base ? *active_base
+                                      : fixed_
+                                          ? fixed_->committed()
+                                          : session_->read_unlocked(unit_, *endpoint_).committed();
+                const auto add = [&](const UnitDefinition &unit, bool closed, const View &view,
+                                     bool affected, bool scan) {
+                    const auto mode = !unit.parent                         ? "root"
+                                      : unit.mode == core::HandleMode::cow ? "cow"
+                                                                           : "overlay";
+                    result.views.push_back({{unit.id, unit.parent, mode, closed, view.version()},
+                                            unit.label,
+                                            view,
+                                            affected,
+                                            scan,
+                                            {},
+                                            {},
+                                            {}});
+                };
+                add(definition(unit_), unit_->closed, selected, true, true);
+                const auto &layers = selected.layers();
+                for (auto from = layers.begin() + 1; from != layers.end(); ++from) {
+                    const auto ancestor = UnitMetadata<Storage>::require(from->storage);
+                    add(ancestor.definition, ancestor.closed,
+                        View(std::vector<Layer>(from, layers.end()), database.identity), false,
+                        false);
+                }
+                if (!fixed_ && !session_->stale && !unit_->closed) {
+                    const auto descendants = [&](const auto &self,
+                                                 const std::vector<Layer> &base) -> void {
+                        const auto parent = base.front();
+                        const auto registry =
+                            UnitMetadata<Storage>::children_metadata(parent.storage);
+                        for (const auto id : registry.children) {
+                            const auto birth =
+                                UnitMetadata<Storage>::child_definition(parent.storage, id);
+                            if (!birth || birth->parent != parent.handle) {
+                                throw core::StateError(core::StateFault::migration_scan_incomplete);
+                            }
+                            const auto overlay = birth->mode == core::HandleMode::overlay;
+                            if (!overlay && capture != MigrationCapture::assessment) {
+                                continue;
+                            }
+                            auto storage = migration_participant_storage_unlocked(id);
+                            const auto saved = UnitMetadata<Storage>::require(storage);
+                            if (saved.definition != *birth ||
+                                saved.database_uuid != database.logical) {
+                                throw core::StateError(core::StateFault::migration_scan_incomplete);
+                            }
+                            auto ancestry = overlay ? base : migration_birth_layers(base, *birth);
+                            std::vector<Layer> child_layers{{id, saved.change, std::move(storage)}};
+                            child_layers.insert(child_layers.end(), ancestry.begin(),
+                                                ancestry.end());
+                            add(*birth, saved.closed, View(child_layers, database.identity),
+                                overlay, true);
+                            if (overlay) {
+                                self(self, child_layers);
+                            }
+                        }
+                    };
+                    descendants(descendants, layers);
+                }
+                if (capture != MigrationCapture::direct_probe && !fixed_ && !session_->stale &&
+                    !unit_->closed) {
+                    // Check the same live frontier after the descendant reads
+                    // so newer child state cannot certify an older parent.
+                    for (const auto &layer : layers) {
+                        const auto latest = migration_participant_storage_unlocked(layer.handle);
+                        if (layer.storage.generation() != latest.generation()) {
+                            throw core::StateError(core::StateFault::migration_capture_changed);
+                        }
+                        if (database.units.at(layer.handle)->mode == core::HandleMode::cow) {
+                            break;
+                        }
+                    }
+                    for (const auto &pin : result.views) {
+                        if (pin.scan && pin.topology.handle != unit_->id) {
+                            const auto &observed = pin.view.layers().front().storage;
+                            const auto current =
+                                migration_participant_storage_unlocked(pin.topology.handle);
+                            if (observed.generation() != current.generation()) {
+                                throw core::StateError(core::StateFault::migration_capture_changed);
+                            }
+                        }
+                    }
+                }
+                std::ranges::sort(result.views, [](const auto &left, const auto &right) {
+                    return left.topology.handle < right.topology.handle;
+                });
+            }
+
+            std::vector<core::Uuid>
+            publication_units(const std::vector<migration::PinnedView<View>> &pins,
+                              const View &base) const {
+                std::set<core::Uuid> units;
+                for (const auto &layer : base.layers()) {
+                    if (layer.handle != unit_->id) {
+                        units.insert(layer.handle);
+                    }
+                    if (UnitMetadata<Storage>::require(layer.storage).definition.mode ==
+                        core::HandleMode::cow) {
+                        break;
+                    }
+                }
+                for (const auto &pin : pins) {
+                    if (pin.topology.handle != unit_->id &&
+                        std::ranges::any_of(pin.view.layers(), [&](const auto &layer) {
+                            return layer.handle == unit_->id;
+                        })) {
+                        units.insert(pin.topology.handle);
+                    }
+                }
+                return {units.begin(), units.end()};
+            }
+
+            void require_publication_pins(
+                const migration::Prepared<View> &prepared, const View &committed,
+                MigrationCapture capture = MigrationCapture::assessment) const {
+                migration::Prepared<View> observed(session_->database->identity);
+                try {
+                    session_->with_storage_admission(
+                        [&] { capture_migration_views(observed, &committed, capture); });
+                } catch (const core::StateError &error) {
+                    if (error.reason() == core::StateFault::migration_capture_changed) {
+                        throw core::StateError(core::StateFault::migration_token_stale);
+                    }
+                    throw;
+                } catch (const base::Damaged &) {
+                    throw core::StateError(core::StateFault::migration_scan_incomplete);
+                }
+                const auto same = [](const auto &before, const auto &after) {
+                    const auto &a = before.topology;
+                    const auto &b = after.topology;
+                    return a.handle == b.handle && a.parent == b.parent && a.mode == b.mode &&
+                           a.closed == b.closed && a.version == b.version &&
+                           before.view.layers().front().storage.generation() ==
+                               after.view.layers().front().storage.generation();
+                };
+                if (!std::ranges::equal(prepared.views, observed.views, same)) {
+                    throw core::StateError(core::StateFault::migration_token_stale);
+                }
+            }
+
+            std::shared_ptr<const void>
+            guard_direct_migration_tail(const View &committed, const View &pending,
+                                        std::span<const core::Uuid> held = {}) const {
+                const auto effects = migration::pending_schema_effects(pending);
+                if (effects.slots.empty()) {
+                    return {};
+                }
+                if (pending.instance_origin(migration::migration_concept)) {
+                    for (const auto definition : effects.concepts) {
+                        (void)migration::migration_subject(pending, definition);
+                    }
+                    // A created receipt may have been staged before the
+                    // transaction returned a class to its original ancestry.
+                    for (const auto &created : pending.pending()->creation_order()) {
+                        if (created.concept_id != migration::migration_applied_concept) {
+                            continue;
+                        }
+                        try {
+                            (void)migration::read_receipt(pending, created.instance);
+                        } catch (const core::ValueError &error) {
+                            if (error.reason() == core::ValueFault::invalid_migration) {
+                                throw core::StateError(core::StateFault::schema_changed);
+                            }
+                            throw;
+                        }
+                    }
+                }
+                // A new class can join independently migrated parents in a
+                // receiving overlay even when the publisher sees no heads.
+                const bool joins_parents =
+                    std::ranges::any_of(effects.concepts, [&](const auto id) {
+                        return schema::detail::parents(pending, id).size() > 1;
+                    });
+                if (!joins_parents && std::ranges::all_of(effects.slots, [&](const auto &edit) {
+                        const auto id = std::get<0>(edit.first);
+                        return effects.concepts.contains(id) || effects.definitions.contains(id);
+                    })) {
+                    return {};
+                }
+                migration::Prepared<View> initial(session_->database->identity);
+                capture_migration_views(initial, &committed, MigrationCapture::direct_probe);
+                if (std::ranges::none_of(initial.views, [](const auto &pin) {
+                        return pin.affected &&
+                               std::ranges::any_of(pin.view.visible_concepts(), [&](const auto id) {
+                                   return migration::migration_head(pin.view, id).has_value();
+                               });
+                    })) {
+                    return {};
+                }
+                if (!migration::require_direct_tail(unit_->id, pending, initial.views, effects)) {
+                    return {};
+                }
+                auto units = publication_units(initial.views, committed);
+                std::erase_if(units, [&](const auto id) {
+                    return std::ranges::find(held, id) != held.end();
+                });
+                auto holds = session_->reserve_publication_units(units);
+                try {
+                    require_publication_pins(initial, committed, MigrationCapture::direct_recheck);
+                } catch (const core::StateError &error) {
+                    if (error.reason() == core::StateFault::migration_token_stale) {
+                        throw core::StateError(core::StateFault::schema_changed);
+                    }
+                    throw;
+                }
+                return holds;
+            }
+
+            static void attest_publication_runtime(const migration::Prepared<View> &prepared,
+                                                   const migration::Assessment<View> &assessment) {
+                const auto &script = prepared.normalized.script;
+                if (!script && !assessment.runtime) {
+                    return;
+                }
+                if (!prepared.runner) {
+                    throw core::StateError(core::StateFault::migration_runner_unavailable);
+                }
+                const core::MigrationCallbackScope callback;
+                const auto &manifest =
+                    script ? script->runtime_manifest : assessment.runtime_manifest;
+                const auto expected =
+                    script ? *prepared.script_manifest : migration::validate_manifest(manifest);
+                const auto attestation = migration::attest_runtime(
+                    expected, manifest, prepared.runner->runtime_manifest());
+                if (assessment.runtime && attestation != *assessment.runtime) {
+                    throw core::StateError(core::StateFault::migration_runtime_mismatch);
+                }
+            }
+
+            void attest_sealed_publication() {
+                const auto &open = endpoint_->transaction;
+                if (!open || !open->publication) {
+                    return;
+                }
+                const auto attempt = open->logical->attempt_id();
+                const auto assessed = open->publication->assessed;
+                try {
+                    attest_publication_runtime(*assessed->prepared, *assessed);
+                } catch (...) {
+                    if (open && open->logical->attempt_id() == attempt) {
+                        open->logical->rollback();
+                        session_->release(unit_, endpoint_, true);
+                    }
+                    throw;
+                }
+                if (transaction().attempt_id() != attempt) {
+                    throw core::StateError(core::StateFault::migration_token_stale);
+                }
+            }
+
             core::Handle capture_for_read(core::SnapshotState state) const override {
-                return core::Handle(
-                    std::make_shared<Handle>(session_, unit_, snapshot_view(state)));
+                const auto selected = snapshot_view(state);
+                auto captured = std::make_shared<Handle>(session_, unit_, selected,
+                                                         descendants_, migration_runner());
+                if (state == core::SnapshotState::visible) {
+                    captured->captured_migration_read_ = captured_migration_read_
+                                                            ? captured_migration_read_
+                                                            : migration_read(selected, true);
+                }
+                return core::Handle(std::move(captured));
+            }
+
+            core::Handle capture_schema_for_read(const core::Uuid &actual) const override {
+                const auto view = current();
+                auto schema = view.committed();
+                if (receives_staged_schema(view, schema, actual)) {
+                    schema = view.class_schema();
+                }
+                return core::Handle(std::make_shared<Handle>(session_, unit_, std::move(schema),
+                                                             descendants_, migration_runner()));
+            }
+
+            static bool receives_staged_schema(const View &view, const View &committed,
+                                               core::Uuid actual) {
+                if (!view.staged_schema() || !committed.instance_origin(actual)) {
+                    return false;
+                }
+                const auto &target = *view.staged_schema();
+                const auto subject = migration::migration_subject(target, actual);
+                return subject && migration::migration_head(target, *subject) !=
+                                      migration::migration_head(committed, *subject);
+            }
+
+            static View class_schema_for_query(const View &view, core::Uuid selected) {
+                auto committed = view.committed();
+                if (!view.staged_schema() || !committed.instance_origin(selected)) {
+                    return committed;
+                }
+                const auto &target = *view.staged_schema();
+                if (std::ranges::any_of(target.visible_concepts(), [&](const auto actual) {
+                        return schema::concept_is_a(target, actual, selected) &&
+                               receives_staged_schema(view, committed, actual);
+                    })) {
+                    return view.class_schema();
+                }
+                return committed;
+            }
+
+            void materialize_for_read(const core::Uuid &instance) const override {
+                auto read = effective_capture();
+                const std::lock_guard held(read->mutex);
+                (void)read->capture.concept_of(instance);
+                (void)materialize(*read, instance);
             }
 
             void check_write_access() const {
@@ -1232,28 +2467,20 @@ template <class Factory> class BasicDatabase {
                 return *endpoint_->transaction->logical;
             }
 
-            template <class Function> decltype(auto) mutate(Function &&function) {
-                auto &txn = transaction();
+            template <class Function>
+            decltype(auto) mutate_in(Txn &txn, const std::shared_ptr<Endpoint> &owner,
+                                     Function &&function) const {
                 session_->prepare_failure_views();
                 try {
                     return std::forward<Function>(function)(txn);
                 } catch (JournalError &error) {
-                    error.set_context(unit_->id, txn.attempt_id());
-                    if (error.result().failure == JournalFailure::io ||
-                        error.result().durability == Durability::unknown) {
-                        const auto attempt = txn.attempt_id();
-                        session_->outcome(unit_->id, attempt,
-                                          error.result().durability == Durability::unknown
-                                              ? core::TransactionOutcome::unknown()
-                                              : core::TransactionOutcome::not_committed());
-                        if (Session::known_staging_io(error)) {
-                            session_->rollback_only(unit_, endpoint_, attempt);
-                        } else {
-                            session_->journal_failure(error, attempt);
-                        }
-                    }
+                    session_->handle_staging_error(unit_, owner, txn.attempt_id(), error);
                     throw;
                 }
+            }
+
+            template <class Function> decltype(auto) mutate(Function &&function) {
+                return mutate_in(transaction(), endpoint_, std::forward<Function>(function));
             }
 
             template <class Function> decltype(auto) lifecycle(Function &&function) {
@@ -1318,9 +2545,28 @@ template <class Factory> class BasicDatabase {
 
           public:
             Handle(std::shared_ptr<Session> session, std::shared_ptr<Unit> unit,
-                   std::optional<View> fixed = {})
+                   std::optional<View> fixed = {},
+                   std::shared_ptr<core::MigrationRunner> inherited_runner = {})
                 : session_(std::move(session)), unit_(std::move(unit)),
-                  endpoint_(fixed ? nullptr : session_->endpoint(unit_)), fixed_(std::move(fixed)) {
+                  endpoint_(fixed ? nullptr : session_->endpoint(unit_, inherited_runner)),
+                  fixed_(std::move(fixed)),
+                  fixed_runner_(fixed_ ? std::move(inherited_runner) : nullptr),
+                  fixed_migration_identity_(
+                      fixed_ ? std::make_shared<const migration::EndpointIdentity>() : nullptr) {
+                if (fixed_) {
+                    captured_migration_read_ =
+                        std::make_shared<MigrationRead>(*fixed_, nullptr, fixed_runner_);
+                }
+            }
+
+            // A captured read shares its source's derived-concept cache, so
+            // repeated captures of an unchanged view list without rebuilding
+            // it. The cache checks its key on every listing.
+            Handle(std::shared_ptr<Session> session, std::shared_ptr<Unit> unit, View fixed,
+                   std::shared_ptr<Descendants> descendants,
+                   std::shared_ptr<core::MigrationRunner> runner)
+                : Handle(std::move(session), std::move(unit), std::move(fixed), std::move(runner)) {
+                descendants_ = std::move(descendants);
             }
 
             core::Uuid uuid() const override {
@@ -1373,7 +2619,8 @@ template <class Factory> class BasicDatabase {
                                          : State::Refresh::current;
                 return session_->with_storage_admission([&] {
                     return session_->handle(unit_,
-                                            session_->database->historical(unit_, change, refresh));
+                                            session_->database->historical(unit_, change, refresh),
+                                            migration_runner());
                 });
             }
 
@@ -1397,7 +2644,8 @@ template <class Factory> class BasicDatabase {
                                          : State::Refresh::current;
                 return session_->with_storage_admission([&] {
                     return session_->handle(unit_,
-                                            session_->database->historical(unit_, view, refresh));
+                                            session_->database->historical(unit_, view, refresh),
+                                            migration_runner());
                 });
             }
 
@@ -1407,7 +2655,7 @@ template <class Factory> class BasicDatabase {
 
             core::Handle snapshot(core::SnapshotState state) const override {
                 session_->check_new_handle();
-                return session_->handle(unit_, snapshot_view(state));
+                return session_->handle(unit_, snapshot_view(state), migration_runner());
             }
 
             core::Handle ancestor(const core::Uuid &identity) const override {
@@ -1418,7 +2666,7 @@ template <class Factory> class BasicDatabase {
                     throw core::KeyError(core::KeyFault::unknown_change);
                 }
                 if (from == view.layers().begin()) {
-                    return session_->handle(unit_, view);
+                    return session_->handle(unit_, view, migration_runner());
                 }
                 std::shared_ptr<Unit> selected;
                 {
@@ -1427,11 +2675,12 @@ template <class Factory> class BasicDatabase {
                 }
                 std::vector<Layer> suffix(from, view.layers().end());
                 return session_->handle(std::move(selected),
-                                        View(std::move(suffix), view.database_identity()));
+                                        View(std::move(suffix), view.database_identity()),
+                                        migration_runner());
             }
 
             core::Handle create_handle(core::HandleMode mode) override {
-                return lifecycle([&] { return session_->child(unit_, mode); });
+                return lifecycle([&] { return session_->child(unit_, mode, migration_runner()); });
             }
 
             std::vector<core::Handle> children() const override {
@@ -1447,7 +2696,7 @@ template <class Factory> class BasicDatabase {
                     }
                     std::vector<core::Handle> result;
                     for (const auto &child : children) {
-                        result.push_back(session_->handle(child));
+                        result.push_back(session_->handle(child, {}, migration_runner()));
                     }
                     return result;
                 });
@@ -1465,21 +2714,45 @@ template <class Factory> class BasicDatabase {
                            : core::InTransaction::none;
             }
 
+            std::optional<core::TransactionInfo> transaction_info() const override {
+                session_->check();
+                if (fixed_) {
+                    return std::nullopt;
+                }
+                if (const auto &attempt = endpoint_->rollback_attempt) {
+                    return core::TransactionInfo{attempt->attempt, attempt->origin,
+                                                 endpoint_->retained->version(),
+                                                 attempt->revision, true};
+                }
+                if (const auto &open = endpoint_->transaction) {
+                    const auto &logical = *open->logical;
+                    return core::TransactionInfo{logical.attempt_id(), open->origin,
+                                                 logical.base_view().version(),
+                                                 logical.logical_revision(), false};
+                }
+                return std::nullopt;
+            }
+
             void start_transaction() override {
                 writable();
                 session_->with_storage_admission([&] { session_->start(unit_, endpoint_); });
             }
 
             core::ChangeNumber commit() override {
+                core::require_outside_migration_callback();
                 session_->check();
                 if (!fixed_) {
                     session_->acknowledge(unit_, endpoint_);
                 }
                 writable();
-                return session_->commit(unit_, endpoint_);
+                attest_sealed_publication();
+                return session_->commit(unit_, endpoint_, [&](const Txn &txn) {
+                    return guard_direct_migration_tail(txn.base_view(), txn.view());
+                });
             }
 
             void rollback() override {
+                core::require_outside_migration_callback();
                 session_->check();
                 if (!fixed_) {
                     session_->acknowledge(unit_, endpoint_);
@@ -1492,12 +2765,193 @@ template <class Factory> class BasicDatabase {
                 session_->release(unit_, endpoint_, true);
             }
 
+            void set_migration_runner(std::shared_ptr<core::MigrationRunner> runner) override {
+                core::require_outside_migration_callback();
+                session_->check();
+                if (fixed_) {
+                    throw core::StateError(core::StateFault::fixed_handle);
+                }
+                {
+                    const std::lock_guard lock(session_->database->metadata);
+                    if (endpoint_->transaction || endpoint_->rollback_error) {
+                        throw core::StateError(core::StateFault::transaction_open);
+                    }
+                    endpoint_->migration_runner.swap(runner);
+                }
+            }
+
+            void install_migrations() override {
+                mutate([&](Txn &txn) {
+                    const auto batch = migration::vocabulary_batch(txn.view());
+                    txn.attach_migration_batch(batch.instances, batch.slots, batch.stores,
+                                               Txn::MigrationBatchKind::logical);
+                });
+            }
+
+            bool ensure_migrated(const core::Uuid &instance) override {
+                (void)transaction();
+                auto read = effective_capture();
+                return materialize(*read, instance);
+            }
+
+            std::size_t run_migrations(const core::Uuid &concept_id) override {
+                const auto attempt = transaction().attempt_id();
+                auto read = migration_read(listing(), true);
+                if (!read->owner || read->attempt != attempt) {
+                    throw core::StateError(core::StateFault::migration_context_ended);
+                }
+                check_migration_admission(*read);
+                const auto records = read->capture.instances_of(concept_id);
+                if (records.empty() ||
+                    !read->capture.instance_origin(migration::migration_concept)) {
+                    return 0;
+                }
+
+                auto &converter = migration_converter(*read);
+                std::vector<const migration::DetachedConversion *> results;
+                for (const auto record : records) {
+                    const auto batch = converter.batch(record);
+                    results.insert(results.end(), batch.begin(), batch.end());
+                }
+                return attach_migration_results(*read, results);
+            }
+
+            core::PreparedMigration
+            prepare_schema_change(const core::MigrationProposal &proposal) const override {
+                session_->check();
+                auto result =
+                    std::make_shared<migration::Prepared<View>>(session_->database->identity);
+                result->database = session_->database->logical;
+                result->publisher = unit_->id;
+                result->endpoint = migration_endpoint();
+                try {
+                    session_->with_storage_admission([&] { capture_migration_views(*result); });
+                } catch (const base::Damaged &) {
+                    throw core::StateError(core::StateFault::migration_scan_incomplete);
+                }
+                migration::build(*result, proposal, [&] {
+                    for (;;) {
+                        const auto id = session_->next();
+                        if (!result->effects.definitions.contains(id) &&
+                            std::ranges::none_of(result->views, [&](const auto &pin) {
+                                return pin.view.instance_origin(id).has_value();
+                            })) {
+                            return id;
+                        }
+                    }
+                });
+                migration::check_receiving_heads(*result);
+                return core::PreparedMigration(std::move(result));
+            }
+
+            core::MigrationAssessment
+            check_migrations(const core::PreparedMigration &prepared,
+                             const core::MigrationReportSink &sink) const override {
+                session_->check();
+                auto selected =
+                    std::dynamic_pointer_cast<const migration::Prepared<View>>(prepared.state());
+                if (!selected || selected->endpoint != migration_endpoint() ||
+                    selected->database_identity != session_->database->identity) {
+                    throw core::StateError(core::StateFault::migration_token_stale);
+                }
+                {
+                    const std::lock_guard lock(session_->database->metadata);
+                    require_idle_migration_endpoint_unlocked();
+                }
+                const auto captured_runner = selected->runner;
+                return migration::assess<View>(
+                    std::move(selected), sink, [&](const migration::PinnedView<View> &pin)
+                        -> migration::PriorAssessmentReader<View> {
+                        auto prior = std::make_shared<migration::ConversionCapture<View>>(
+                            pin.view, session_->database->logical, pin.label,
+                            captured_runner, core::MigrationMode::assessment, std::nullopt,
+                            [view = pin.view](core::Uuid record, std::optional<core::Uuid> ending) {
+                                return migration::resolve_stored_path(view, record, ending);
+                            });
+                        return [prior = std::move(prior)](core::Uuid record) {
+                            return prior->projected(record);
+                        };
+                    });
+            }
+
+            void stage_schema_change(core::Uuid expected_attempt,
+                                     const core::PreparedMigration &prepared,
+                                     const core::MigrationAssessment &assessment) override {
+                const auto selected =
+                    std::dynamic_pointer_cast<const migration::Prepared<View>>(prepared.state());
+                const auto checked = std::dynamic_pointer_cast<const migration::Assessment<View>>(
+                    assessment.state());
+                const auto require_attempt = [&]() -> Txn & {
+                    auto &txn = transaction();
+                    if (txn.attempt_id() != expected_attempt ||
+                        endpoint_->transaction->publication) {
+                        throw core::StateError(core::StateFault::migration_token_stale);
+                    }
+                    return txn;
+                };
+                auto &initial = require_attempt();
+                if (!selected || !checked || checked->prepared != selected ||
+                    selected->endpoint != migration_endpoint() ||
+                    selected->publisher != unit_->id ||
+                    selected->database_identity != session_->database->identity ||
+                    selected->runner != migration_runner()) {
+                    throw core::StateError(core::StateFault::migration_token_stale);
+                }
+                const auto &source = migration::publication_detail::publisher_pin(*selected);
+                if (initial.base_view().version() != source.topology.version) {
+                    throw core::StateError(core::StateFault::migration_token_stale);
+                }
+                if (!checked->complete()) {
+                    throw core::StateError(core::StateFault::migration_scan_incomplete);
+                }
+                if (!checked->eligible()) {
+                    throw core::StateError(core::StateFault::migration_token_stale);
+                }
+                attest_publication_runtime(*selected, *checked);
+                auto &txn = require_attempt();
+                const auto &committed = txn.base_view();
+                auto authorities = session_->with_storage_admission([&] {
+                    return session_->reserve_publication_units(
+                        publication_units(selected->views, committed));
+                });
+                require_publication_pins(*selected, committed);
+                const auto pending = txn.view();
+                migration::require_publication_source(*selected, *checked, pending);
+                for (const auto &[record, materialized] : endpoint_->transaction->materialized) {
+                    (void)materialized;
+                    if (schema::concept_is_a(pending, pending.concept_of(record),
+                                             selected->normalized.subject_concept)) {
+                        throw core::StateError(core::StateFault::migration_token_stale);
+                    }
+                }
+                const auto next_change = committed.layers().front().change.next();
+                const auto batch = migration::publication_batch(
+                    *selected, *checked, pending, next_change, [&] { return session_->next(); });
+                auto target = std::make_shared<const View>(committed.prospective_publication(
+                    next_change, batch.instances, batch.slots, batch.stores));
+                mutate_in(txn, endpoint_, [&](Txn &active) {
+                    active.attach_migration_batch(batch.instances, batch.slots, batch.stores,
+                                                  Txn::MigrationBatchKind::logical);
+                });
+                txn.set_staged_schema(std::move(target));
+                endpoint_->transaction->publication.emplace(
+                    PublicationSeal{checked, std::move(authorities)});
+            }
+
             core::Uuid concept_of(const core::Uuid &instance) const override {
                 return current().concept_of(instance);
             }
 
             std::optional<core::Uuid> try_find_concept(std::string_view name) const override {
                 const auto view = current();
+                return read_index::derived_fact(view, view.derived_set(),
+                                                read_index::DerivedSet::concepts_by_name(),
+                                                std::string(name),
+                                                [&] { return find_concept(view, name); });
+            }
+
+            static std::optional<core::Uuid> find_concept(const View &view,
+                                                          std::string_view name) {
                 for (const auto id : view.visible_concepts()) {
                     const auto value = view.try_get(id, "name");
                     if (value && value->is_string() && value->as_string() == name) {
@@ -1520,14 +2974,22 @@ template <class Factory> class BasicDatabase {
             core::Uuid create_instance(const core::Uuid &concept_id, std::string_view name,
                                        const std::vector<core::InitialProperty> &initial) override {
                 (void)transaction();
+                if (migration::is_metadata_concept(concept_id)) {
+                    throw core::StateError(core::StateFault::immutable_migration_metadata);
+                }
                 const auto id = session_->next();
-                mutate([&](Txn &txn) { txn.create(id, concept_id, name, initial); });
+                mutate([&](Txn &txn) { create_current_record(txn, id, concept_id, name, initial); });
                 return id;
             }
 
             core::Uuid
             create_property_definition(const core::Uuid &owner, std::string_view name,
                                        const std::vector<core::InitialProperty> &initial) override {
+                (void)transaction();
+                if (migration::is_metadata_concept(owner) ||
+                    (owner == core::builtins::concept_id && name == migration::migration_head_property)) {
+                    throw core::StateError(core::StateFault::immutable_migration_metadata);
+                }
                 return mutate([&](Txn &txn) {
                     const auto id = session_->next();
                     txn.create_property_definition(id, owner, name, initial);
@@ -1542,33 +3004,48 @@ template <class Factory> class BasicDatabase {
             std::optional<core::Value> try_get(const core::Uuid &instance,
                                                std::string_view property,
                                                const core::Key &key) const override {
-                return current().try_get(instance, property, key);
+                core::require_property_name(property);
+                return read_record(instance, [&](const View &view) {
+                    return view.try_get(instance, property, key);
+                });
             }
 
             core::PropertyReading reading(const core::Uuid &instance,
                                           std::string_view property) const override {
-                const auto view = current();
-                const auto definition =
-                    schema::property_definition(view, view.concept_of(instance), property);
-                return {view.try_get(instance, property),
+                core::require_property_name(property);
+                return read_record(instance, [&](const View &view) {
+                    const auto definition =
+                        schema::property_definition(view, view.concept_of(instance), property);
+                    return core::PropertyReading{
+                        view.try_get(instance, property),
                         definition ? std::optional(definition->definition) : std::nullopt,
                         definition ? definition->required : core::Required::optional,
                         definition ? definition->default_value : std::nullopt};
+                });
             }
 
             void set(const core::Uuid &instance, std::string_view property, const core::Key &key,
                      const core::Value &value) override {
+                (void)transaction();
+                check_application_slot(instance, property, key);
+                (void)ensure_migrated(instance);
                 mutate([&](Txn &txn) { txn.set({instance, std::string(property), key}, value); });
             }
 
             void remove(const core::Uuid &instance, std::string_view property,
                         const core::Key &key) override {
+                (void)transaction();
+                check_application_slot(instance, property, key);
+                (void)ensure_migrated(instance);
                 mutate([&](Txn &txn) { txn.remove({instance, std::string(property), key}); });
             }
 
             std::vector<core::Key> keys(const core::Uuid &instance,
                                         std::string_view property) const override {
-                return current().keys(instance, property);
+                core::require_property_name(property);
+                return read_record(instance, [&](const View &view) {
+                    return view.keys(instance, property);
+                });
             }
 
             std::vector<core::PropertyDefinition>
@@ -1596,19 +3073,33 @@ template <class Factory> class BasicDatabase {
 
             void set_store(std::string_view property, const core::Key &key,
                            const core::Value &value) override {
+                (void)transaction();
+                if (property == migration::applied_store_property) {
+                    throw core::StateError(core::StateFault::immutable_migration_metadata);
+                }
                 mutate([&](Txn &txn) { txn.set_store(property, key, value); });
             }
 
             core::InstanceCursor instances_of(const core::Uuid &id) const override {
-                const auto view = current();
-                return make_query_cursor(view, view.committed(), id, std::nullopt,
-                                         session_->guard());
+                const auto view = listing();
+                return make_query_cursor(query_read(view), class_schema_for_query(view, id), id,
+                                         std::nullopt, session_->guard());
             }
 
             core::InstanceCursor find(const core::Uuid &id,
                                       const core::Condition &condition) const override {
-                const auto view = current();
-                return make_query_cursor(view, view.committed(), id, condition, session_->guard());
+                const auto view = listing();
+                return make_query_cursor(query_read(view), class_schema_for_query(view, id), id,
+                                         condition, session_->guard());
+            }
+
+            std::vector<core::Uuid> instance_ids(const core::Uuid &id) const override {
+                return matching_instances(query_read(listing()), id, std::nullopt, session_->guard());
+            }
+
+            std::vector<core::Uuid> find_ids(const core::Uuid &id,
+                                             const core::Condition &condition) const override {
+                return matching_instances(query_read(listing()), id, condition, session_->guard());
             }
 
             std::optional<core::LayerChange>
@@ -1677,6 +3168,15 @@ template <class Factory> class BasicDatabase {
 
             std::vector<core::PropertyRef>
             changed_properties(const core::LayerChange &change) const override {
+                return change_metadata(change).touched;
+            }
+
+            std::vector<core::Uuid>
+            created_instances(const core::LayerChange &change) const override {
+                return change_metadata(change).creations;
+            }
+
+            UnitHistoryMetadata change_metadata(const core::LayerChange &change) const {
                 const auto view = current();
                 const auto layer = std::ranges::find_if(view.layers(), [&](const auto &selected) {
                     return selected.handle == change.handle;
@@ -1684,7 +3184,7 @@ template <class Factory> class BasicDatabase {
                 if (layer == view.layers().end() || change.change > layer->change) {
                     throw core::KeyError(core::KeyFault::unknown_change);
                 }
-                return lookup()(change)->history_metadata().touched;
+                return lookup()(change)->history_metadata();
             }
 
             core::ChangeNumber
@@ -1709,10 +3209,11 @@ template <class Factory> class BasicDatabase {
             }
         };
 
-        core::Handle handle(std::shared_ptr<Unit> unit, std::optional<View> fixed = {}) {
+        core::Handle handle(std::shared_ptr<Unit> unit, std::optional<View> fixed = {},
+                            std::shared_ptr<core::MigrationRunner> runner = {}) {
             check_new_handle();
             return core::Handle(std::make_shared<Handle>(this->shared_from_this(), std::move(unit),
-                                                         std::move(fixed)));
+                                                         std::move(fixed), std::move(runner)));
         }
 
         void bootstrap_unit(const std::shared_ptr<Unit> &unit) {
@@ -1817,6 +3318,7 @@ template <class Factory> class BasicDatabase {
                 ready(result);
                 return handle(result);
             }
+            core::require_outside_migration_callback();
             if constexpr (requires { database->factory.read_only(); }) {
                 if (database->factory.read_only()) {
                     throw core::StateError(core::StateFault::read_only);
@@ -1909,7 +3411,8 @@ template <class Factory> class BasicDatabase {
             return handle(unit);
         }
 
-        core::Handle child(const std::shared_ptr<Unit> &parent, core::HandleMode mode) {
+        core::Handle child(const std::shared_ptr<Unit> &parent, core::HandleMode mode,
+                           std::shared_ptr<core::MigrationRunner> runner) {
             check(true);
             {
                 std::lock_guard lock(database->metadata);
@@ -1999,7 +3502,7 @@ template <class Factory> class BasicDatabase {
             });
             lock.unlock();
             ready(unit);
-            return handle(unit);
+            return handle(unit, {}, std::move(runner));
         }
 
         void close_unit(const std::shared_ptr<Unit> &unit,
@@ -2123,6 +3626,35 @@ template <class Factory> class BasicDatabase {
             }
         };
 
+        static std::vector<core::Uuid> merge_live_ancestors(const View &source,
+                                                            const View &destination) {
+            const auto child = source.layers().front().handle;
+            const auto parent = destination.layers().front().handle;
+            std::set<core::Uuid> units;
+            for (const auto *view : {&source, &destination}) {
+                for (const auto &layer : view->layers()) {
+                    if (layer.handle != child && layer.handle != parent) {
+                        units.insert(layer.handle);
+                    }
+                    if (UnitMetadata<Storage>::require(layer.storage).definition.mode ==
+                        core::HandleMode::cow) {
+                        break;
+                    }
+                }
+            }
+            return {units.begin(), units.end()};
+        }
+
+        static void require_merge_capture(const View &expected, const View &observed) {
+            const auto same_layer = [](const Layer &before, const Layer &after) {
+                return before.handle == after.handle && before.change == after.change &&
+                       before.storage.generation() == after.storage.generation();
+            };
+            if (!std::ranges::equal(expected.layers(), observed.layers(), same_layer)) {
+                throw core::StateError(core::StateFault::migration_capture_changed);
+            }
+        }
+
         core::ChangeNumber merge_unit(const std::shared_ptr<Unit> &child,
                                       const std::shared_ptr<Endpoint> &endpoint,
                                       std::span<const core::PropertyRef> selection, bool all) {
@@ -2160,12 +3692,73 @@ template <class Factory> class BasicDatabase {
                 }
             }
             const MergeReader from{source, child}, to{destination, parent};
-            const auto plan =
-                all ? merge::plan_all(from, to) : merge::plan_selected(from, to, selection);
+            MergePlan plan;
+            std::vector<StoreDelta> stores;
+            std::vector<core::Uuid> held{child->id, parent->id};
+            std::shared_ptr<const void> ancestor_writers;
+            std::shared_ptr<core::MigrationRunner> source_runner, parent_runner;
+            const bool migration_vocabulary = source.instance_origin(migration::migration_concept) ||
+                                              destination.instance_origin(migration::migration_concept);
+            if (migration_vocabulary) {
+                auto ancestors = merge_live_ancestors(source, destination);
+                ancestor_writers = reserve_publication_units(ancestors);
+                held.insert(held.end(), ancestors.begin(), ancestors.end());
+                require_merge_capture(source, database->capture(child));
+                require_merge_capture(destination, database->capture(parent));
+                {
+                    std::lock_guard lock(database->metadata);
+                    const auto receiving_endpoint = endpoints.find(parent->id);
+                    source_runner = endpoint->migration_runner;
+                    parent_runner = receiving_endpoint == endpoints.end()
+                                        ? source_runner
+                                        : receiving_endpoint->second->migration_runner;
+                }
+                std::set<core::Uuid> logical_owners;
+                for (const auto &slot : selection) {
+                    const auto origin = source.instance_origin(slot.instance);
+                    if (origin && !destination.instance_origin(slot.instance) &&
+                        migration::merge_detail::subject(source, origin->first)) {
+                        logical_owners.insert(slot.instance);
+                    }
+                }
+                auto effects = migration::prepare_migration_merge(
+                    source, destination,
+                    merge::detail::collect(from, to, selection, all, true, logical_owners), all,
+                    database->logical, child->label, parent->label, source_runner, parent_runner,
+                    [&] { return next(); }, selection);
+                plan = std::move(effects.plan);
+                stores = std::move(effects.stores);
+                merge::validate(plan, to);
+            } else {
+                plan = all ? merge::plan_all(from, to)
+                           : merge::plan_selected(from, to, selection);
+            }
             const auto before = destination.layers().front().change;
-            if (plan.empty()) {
+            if (plan.empty() && stores.empty()) {
                 writer->abort();
                 return before;
+            }
+            std::shared_ptr<const void> schema_writers;
+            if (std::ranges::any_of(plan.creates, [](const auto &item) {
+                    return item.concept_id == core::builtins::concept_id ||
+                           item.concept_id == core::builtins::property_id;
+                }) || std::ranges::any_of(plan.writes, [&](const auto &item) {
+                    const auto origin = source.instance_origin(item.slot.instance);
+                    return origin && (origin->first == core::builtins::concept_id ||
+                                      origin->first == core::builtins::property_id);
+                })) {
+                std::vector<InstanceDelta> instances;
+                std::vector<SlotDelta> slots;
+                for (const auto &creation : plan.creates) {
+                    instances.push_back({creation.instance, creation.concept_id});
+                }
+                for (const auto &write : plan.writes) {
+                    slots.push_back({write.slot, write.value});
+                }
+                const Handle receiving(this->shared_from_this(), parent);
+                schema_writers = receiving.guard_direct_migration_tail(
+                    destination, destination.prospective_publication(before, instances, slots, stores),
+                    held);
             }
             const auto change = before.next();
             LifecycleAttempt attempt(*this, parent->id, parent, change, false);
@@ -2188,6 +3781,11 @@ template <class Factory> class BasicDatabase {
                 for (const auto &write : plan.writes) {
                     records.push_back(write.value ? core::Records::set(write.slot, *write.value)
                                                   : core::Records::remove(write.slot));
+                    decisions.push_back({operation, core::ReplayEffect::effective});
+                    operation = operation.next();
+                }
+                for (const auto &write : stores) {
+                    records.push_back(core::Records::set_store(write.property, write.key, write.value));
                     decisions.push_back({operation, core::ReplayEffect::effective});
                     operation = operation.next();
                 }
@@ -2218,6 +3816,9 @@ template <class Factory> class BasicDatabase {
                     }
                     for (const auto &write : plan.writes) {
                         Layout::write(*writer, write.slot, write.value);
+                    }
+                    for (const auto &write : stores) {
+                        Layout::write_store(*writer, write.property, write.key, write.value);
                     }
                     Layout::publication(*writer, attempt_id, publication->prior);
                     record_metadata(*database, *writer, parent, *publication);
@@ -2326,6 +3927,112 @@ template <class Factory> class BasicDatabase {
             std::optional<UnitDefinition> child_definition{};
         };
 
+      private:
+        static void validate_replayed_migrations(const Candidate &candidate) {
+            const auto &before = *candidate.base;
+            const auto reserved_slot = [&](const SlotDelta &write) {
+                const auto &slot = write.slot;
+                const auto existing = before.instance_origin(slot.instance);
+                return (existing && migration::is_metadata_concept(existing->first)) ||
+                       migration::is_vocabulary_record(slot.instance) ||
+                       (existing && existing->first == core::builtins::concept_id &&
+                        slot.property == migration::migration_head_property) ||
+                       (slot.instance == core::builtins::concept_id && slot.property == "properties" &&
+                        slot.key == core::Key::text(std::string(migration::migration_head_property)));
+            };
+            const auto reserved_store = [](const StoreDelta &write) {
+                return write.property == migration::applied_store_property;
+            };
+            if (!std::ranges::any_of(candidate.creations, [](const auto &item) {
+                    return migration::is_metadata_concept(item.concept_id) ||
+                           migration::is_vocabulary_record(item.instance);
+                }) &&
+                !std::ranges::any_of(candidate.writes, reserved_slot) &&
+                !std::ranges::any_of(candidate.stores, reserved_store)) {
+                return;
+            }
+            if (!candidate.header.change) {
+                inconsistent();
+            }
+            const auto after = before.prospective_publication(
+                *candidate.header.change, candidate.creations, candidate.writes, candidate.stores);
+            if (!migration::vocabulary_batch(after).instances.empty()) {
+                inconsistent();
+            }
+            std::set<core::Uuid> created;
+            std::set<core::Uuid> receipts;
+            for (const auto &item : candidate.creations) {
+                created.insert(item.instance);
+            }
+            for (const auto &write : candidate.writes) {
+                if (!reserved_slot(write) || created.contains(write.slot.instance)) {
+                    continue;
+                }
+                if (write.slot.property == migration::migration_head_property) {
+                    const auto target = migration::migration_head(after, write.slot.instance);
+                    if (target && created.contains(*target) &&
+                        after.concept_of(*target) == migration::migration_concept) {
+                        continue;
+                    }
+                }
+                if (write.slot.instance == core::builtins::concept_id &&
+                    write.slot.property == "properties" &&
+                    !before.instance_origin(migration::migration_head_definition)) {
+                    continue;
+                }
+                inconsistent();
+            }
+            for (const auto &item : candidate.creations) {
+                if (item.concept_id == migration::migration_concept) {
+                    const auto change = migration::read_transition(after, item.instance);
+                    migration::validate_snapshot_view(
+                        change.source, migration::pinned_version(before, change.source.anchor));
+                    migration::validate_snapshot_view(change.target, after);
+                    if (migration::migration_head(after, change.concept_id) != item.instance) {
+                        inconsistent();
+                    }
+                } else if (item.concept_id == migration::migration_schema_concept) {
+                    (void)migration::read_schema(after, item.instance);
+                } else if (item.concept_id == migration::migration_applied_concept) {
+                    const auto receipt = migration::read_receipt(after, item.instance);
+                    const auto registered = migration::local_receipt(after, receipt.record,
+                                                                      receipt.target_schema);
+                    if (!registered || registered->id != receipt.id ||
+                        receipt.owner != candidate.header.handle ||
+                        (receipt.kind == migration::ReceiptKind::created &&
+                         !created.contains(receipt.record))) {
+                        inconsistent();
+                    }
+                    if (receipt.source_version) {
+                        const auto transition = migration::read_transition(after, receipt.path.front());
+                        const auto first = migration::receiving_step(transition, after);
+                        if (migration::receiving_source(before, first.source).version() !=
+                            *receipt.source_version) {
+                            inconsistent();
+                        }
+                    } else {
+                        const auto subject = migration::migration_subject(after, receipt.concept_id);
+                        const auto head = subject ? migration::migration_head(after, *subject)
+                                                  : std::nullopt;
+                        if (!head ||
+                            migration::receiving_step(migration::read_transition(after, *head), after)
+                                    .target.id != receipt.target_schema) {
+                            inconsistent();
+                        }
+                    }
+                    receipts.insert(receipt.id);
+                }
+            }
+            for (const auto &write : candidate.stores) {
+                if (reserved_store(write) &&
+                    (!write.value.is_reference() || !write.value.as_reference() ||
+                     !receipts.contains(*write.value.as_reference()))) {
+                    inconsistent();
+                }
+            }
+        }
+
+      public:
         explicit BasicReplayReceiver(BasicDatabase database, MarkEncoding marks = {},
                                      ReplayMode mode = ReplayMode::fresh,
                                      ChildReplayPolicy children = ChildReplayPolicy::full)
@@ -2342,6 +4049,7 @@ template <class Factory> class BasicDatabase {
                     inconsistent();
                 }
             }
+            state_->rebuilder = std::this_thread::get_id();
             state_->rebuilding = true;
         }
 
@@ -2490,8 +4198,9 @@ template <class Factory> class BasicDatabase {
                     if (header.change) {
                         inconsistent();
                     }
-                    std::vector<Layer> layers{{candidate.unit->id, candidate.unit->latest->change,
-                                               candidate.unit->latest->storage}};
+                    std::vector<Layer> layers{state_->stamped(candidate.unit->id,
+                                                              candidate.unit->latest->change,
+                                                              candidate.unit->latest->storage)};
                     layers.insert(layers.end(), candidate.unit->latest->base.begin(),
                                   candidate.unit->latest->base.end());
                     candidate.base = View(std::move(layers), state_->identity);
@@ -2660,8 +4369,15 @@ template <class Factory> class BasicDatabase {
                 try {
                     if (candidate.header.kind == ReplayKind::transaction) {
                         merge::validate_replayed_transaction(plan, *candidate.base);
+                        validate_replayed_migrations(candidate);
                     } else {
                         merge::validate(plan, *candidate.base);
+                        if (std::ranges::any_of(candidate.stores, [](const auto &store) {
+                                return store.property != migration::applied_store_property;
+                            })) {
+                            inconsistent();
+                        }
+                        validate_replayed_migrations(candidate);
                     }
                 } catch (const core::ValueError &) {
                     inconsistent();
@@ -2908,7 +4624,21 @@ template <class Factory> class BasicDatabase {
     using ReplayReceiver = BasicReplayReceiver<>;
 
     BasicDatabase(core::Uuid logical_uuid, Factory factory)
-        : state_(std::make_shared<State>(logical_uuid, std::move(factory))) {}
+        : state_(std::make_shared<State>(logical_uuid, std::move(factory))) {
+        State::connect_read_index(state_);
+    }
+
+    // The open database's read index: its switch and counters, for tests,
+    // benchmarks and the bindings that report them.
+    read_index::ReadIndex &read_index() const noexcept {
+        return *state_->read_index;
+    }
+
+    // The same index, for an assembly that hands it to a binding and may be
+    // asked about it after this object has been moved from.
+    std::shared_ptr<read_index::ReadIndex> read_index_owner() const noexcept {
+        return state_->read_index;
+    }
 
     core::Uuid uuid() const noexcept {
         return state_->logical;
@@ -2936,10 +4666,10 @@ template <class Factory> class BasicDatabase {
         ensure_required_unit(id);
     }
 
+  private:
     template <base::UuidSource Uuids, class Journal = NoJournal>
-    std::unique_ptr<core::Storage>
-    open(Uuids uuids, Journal journal = {},
-         std::shared_ptr<const core::ViewGuard> process_guard = {}) const {
+    auto make_session(Uuids uuids, Journal journal,
+                      std::shared_ptr<const core::ViewGuard> process_guard = {}) const {
         {
             std::lock_guard lock(state_->metadata);
             if (state_->rebuilding) {
@@ -2951,9 +4681,18 @@ template <class Factory> class BasicDatabase {
         }
         process_guard->check();
         using S = Session<Uuids, Journal>;
-        auto session = std::make_shared<S>(state_, std::move(uuids), std::move(journal),
-                                           std::move(process_guard));
-        auto provider = std::make_shared<typename S::Provider>(std::move(session));
+        return std::make_shared<S>(state_, std::move(uuids), std::move(journal),
+                                   std::move(process_guard));
+    }
+
+  public:
+    template <base::UuidSource Uuids, class Journal = NoJournal>
+    std::unique_ptr<core::Storage>
+    open(Uuids uuids, Journal journal = {},
+         std::shared_ptr<const core::ViewGuard> process_guard = {}) const {
+        auto session = make_session(std::move(uuids), std::move(journal), std::move(process_guard));
+        auto provider =
+            std::make_shared<typename Session<Uuids, Journal>::Provider>(std::move(session));
         return std::make_unique<core::Storage>(std::move(provider));
     }
 };

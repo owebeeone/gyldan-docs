@@ -4,7 +4,7 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-shared-py: src/gyldan_shared/cli.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/cli.py).
+Source: [gyldan-shared-py: src/gyldan_shared/cli.py](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/src/gyldan_shared/cli.py).
 
 The wheel installs `gyldan-shared`; `python -m gyldan_shared` is equivalent.
 Global options precede the command. These signatures/options are generated

@@ -45,6 +45,10 @@ class BPlusTree {
         detail::Buffer<NodeRef> children{};
         detail::Buffer<Ref> fences{};
         NodeRef next{};
+        // Key and data slot contents as last read from or written to storage. Positions past
+        // the end of each list hold null.
+        detail::Buffer<Ref> stored_keys{};
+        detail::Buffer<Ref> stored_data{};
 
         bool leaf() const noexcept {
             return descriptor->level.value() == 0;
@@ -241,14 +245,18 @@ class BPlusTree {
             for (std::size_t i = 0; i < count; ++i) {
                 result.entries.push_back({required(context, key_position(*result.descriptor, i)),
                                           required(context, data_position(*result.descriptor, i))});
+                result.stored_keys.push_back(result.entries.back().key);
+                result.stored_data.push_back(result.entries.back().value);
             }
         } else {
             for (std::size_t i = 0; i < count; ++i) {
-                result.children.push_back(
-                    required(context, data_position(*result.descriptor, i)).template as<Node>());
+                result.stored_data.push_back(
+                    required(context, data_position(*result.descriptor, i)));
+                result.children.push_back(result.stored_data.back().template as<Node>());
                 if (i != 0) {
                     result.fences.push_back(
                         required(context, key_position(*result.descriptor, i - 1)));
+                    result.stored_keys.push_back(result.fences.back());
                 }
             }
         }
@@ -277,7 +285,17 @@ class BPlusTree {
         }
     }
 
-    static void write(Mutation &operation, const Image &node) {
+    static void set_if_differs(Mutation &operation, SlotId slot, Ref &stored, Ref wanted) {
+        if (stored != wanted) {
+            stored = wanted;
+            operation.set(slot, std::move(wanted));
+        }
+    }
+
+    // Compares against the slot contents the image last read or wrote, so only positions that
+    // change are resolved through the binding. Positions past both the stored and the new
+    // occupancy are null before and after and are not visited.
+    static void write(Mutation &operation, Image &node) {
         const auto &descriptor = *node.descriptor;
         const auto old = operation.get(position(descriptor, 0));
         if (old.is_null() ||
@@ -286,16 +304,22 @@ class BPlusTree {
                           B::capture(operation.storage(), detail::Word(node.count())));
         }
         set_if_changed(operation, position(descriptor, 1), node.next.template as<std::byte>());
-        for (std::size_t i = 0; i < width; ++i) {
-            const auto key = node.leaf() ? (i < node.entries.size() ? node.entries[i].key : Ref{})
-                                         : (i < node.fences.size() ? node.fences[i] : Ref{});
-            const auto data =
-                node.leaf() ? (i < node.entries.size() ? node.entries[i].value : Ref{})
-                            : (i < node.children.size() ? node.children[i].template as<std::byte>()
-                                                        : Ref{});
-            set_if_changed(operation, key_position(descriptor, i), key);
-            set_if_changed(operation, data_position(descriptor, i), data);
+        const auto leaf = node.leaf();
+        const auto keys = leaf ? node.entries.size() : node.fences.size();
+        const auto data = leaf ? node.entries.size() : node.children.size();
+        const auto used = std::max({keys, data, node.stored_keys.size(), node.stored_data.size()});
+        node.stored_keys.resize(used);
+        node.stored_data.resize(used);
+        for (std::size_t i = 0; i < used; ++i) {
+            set_if_differs(operation, key_position(descriptor, i), node.stored_keys[i],
+                           i < keys ? (leaf ? node.entries[i].key : node.fences[i]) : Ref{});
+            set_if_differs(operation, data_position(descriptor, i), node.stored_data[i],
+                           i < data ? (leaf ? node.entries[i].value
+                                            : node.children[i].template as<std::byte>())
+                                    : Ref{});
         }
+        node.stored_keys.resize(keys);
+        node.stored_data.resize(data);
     }
 
     static void retire(Mutation &operation, const Image &node) {

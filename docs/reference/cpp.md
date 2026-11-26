@@ -4,7 +4,7 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-core: include/gyldan/core/handle.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/handle.h); [gyldan-shared: include/gyldan/shared/storage.h](https://github.com/owebeeone/gyldan-shared/blob/6c513edc99f86f02159a7afd0322435fc800d5aa/include/gyldan/shared/storage.h).
+Source: [gyldan-core: include/gyldan/core/handle.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/handle.h); [gyldan-shared: include/gyldan/shared/storage.h](https://github.com/owebeeone/gyldan-shared/blob/83a2862e03fc913336276968fc8fe9f61f1f6477/include/gyldan/shared/storage.h).
 
 Gyldan's C++ packages target C++23 and use CMake exported targets. Most
 algorithm packages are header-only. Files owns compiled native adapters; Core
@@ -97,40 +97,40 @@ Owner's package guide: [README.md](https://github.com/owebeeone/gyldan-query/blo
 
 Store contracts, stored references, leases and bindings.
 
-Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-store/blob/f827b383305f04e6529f4a8e9088de914c490cf9/dev-docs/API.md).
+Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-store/blob/45d14a610dafcb2480515f02e972f84be58a94b6/dev-docs/API.md).
 
-- [gyldan/store/concepts.h](https://github.com/owebeeone/gyldan-store/blob/f827b383305f04e6529f4a8e9088de914c490cf9/include/gyldan/store/concepts.h)
-- [gyldan/store/reference.h](https://github.com/owebeeone/gyldan-store/blob/f827b383305f04e6529f4a8e9088de914c490cf9/include/gyldan/store/reference.h)
-- [gyldan/store/store.h](https://github.com/owebeeone/gyldan-store/blob/f827b383305f04e6529f4a8e9088de914c490cf9/include/gyldan/store/store.h)
+- [gyldan/store/concepts.h](https://github.com/owebeeone/gyldan-store/blob/45d14a610dafcb2480515f02e972f84be58a94b6/include/gyldan/store/concepts.h)
+- [gyldan/store/reference.h](https://github.com/owebeeone/gyldan-store/blob/45d14a610dafcb2480515f02e972f84be58a94b6/include/gyldan/store/reference.h)
+- [gyldan/store/store.h](https://github.com/owebeeone/gyldan-store/blob/45d14a610dafcb2480515f02e972f84be58a94b6/include/gyldan/store/store.h)
 
 ## gyldan-radix-map
 
 Persistent copy-on-write map over numeric IDs.
 
-Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-radix-map/blob/afe024fa66f92f5e06fe876ad23eceeb4ea6327e/dev-docs/API.md).
+Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-radix-map/blob/20e5c2f3018ff41c6edf0ec8b463333126ffcdce/dev-docs/API.md).
 
-- [gyldan/radix_map/radix_map.h](https://github.com/owebeeone/gyldan-radix-map/blob/afe024fa66f92f5e06fe876ad23eceeb4ea6327e/include/gyldan/radix_map/radix_map.h)
-- [gyldan/radix_map/types.h](https://github.com/owebeeone/gyldan-radix-map/blob/afe024fa66f92f5e06fe876ad23eceeb4ea6327e/include/gyldan/radix_map/types.h)
+- [gyldan/radix_map/radix_map.h](https://github.com/owebeeone/gyldan-radix-map/blob/20e5c2f3018ff41c6edf0ec8b463333126ffcdce/include/gyldan/radix_map/radix_map.h)
+- [gyldan/radix_map/types.h](https://github.com/owebeeone/gyldan-radix-map/blob/20e5c2f3018ff41c6edf0ec8b463333126ffcdce/include/gyldan/radix_map/types.h)
 
 ## gyldan-object-table
 
 Stable object IDs and transaction-relative object resolution.
 
-Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-object-table/blob/7943d11f25d7c68e280b5aa48c6aefe01e10963b/dev-docs/API.md).
+Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-object-table/blob/f4e8dfb73dbe624a2651cdbc036bbd765751e9c2/dev-docs/API.md).
 
-- [gyldan/object_table/identity.h](https://github.com/owebeeone/gyldan-object-table/blob/7943d11f25d7c68e280b5aa48c6aefe01e10963b/include/gyldan/object_table/identity.h)
-- [gyldan/object_table/reference.h](https://github.com/owebeeone/gyldan-object-table/blob/7943d11f25d7c68e280b5aa48c6aefe01e10963b/include/gyldan/object_table/reference.h)
-- [gyldan/object_table/table_store.h](https://github.com/owebeeone/gyldan-object-table/blob/7943d11f25d7c68e280b5aa48c6aefe01e10963b/include/gyldan/object_table/table_store.h)
+- [gyldan/object_table/identity.h](https://github.com/owebeeone/gyldan-object-table/blob/f4e8dfb73dbe624a2651cdbc036bbd765751e9c2/include/gyldan/object_table/identity.h)
+- [gyldan/object_table/reference.h](https://github.com/owebeeone/gyldan-object-table/blob/f4e8dfb73dbe624a2651cdbc036bbd765751e9c2/include/gyldan/object_table/reference.h)
+- [gyldan/object_table/table_store.h](https://github.com/owebeeone/gyldan-object-table/blob/f4e8dfb73dbe624a2651cdbc036bbd765751e9c2/include/gyldan/object_table/table_store.h)
 
 ## gyldan-bplus-tree
 
 Persistent ordered tree, interning and configurable bindings.
 
-Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-bplus-tree/blob/381652308fa549c92955aae65be87dc536ed57e7/dev-docs/API.md).
+Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-bplus-tree/blob/26985a9f43c3328cca7839af0489c274da923e63/dev-docs/API.md).
 
-- [gyldan/bplus_tree/binding.h](https://github.com/owebeeone/gyldan-bplus-tree/blob/381652308fa549c92955aae65be87dc536ed57e7/include/gyldan/bplus_tree/binding.h)
-- [gyldan/bplus_tree/bplus_tree.h](https://github.com/owebeeone/gyldan-bplus-tree/blob/381652308fa549c92955aae65be87dc536ed57e7/include/gyldan/bplus_tree/bplus_tree.h)
-- [gyldan/bplus_tree/intern_pool.h](https://github.com/owebeeone/gyldan-bplus-tree/blob/381652308fa549c92955aae65be87dc536ed57e7/include/gyldan/bplus_tree/intern_pool.h)
+- [gyldan/bplus_tree/binding.h](https://github.com/owebeeone/gyldan-bplus-tree/blob/26985a9f43c3328cca7839af0489c274da923e63/include/gyldan/bplus_tree/binding.h)
+- [gyldan/bplus_tree/bplus_tree.h](https://github.com/owebeeone/gyldan-bplus-tree/blob/26985a9f43c3328cca7839af0489c274da923e63/include/gyldan/bplus_tree/bplus_tree.h)
+- [gyldan/bplus_tree/intern_pool.h](https://github.com/owebeeone/gyldan-bplus-tree/blob/26985a9f43c3328cca7839af0489c274da923e63/include/gyldan/bplus_tree/intern_pool.h)
 
 ## gyldan-grow-list
 
@@ -146,13 +146,13 @@ Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gylda
 
 Segment pointers, deterministic allocation and immutable snapshots.
 
-Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-generations/blob/bf5202140a4bc21572fc8165150871c64810204b/dev-docs/API.md).
+Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-generations/blob/22d76c95ecee5357534fccdf6fe5b88d6508061e/dev-docs/API.md).
 
-- [gyldan/generations/checkpoint.h](https://github.com/owebeeone/gyldan-generations/blob/bf5202140a4bc21572fc8165150871c64810204b/include/gyldan/generations/checkpoint.h)
-- [gyldan/generations/generations.h](https://github.com/owebeeone/gyldan-generations/blob/bf5202140a4bc21572fc8165150871c64810204b/include/gyldan/generations/generations.h)
-- [gyldan/generations/segment_pointer.h](https://github.com/owebeeone/gyldan-generations/blob/bf5202140a4bc21572fc8165150871c64810204b/include/gyldan/generations/segment_pointer.h)
-- [gyldan/generations/segment_space.h](https://github.com/owebeeone/gyldan-generations/blob/bf5202140a4bc21572fc8165150871c64810204b/include/gyldan/generations/segment_space.h)
-- [gyldan/generations/store.h](https://github.com/owebeeone/gyldan-generations/blob/bf5202140a4bc21572fc8165150871c64810204b/include/gyldan/generations/store.h)
+- [gyldan/generations/checkpoint.h](https://github.com/owebeeone/gyldan-generations/blob/22d76c95ecee5357534fccdf6fe5b88d6508061e/include/gyldan/generations/checkpoint.h)
+- [gyldan/generations/generations.h](https://github.com/owebeeone/gyldan-generations/blob/22d76c95ecee5357534fccdf6fe5b88d6508061e/include/gyldan/generations/generations.h)
+- [gyldan/generations/segment_pointer.h](https://github.com/owebeeone/gyldan-generations/blob/22d76c95ecee5357534fccdf6fe5b88d6508061e/include/gyldan/generations/segment_pointer.h)
+- [gyldan/generations/segment_space.h](https://github.com/owebeeone/gyldan-generations/blob/22d76c95ecee5357534fccdf6fe5b88d6508061e/include/gyldan/generations/segment_space.h)
+- [gyldan/generations/store.h](https://github.com/owebeeone/gyldan-generations/blob/22d76c95ecee5357534fccdf6fe5b88d6508061e/include/gyldan/generations/store.h)
 
 ## gyldan-files
 
@@ -192,61 +192,61 @@ Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gylda
 
 Mapped segment provider, transaction heads, seals and replacement.
 
-Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-mapped/blob/ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2/dev-docs/API.md).
+Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-mapped/blob/fd40089a8021dfe70cb1ae769702441c6da37a6b/dev-docs/API.md).
 
-- [gyldan/mapped/checkpoint_origin.h](https://github.com/owebeeone/gyldan-mapped/blob/ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2/include/gyldan/mapped/checkpoint_origin.h)
-- [gyldan/mapped/mapped.h](https://github.com/owebeeone/gyldan-mapped/blob/ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2/include/gyldan/mapped/mapped.h)
-- [gyldan/mapped/physical_recovery.h](https://github.com/owebeeone/gyldan-mapped/blob/ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2/include/gyldan/mapped/physical_recovery.h)
-- [gyldan/mapped/root_codec.h](https://github.com/owebeeone/gyldan-mapped/blob/ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2/include/gyldan/mapped/root_codec.h)
-- [gyldan/mapped/types.h](https://github.com/owebeeone/gyldan-mapped/blob/ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2/include/gyldan/mapped/types.h)
+- [gyldan/mapped/checkpoint_origin.h](https://github.com/owebeeone/gyldan-mapped/blob/fd40089a8021dfe70cb1ae769702441c6da37a6b/include/gyldan/mapped/checkpoint_origin.h)
+- [gyldan/mapped/mapped.h](https://github.com/owebeeone/gyldan-mapped/blob/fd40089a8021dfe70cb1ae769702441c6da37a6b/include/gyldan/mapped/mapped.h)
+- [gyldan/mapped/physical_recovery.h](https://github.com/owebeeone/gyldan-mapped/blob/fd40089a8021dfe70cb1ae769702441c6da37a6b/include/gyldan/mapped/physical_recovery.h)
+- [gyldan/mapped/root_codec.h](https://github.com/owebeeone/gyldan-mapped/blob/fd40089a8021dfe70cb1ae769702441c6da37a6b/include/gyldan/mapped/root_codec.h)
+- [gyldan/mapped/types.h](https://github.com/owebeeone/gyldan-mapped/blob/fd40089a8021dfe70cb1ae769702441c6da37a6b/include/gyldan/mapped/types.h)
 
 ## gyldan-core
 
 Model values, handles, provider interfaces and generated logical records.
 
-Owner's package guide: [README.md](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/README.md).
+Owner's package guide: [README.md](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/README.md).
 
-- [gyldan/core/core.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/core.h)
-- [gyldan/core/definition.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/definition.h)
-- [gyldan/core/errors.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/errors.h)
-- [gyldan/core/handle.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/handle.h)
-- [gyldan/core/identities.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/identities.h)
-- [gyldan/core/key.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/key.h)
-- [gyldan/core/storage.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/storage.h)
-- [gyldan/core/types.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/types.h)
-- [gyldan/core/value.h](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/include/gyldan/core/value.h)
+- [gyldan/core/core.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/core.h)
+- [gyldan/core/definition.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/definition.h)
+- [gyldan/core/errors.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/errors.h)
+- [gyldan/core/handle.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/handle.h)
+- [gyldan/core/identities.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/identities.h)
+- [gyldan/core/key.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/key.h)
+- [gyldan/core/storage.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/storage.h)
+- [gyldan/core/types.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/types.h)
+- [gyldan/core/value.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/value.h)
 
 ## gyldan-engine
 
 One model implementation over supplied storage and services.
 
-Owner's package guide: [README.md](https://github.com/owebeeone/gyldan-engine/blob/a305cf380c4bf83db00a8fc0b2f5b04252bd6122/README.md).
+Owner's package guide: [README.md](https://github.com/owebeeone/gyldan-engine/blob/ae256770567efad317964aee2c69011eadf9ebd2/README.md).
 
-- [gyldan/engine/database.h](https://github.com/owebeeone/gyldan-engine/blob/a305cf380c4bf83db00a8fc0b2f5b04252bd6122/include/gyldan/engine/database.h)
-- [gyldan/engine/journal.h](https://github.com/owebeeone/gyldan-engine/blob/a305cf380c4bf83db00a8fc0b2f5b04252bd6122/include/gyldan/engine/journal.h)
-- [gyldan/engine/replay.h](https://github.com/owebeeone/gyldan-engine/blob/a305cf380c4bf83db00a8fc0b2f5b04252bd6122/include/gyldan/engine/replay.h)
-- [gyldan/engine/storage.h](https://github.com/owebeeone/gyldan-engine/blob/a305cf380c4bf83db00a8fc0b2f5b04252bd6122/include/gyldan/engine/storage.h)
+- [gyldan/engine/database.h](https://github.com/owebeeone/gyldan-engine/blob/ae256770567efad317964aee2c69011eadf9ebd2/include/gyldan/engine/database.h)
+- [gyldan/engine/journal.h](https://github.com/owebeeone/gyldan-engine/blob/ae256770567efad317964aee2c69011eadf9ebd2/include/gyldan/engine/journal.h)
+- [gyldan/engine/replay.h](https://github.com/owebeeone/gyldan-engine/blob/ae256770567efad317964aee2c69011eadf9ebd2/include/gyldan/engine/replay.h)
+- [gyldan/engine/storage.h](https://github.com/owebeeone/gyldan-engine/blob/ae256770567efad317964aee2c69011eadf9ebd2/include/gyldan/engine/storage.h)
 
 ## gyldan-memory
 
 Heap assembly and logical capture/replay of that Engine.
 
-Owner's package guide: [README.md](https://github.com/owebeeone/gyldan-memory/blob/c21a75fe896abd0c72fe355bf6f0f23a565d5f7b/README.md).
+Owner's package guide: [README.md](https://github.com/owebeeone/gyldan-memory/blob/13085fcf308dfc1a213bddfdc36d5f7582015865/README.md).
 
-- [gyldan/memory/memory.h](https://github.com/owebeeone/gyldan-memory/blob/c21a75fe896abd0c72fe355bf6f0f23a565d5f7b/include/gyldan/memory/memory.h)
-- [gyldan/memory/services.h](https://github.com/owebeeone/gyldan-memory/blob/c21a75fe896abd0c72fe355bf6f0f23a565d5f7b/include/gyldan/memory/services.h)
+- [gyldan/memory/memory.h](https://github.com/owebeeone/gyldan-memory/blob/13085fcf308dfc1a213bddfdc36d5f7582015865/include/gyldan/memory/memory.h)
+- [gyldan/memory/services.h](https://github.com/owebeeone/gyldan-memory/blob/13085fcf308dfc1a213bddfdc36d5f7582015865/include/gyldan/memory/services.h)
 
 ## gyldan-shared
 
 Native file-backed assembly, journal authority, recovery and logging.
 
-Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-shared/blob/6c513edc99f86f02159a7afd0322435fc800d5aa/dev-docs/API.md).
+Owner's interface contract: [dev-docs/API.md](https://github.com/owebeeone/gyldan-shared/blob/83a2862e03fc913336276968fc8fe9f61f1f6477/dev-docs/API.md).
 
-- [gyldan/shared/database.h](https://github.com/owebeeone/gyldan-shared/blob/6c513edc99f86f02159a7afd0322435fc800d5aa/include/gyldan/shared/database.h)
-- [gyldan/shared/logging.h](https://github.com/owebeeone/gyldan-shared/blob/6c513edc99f86f02159a7afd0322435fc800d5aa/include/gyldan/shared/logging.h)
-- [gyldan/shared/shared.h](https://github.com/owebeeone/gyldan-shared/blob/6c513edc99f86f02159a7afd0322435fc800d5aa/include/gyldan/shared/shared.h)
-- [gyldan/shared/storage.h](https://github.com/owebeeone/gyldan-shared/blob/6c513edc99f86f02159a7afd0322435fc800d5aa/include/gyldan/shared/storage.h)
-- [gyldan/shared/types.h](https://github.com/owebeeone/gyldan-shared/blob/6c513edc99f86f02159a7afd0322435fc800d5aa/include/gyldan/shared/types.h)
+- [gyldan/shared/database.h](https://github.com/owebeeone/gyldan-shared/blob/83a2862e03fc913336276968fc8fe9f61f1f6477/include/gyldan/shared/database.h)
+- [gyldan/shared/logging.h](https://github.com/owebeeone/gyldan-shared/blob/83a2862e03fc913336276968fc8fe9f61f1f6477/include/gyldan/shared/logging.h)
+- [gyldan/shared/shared.h](https://github.com/owebeeone/gyldan-shared/blob/83a2862e03fc913336276968fc8fe9f61f1f6477/include/gyldan/shared/shared.h)
+- [gyldan/shared/storage.h](https://github.com/owebeeone/gyldan-shared/blob/83a2862e03fc913336276968fc8fe9f61f1f6477/include/gyldan/shared/storage.h)
+- [gyldan/shared/types.h](https://github.com/owebeeone/gyldan-shared/blob/83a2862e03fc913336276968fc8fe9f61f1f6477/include/gyldan/shared/types.h)
 
 ## gyldan-log
 

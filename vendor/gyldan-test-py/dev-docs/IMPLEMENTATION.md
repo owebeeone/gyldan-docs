@@ -91,6 +91,33 @@ additional parents through this public Core Py API.
 The common contract and examples are in
 [Core Py's API addendum](../../gyldan-core-py/dev-docs/CATALOG_AND_HISTORY_API.md).
 
+## Migration preflight
+
+The reference provider implements read-only proposal preparation and
+assessment. It pins committed ancestry and inherited overlay views under
+the short owner lock, then projects detached schema slots and trials outside
+that lock. COW boundaries remain anchored to creation. Trials stream Core Py
+report rows, including blocking structural fallback conflicts, and use the
+shared canonical evidence and token encoding. Each retained COW boundary
+contributes a scan digest for its unchanged capture without trialing records.
+Following a reference records the referenced record's existence. Accessing
+its schema adds the captured graph to the read evidence.
+The publisher must be idle. Independent read-only and fixed endpoints can
+still assess their committed views. The callback guard covers report
+cancellation decisions, transaction lifecycle, edits and builder buffers
+across endpoints. Preflight creates no transaction attempts or publications.
+
+## Live conversion
+
+The reference provider stores transition definitions and receipts as ordinary
+model records. A migrated read opens one receiving attempt or uses its caller's
+attempt. Detached step results feed the next exact schema transition. Queries
+and graph reads see the conversion before matching or projecting a record.
+Commit retains the accepted values and their receipt. Rollback discards both.
+Committed, fixed and retained captures can evaluate older records transiently.
+The live-conversion tests seed application schema transitions through a private
+fixture while guarded schema publication is under development.
+
 ## Provider limits
 
 No persistence or interprocess sharing is claimed. Native directory scanning,

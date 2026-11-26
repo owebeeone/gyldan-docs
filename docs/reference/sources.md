@@ -17,55 +17,55 @@ the changed revisions, generated contracts and examples together.
 | gyldan-bigint | [`24aa96ee1f7c`](https://github.com/owebeeone/gyldan-bigint/tree/24aa96ee1f7c7046dbdef35d377d179f554b3dc0) | 6 |
 | gyldan-key-encoding | [`cd646cc2c128`](https://github.com/owebeeone/gyldan-key-encoding/tree/cd646cc2c128a7c7579f9d84aa8ecf483dc9b851) | 9 |
 | gyldan-query | [`88161fc32c60`](https://github.com/owebeeone/gyldan-query/tree/88161fc32c60a0a944f27cbdde1fef0d5344a919) | 9 |
-| gyldan-store | [`f827b383305f`](https://github.com/owebeeone/gyldan-store/tree/f827b383305f04e6529f4a8e9088de914c490cf9) | 9 |
-| gyldan-radix-map | [`afe024fa66f9`](https://github.com/owebeeone/gyldan-radix-map/tree/afe024fa66f92f5e06fe876ad23eceeb4ea6327e) | 8 |
-| gyldan-object-table | [`7943d11f25d7`](https://github.com/owebeeone/gyldan-object-table/tree/7943d11f25d7c68e280b5aa48c6aefe01e10963b) | 9 |
-| gyldan-bplus-tree | [`381652308fa5`](https://github.com/owebeeone/gyldan-bplus-tree/tree/381652308fa549c92955aae65be87dc536ed57e7) | 9 |
+| gyldan-store | [`45d14a610daf`](https://github.com/owebeeone/gyldan-store/tree/45d14a610dafcb2480515f02e972f84be58a94b6) | 9 |
+| gyldan-radix-map | [`20e5c2f3018f`](https://github.com/owebeeone/gyldan-radix-map/tree/20e5c2f3018ff41c6edf0ec8b463333126ffcdce) | 8 |
+| gyldan-object-table | [`f4e8dfb73dbe`](https://github.com/owebeeone/gyldan-object-table/tree/f4e8dfb73dbe624a2651cdbc036bbd765751e9c2) | 9 |
+| gyldan-bplus-tree | [`26985a9f43c3`](https://github.com/owebeeone/gyldan-bplus-tree/tree/26985a9f43c3328cca7839af0489c274da923e63) | 9 |
 | gyldan-grow-list | [`f9895f7a8b69`](https://github.com/owebeeone/gyldan-grow-list/tree/f9895f7a8b693210ac92549d468fac4e49bbb50c) | 9 |
-| gyldan-generations | [`bf5202140a4b`](https://github.com/owebeeone/gyldan-generations/tree/bf5202140a4bc21572fc8165150871c64810204b) | 11 |
+| gyldan-generations | [`22d76c95ecee`](https://github.com/owebeeone/gyldan-generations/tree/22d76c95ecee5357534fccdf6fe5b88d6508061e) | 11 |
 | gyldan-files | [`f0a23423e9cb`](https://github.com/owebeeone/gyldan-files/tree/f0a23423e9cb8da38e69aa5cd336bbc2fc626a74) | 10 |
 | gyldan-catalog | [`04816e630195`](https://github.com/owebeeone/gyldan-catalog/tree/04816e6301950a99e658d45168c12d7d50e781e1) | 10 |
 | gyldan-journal | [`a448acb4ef58`](https://github.com/owebeeone/gyldan-journal/tree/a448acb4ef589ab84107519b6c6dd6729bf4f934) | 11 |
-| gyldan-mapped | [`ae3bbfe1e35b`](https://github.com/owebeeone/gyldan-mapped/tree/ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2) | 11 |
-| gyldan-core | [`b58360fb5470`](https://github.com/owebeeone/gyldan-core/tree/b58360fb547051f63a7cb77bc80818b2dee36297) | 19 |
-| gyldan-engine | [`a305cf380c4b`](https://github.com/owebeeone/gyldan-engine/tree/a305cf380c4bf83db00a8fc0b2f5b04252bd6122) | 12 |
-| gyldan-memory | [`c21a75fe896a`](https://github.com/owebeeone/gyldan-memory/tree/c21a75fe896abd0c72fe355bf6f0f23a565d5f7b) | 7 |
-| gyldan-shared | [`6c513edc99f8`](https://github.com/owebeeone/gyldan-shared/tree/6c513edc99f86f02159a7afd0322435fc800d5aa) | 11 |
+| gyldan-mapped | [`fd40089a8021`](https://github.com/owebeeone/gyldan-mapped/tree/fd40089a8021dfe70cb1ae769702441c6da37a6b) | 11 |
+| gyldan-core | [`0e13d2fcdb8f`](https://github.com/owebeeone/gyldan-core/tree/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c) | 19 |
+| gyldan-engine | [`ae256770567e`](https://github.com/owebeeone/gyldan-engine/tree/ae256770567efad317964aee2c69011eadf9ebd2) | 12 |
+| gyldan-memory | [`13085fcf308d`](https://github.com/owebeeone/gyldan-memory/tree/13085fcf308dfc1a213bddfdc36d5f7582015865) | 7 |
+| gyldan-shared | [`83a2862e03fc`](https://github.com/owebeeone/gyldan-shared/tree/83a2862e03fc913336276968fc8fe9f61f1f6477) | 11 |
 | gyldan-log | [`2029b923b364`](https://github.com/owebeeone/gyldan-log/tree/2029b923b3643fc619d207011a98edf04e2bdb0d) | 8 |
 | gyldan-testing | [`8269484e23f6`](https://github.com/owebeeone/gyldan-testing/tree/8269484e23f6838888372458a946cfa363d006d0) | 8 |
-| gyldan-shared-py | [`cdb2c7a54dd6`](https://github.com/owebeeone/gyldan-shared-py/tree/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a) | 25 |
-| gyldan-core-py | [`e4a9c6ee9d6d`](https://github.com/owebeeone/gyldan-core-py/tree/e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec) | 18 |
-| gyldan-python | [`fff5637ae41d`](https://github.com/owebeeone/gyldan-python/tree/fff5637ae41d1a43f64ffd57c247e41bfbc0fb83) | 19 |
-| gyldan-test-py | [`1db7bef51676`](https://github.com/owebeeone/gyldan-test-py/tree/1db7bef5167626693518f6d96876b7015fa2d5fd) | 7 |
+| gyldan-shared-py | [`2956e583d3c5`](https://github.com/owebeeone/gyldan-shared-py/tree/2956e583d3c537599f2f6191cd8819b552187da4) | 28 |
+| gyldan-core-py | [`e74f51ef7054`](https://github.com/owebeeone/gyldan-core-py/tree/e74f51ef70544af82f2adde4466e82d8d30f7254) | 21 |
+| gyldan-python | [`c4d4b7011d6d`](https://github.com/owebeeone/gyldan-python/tree/c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4) | 20 |
+| gyldan-test-py | [`5f904e3b7d36`](https://github.com/owebeeone/gyldan-test-py/tree/5f904e3b7d36f3cafd2086dd579a796b813290b7) | 7 |
 | gyldan-gci | [`191cb26824c7`](https://github.com/owebeeone/gyldan-gci/tree/191cb26824c76b5cfebdeb2c218812e76da09836) | 5 |
-| gyldan-wz | [`b1de0a5a68d8`](https://github.com/owebeeone/gyldan-wz/tree/b1de0a5a68d831267c446064b3eb735a6a3d8e37) | 4 |
+| gyldan-wz | [`e1a0f5ab8ff0`](https://github.com/owebeeone/gyldan-wz/tree/e1a0f5ab8ff08012696831ffedf642231c42ad4a) | 4 |
 
 ## Owner validation records
 
-- [gyldan-bplus-tree: VALIDATION.md](https://github.com/owebeeone/gyldan-bplus-tree/blob/381652308fa549c92955aae65be87dc536ed57e7/dev-docs/VALIDATION.md)
+- [gyldan-bplus-tree: VALIDATION.md](https://github.com/owebeeone/gyldan-bplus-tree/blob/26985a9f43c3328cca7839af0489c274da923e63/dev-docs/VALIDATION.md)
 - [gyldan-catalog: VALIDATION.md](https://github.com/owebeeone/gyldan-catalog/blob/04816e6301950a99e658d45168c12d7d50e781e1/dev-docs/VALIDATION.md)
-- [gyldan-core: VALIDATION.md](https://github.com/owebeeone/gyldan-core/blob/b58360fb547051f63a7cb77bc80818b2dee36297/dev-docs/VALIDATION.md)
-- [gyldan-engine: TESTING_CHECKPOINT.md](https://github.com/owebeeone/gyldan-engine/blob/a305cf380c4bf83db00a8fc0b2f5b04252bd6122/dev-docs/TESTING_CHECKPOINT.md)
-- [gyldan-engine: VALIDATION.md](https://github.com/owebeeone/gyldan-engine/blob/a305cf380c4bf83db00a8fc0b2f5b04252bd6122/dev-docs/VALIDATION.md)
+- [gyldan-core: VALIDATION.md](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/dev-docs/VALIDATION.md)
+- [gyldan-engine: TESTING_CHECKPOINT.md](https://github.com/owebeeone/gyldan-engine/blob/ae256770567efad317964aee2c69011eadf9ebd2/dev-docs/TESTING_CHECKPOINT.md)
+- [gyldan-engine: VALIDATION.md](https://github.com/owebeeone/gyldan-engine/blob/ae256770567efad317964aee2c69011eadf9ebd2/dev-docs/VALIDATION.md)
 - [gyldan-files: VALIDATION.md](https://github.com/owebeeone/gyldan-files/blob/f0a23423e9cb8da38e69aa5cd336bbc2fc626a74/dev-docs/VALIDATION.md)
 - [gyldan-gci: VALIDATION.md](https://github.com/owebeeone/gyldan-gci/blob/191cb26824c76b5cfebdeb2c218812e76da09836/dev-docs/VALIDATION.md)
-- [gyldan-generations: VALIDATION.md](https://github.com/owebeeone/gyldan-generations/blob/bf5202140a4bc21572fc8165150871c64810204b/dev-docs/VALIDATION.md)
+- [gyldan-generations: VALIDATION.md](https://github.com/owebeeone/gyldan-generations/blob/22d76c95ecee5357534fccdf6fe5b88d6508061e/dev-docs/VALIDATION.md)
 - [gyldan-grow-list: VALIDATION.md](https://github.com/owebeeone/gyldan-grow-list/blob/f9895f7a8b693210ac92549d468fac4e49bbb50c/dev-docs/VALIDATION.md)
 - [gyldan-journal: VALIDATION.md](https://github.com/owebeeone/gyldan-journal/blob/a448acb4ef589ab84107519b6c6dd6729bf4f934/dev-docs/VALIDATION.md)
 - [gyldan-key-encoding: VALIDATION.md](https://github.com/owebeeone/gyldan-key-encoding/blob/cd646cc2c128a7c7579f9d84aa8ecf483dc9b851/dev-docs/VALIDATION.md)
 - [gyldan-log: VALIDATION.md](https://github.com/owebeeone/gyldan-log/blob/2029b923b3643fc619d207011a98edf04e2bdb0d/dev-docs/VALIDATION.md)
-- [gyldan-mapped: VALIDATION.md](https://github.com/owebeeone/gyldan-mapped/blob/ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2/dev-docs/VALIDATION.md)
-- [gyldan-memory: VALIDATION.md](https://github.com/owebeeone/gyldan-memory/blob/c21a75fe896abd0c72fe355bf6f0f23a565d5f7b/dev-docs/VALIDATION.md)
-- [gyldan-object-table: VALIDATION.md](https://github.com/owebeeone/gyldan-object-table/blob/7943d11f25d7c68e280b5aa48c6aefe01e10963b/dev-docs/VALIDATION.md)
-- [gyldan-python: STAGING_ROLLBACK_VALIDATION.md](https://github.com/owebeeone/gyldan-python/blob/fff5637ae41d1a43f64ffd57c247e41bfbc0fb83/dev-docs/STAGING_ROLLBACK_VALIDATION.md)
-- [gyldan-python: VALIDATION.md](https://github.com/owebeeone/gyldan-python/blob/fff5637ae41d1a43f64ffd57c247e41bfbc0fb83/dev-docs/VALIDATION.md)
+- [gyldan-mapped: VALIDATION.md](https://github.com/owebeeone/gyldan-mapped/blob/fd40089a8021dfe70cb1ae769702441c6da37a6b/dev-docs/VALIDATION.md)
+- [gyldan-memory: VALIDATION.md](https://github.com/owebeeone/gyldan-memory/blob/13085fcf308dfc1a213bddfdc36d5f7582015865/dev-docs/VALIDATION.md)
+- [gyldan-object-table: VALIDATION.md](https://github.com/owebeeone/gyldan-object-table/blob/f4e8dfb73dbe624a2651cdbc036bbd765751e9c2/dev-docs/VALIDATION.md)
+- [gyldan-python: STAGING_ROLLBACK_VALIDATION.md](https://github.com/owebeeone/gyldan-python/blob/c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4/dev-docs/STAGING_ROLLBACK_VALIDATION.md)
+- [gyldan-python: VALIDATION.md](https://github.com/owebeeone/gyldan-python/blob/c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4/dev-docs/VALIDATION.md)
 - [gyldan-query: VALIDATION.md](https://github.com/owebeeone/gyldan-query/blob/88161fc32c60a0a944f27cbdde1fef0d5344a919/dev-docs/VALIDATION.md)
-- [gyldan-radix-map: VALIDATION.md](https://github.com/owebeeone/gyldan-radix-map/blob/afe024fa66f92f5e06fe876ad23eceeb4ea6327e/dev-docs/VALIDATION.md)
-- [gyldan-shared: Validation.md](https://github.com/owebeeone/gyldan-shared/blob/6c513edc99f86f02159a7afd0322435fc800d5aa/dev-docs/Validation.md)
-- [gyldan-shared-py: VALIDATION.md](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/dev-docs/VALIDATION.md)
-- [gyldan-shared-py: WINDOWS_CREATION_VALIDATION.md](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/dev-docs/WINDOWS_CREATION_VALIDATION.md)
-- [gyldan-store: VALIDATION.md](https://github.com/owebeeone/gyldan-store/blob/f827b383305f04e6529f4a8e9088de914c490cf9/dev-docs/VALIDATION.md)
-- [gyldan-test-py: VALIDATION.md](https://github.com/owebeeone/gyldan-test-py/blob/1db7bef5167626693518f6d96876b7015fa2d5fd/dev-docs/VALIDATION.md)
+- [gyldan-radix-map: VALIDATION.md](https://github.com/owebeeone/gyldan-radix-map/blob/20e5c2f3018ff41c6edf0ec8b463333126ffcdce/dev-docs/VALIDATION.md)
+- [gyldan-shared: Validation.md](https://github.com/owebeeone/gyldan-shared/blob/83a2862e03fc913336276968fc8fe9f61f1f6477/dev-docs/Validation.md)
+- [gyldan-shared-py: VALIDATION.md](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/dev-docs/VALIDATION.md)
+- [gyldan-shared-py: WINDOWS_CREATION_VALIDATION.md](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/dev-docs/WINDOWS_CREATION_VALIDATION.md)
+- [gyldan-store: VALIDATION.md](https://github.com/owebeeone/gyldan-store/blob/45d14a610dafcb2480515f02e972f84be58a94b6/dev-docs/VALIDATION.md)
+- [gyldan-test-py: VALIDATION.md](https://github.com/owebeeone/gyldan-test-py/blob/5f904e3b7d36f3cafd2086dd579a796b813290b7/dev-docs/VALIDATION.md)
 - [gyldan-testing: VALIDATION.md](https://github.com/owebeeone/gyldan-testing/blob/8269484e23f6838888372458a946cfa363d006d0/dev-docs/VALIDATION.md)
 
 ## Qualification scope

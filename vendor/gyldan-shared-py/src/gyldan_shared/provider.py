@@ -10,6 +10,7 @@ from gyldan_core import (
     DatabaseIdentity, LoggingControl, NotAllowed, StorageIf,
     TransactionOutcome, TransactionStatus,
 )
+from gyldan_core.migrations import in_migration_callback, reject_migration_reentry
 from gyldan_core.values import _text, _uuid
 
 from . import _logging
@@ -95,11 +96,39 @@ class NativeDatabaseSession(StorageIf):
 
     def _core(self, operation, *arguments):
         self._check()
-        return self._extension.core_call(self._capsule, None, operation, arguments)
+        return self._extension.core_call(
+            self._capsule, None, operation, arguments, in_migration_callback(),
+        )
 
     def database_id(self):
         self._check()
         return self._extension.database_id(self._capsule)
+
+    def read_index_statistics(self) -> dict:
+        """The engine read index of this open database.
+
+        ``built`` says whether the engine was built with the index, and
+        ``enabled`` whether it is on. It is on by default. The other entries
+        are counters since this database was opened: ``hits`` and ``fetches``
+        for values served and read from storage, ``derived_hits`` and
+        ``derived_computed`` for schema facts, ``absorbed_changes``,
+        ``restarts``, ``value_drops``, ``history_fetches``, and one
+        ``bypass_*`` counter for each reason a read went to storage directly.
+        """
+        self._check()
+        return self._extension.read_index_statistics(self._capsule)
+
+    def set_read_index(self, enabled: bool) -> None:
+        """Switch this open database's read index on or off.
+
+        The index is on by default and never changes what a read returns.
+        Switching it off drops everything it holds; this is for measurement
+        and diagnosis.
+        """
+        if type(enabled) is not bool:
+            raise TypeError("enabled must be bool")
+        self._check()
+        self._extension.set_read_index(self._capsule, enabled)
 
     @property
     def creation_warnings(self) -> tuple[CreationWarning, ...]:
@@ -121,7 +150,7 @@ class NativeDatabaseSession(StorageIf):
         from .core_provider import CoreHandle
         self._check()
         _text(name, nonempty=True)
-        capsule = self._extension.core_get_handle(self._capsule, name)
+        capsule = self._extension.core_get_handle(self._capsule, name, in_migration_callback())
         if name not in self._handles:
             self._handles[name] = CoreHandle(self, capsule)
         return self._handles[name]
@@ -135,6 +164,7 @@ class NativeDatabaseSession(StorageIf):
         return self._extension.is_closed(self._capsule)
 
     def close(self):
+        reject_migration_reentry()
         if self._pid != os.getpid():
             raise NotAllowed("forked")
         _logging._closed(self._logging)
@@ -183,8 +213,10 @@ def open_database(path, *, database_id=None, name=None, root_journal=None,
         raise ValueError("database path must be a nonempty text path without NUL")
     if type(read_only) is not bool:
         raise TypeError("read_only must be bool")
+    if not read_only:
+        reject_migration_reentry()
     capsule = extension.open_database(path, database_id, name, root_journal,
-                                      bool(read_only), level, directory)
+                                      read_only, level, directory, in_migration_callback())
     try:
         database = NativeDatabaseSession(extension, capsule)
         if level is not None:
@@ -199,6 +231,8 @@ def create_database(path, name, *, log_level=None, log_directory=None, segment_s
                     directory_durability="required"):
     """Create with required directory sync or explicitly allow best effort on local ReFS."""
     from gyldan_core import validate_database_name
+
+    reject_migration_reentry()
     validate_database_name(name)
     path = os.fspath(path)
     if not isinstance(path, str) or not path or "\0" in path:
@@ -250,6 +284,19 @@ class Catalog:
 
     def open(self, database_id=None, **options):
         return open_database(self.path, database_id=database_id, **options)
+
+    def open_changes(self, database_id, *, handle="main", include_initial=False, interval=1.0,
+                     notify=True):
+        """A change handle that wakes when `handle`'s committed view advances.
+
+        See gyldan_shared.changes. The interval is the periodic check, in
+        seconds. With `notify`, directory activity reported by gyldan-fsmon
+        wakes the check early; the periodic check still runs.
+        """
+        from .changes import open_changes
+
+        return open_changes(self.path, database_id, handle=handle,
+                            include_initial=include_initial, interval=interval, notify=notify)
 
 
 __all__ = ["Catalog", "CreationWarning", "NativeDatabaseSession", "create_database", "open_database"]

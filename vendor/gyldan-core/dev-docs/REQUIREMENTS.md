@@ -585,6 +585,16 @@ either.
   defined for the instance's concept. A value stays readable after its
   property is taken from the concept, or after the parent that supplied the
   property is removed, though it can no longer be written.
+- **CORE-150.** Preparing and checking a migration use pinned committed
+  views without starting a writer. The result binds the proposed definition,
+  versions and observed dependencies to the issuing runtime and handle.
+  A scan reports explicit completion and eligibility. A cancelled or blocking
+  scan cannot authorize publication.
+- **CORE-151.** A detached migration invocation presents distinct old and
+  target records with the same logical record and concept identities. Its
+  old record is immutable. Synchronous runner and report callbacks can read
+  but must be refused at supported mutation entry points before changing
+  provider or transaction state. A runner can edit the detached target.
 - **CORE-90.** Creating an instance is refused with a value error if the
   concept given is not a concept. A name that is not empty is stored as the
   instance's `name` property under the checks of any write, so it is refused

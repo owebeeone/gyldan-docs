@@ -22,6 +22,7 @@ that documentation-delivery state.
 | C++ Engine/Memory | Model, real storage bindings, queries, history, merges and logical capture/replay | Memory does not provide native file durability |
 | C++ Shared | Native factory, journal/mapped assembly, recovery, activation and sealed repair | Functional evidence and physical device power-loss acceptance remain separate |
 | Diagnostics | Owned structured capture, category thresholds, native delivery and Python controls | Diagnostic output is not the replay journal |
+| [Read index](../operations/read-index.md) | A process-private, on-demand index of committed reads and schema facts in Engine, on by default, with Python counters and a switch | Not stored and not shared between processes; history calls are not served by it. Engine and Shared suites pass with it on under GCC, Clang, MSVC 19.44 and Apple Clang; the Python methods were exercised on macOS only |
 
 ## Recorded evidence
 

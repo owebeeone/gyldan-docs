@@ -32,7 +32,14 @@ enum class ValueFault {
     value_too_large,
     invalid_validator,
     unsupported_validator,
-    validator_failed
+    validator_failed,
+    migration_vocabulary_conflict,
+    invalid_migration,
+    invalid_migration_result,
+    migration_cycle,
+    migration_conflict,
+    migration_dependency_missing,
+    migration_failed,
 };
 enum class StateFault {
     number_exhausted,
@@ -51,7 +58,18 @@ enum class StateFault {
     query_scan_required,
     no_provider,
     invalid_cursor,
-    missing_metadata
+    missing_metadata,
+    schema_changed,
+    migration_requires_write,
+    migration_runner_unavailable,
+    migration_runtime_mismatch,
+    migration_dependency_changed,
+    migration_capture_changed,
+    migration_context_ended,
+    migration_transaction_control,
+    immutable_migration_metadata,
+    migration_token_stale,
+    migration_scan_incomplete,
 };
 
 namespace detail {
@@ -135,6 +153,27 @@ inline std::string describe(ValueFault reason) {
     case ValueFault::validator_failed: {
         return "property validator refused the value";
     }
+    case ValueFault::migration_vocabulary_conflict: {
+        return "migration vocabulary conflicts with the installed schema";
+    }
+    case ValueFault::invalid_migration: {
+        return "invalid migration";
+    }
+    case ValueFault::invalid_migration_result: {
+        return "invalid migration result";
+    }
+    case ValueFault::migration_cycle: {
+        return "migration dependency cycle";
+    }
+    case ValueFault::migration_conflict: {
+        return "migration binding conflict";
+    }
+    case ValueFault::migration_dependency_missing: {
+        return "migration dependency missing";
+    }
+    case ValueFault::migration_failed: {
+        return "migration failed";
+    }
     }
     return "invalid model value";
 }
@@ -191,6 +230,39 @@ inline std::string describe(StateFault reason) {
     }
     case StateFault::missing_metadata: {
         return "query schema metadata is unavailable";
+    }
+    case StateFault::schema_changed: {
+        return "schema changed";
+    }
+    case StateFault::migration_requires_write: {
+        return "migration requires write access";
+    }
+    case StateFault::migration_runner_unavailable: {
+        return "migration runner unavailable";
+    }
+    case StateFault::migration_runtime_mismatch: {
+        return "migration runtime mismatch";
+    }
+    case StateFault::migration_dependency_changed: {
+        return "migration dependency changed";
+    }
+    case StateFault::migration_capture_changed: {
+        return "migration read capture changed";
+    }
+    case StateFault::migration_context_ended: {
+        return "migration context ended";
+    }
+    case StateFault::migration_transaction_control: {
+        return "migration callback cannot mutate Gyldan state";
+    }
+    case StateFault::immutable_migration_metadata: {
+        return "migration metadata is immutable";
+    }
+    case StateFault::migration_token_stale: {
+        return "migration assessment token is stale";
+    }
+    case StateFault::migration_scan_incomplete: {
+        return "migration scan is incomplete";
     }
     }
     return "invalid model state";

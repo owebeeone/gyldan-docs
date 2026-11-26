@@ -9,9 +9,10 @@
 #include <gyldan/object_table/detail/layout.h>
 #include <gyldan/object_table/reference.h>
 #include <gyldan/radix_map/radix_map.h>
+#include <gyldan/store/default_check.h>
 
 namespace gyldan::object_table {
-template <store::AllocationStore Base, store::Checking Check = store::Checking::checked,
+template <store::AllocationStore Base, store::Checking Check = store::default_check,
           class Id = ObjectId>
 class TableStore {
     using Self = TableStore;
@@ -31,7 +32,12 @@ class TableStore {
         Epoch(typename Base::transaction &tx) : base(&tx), number(tx.number()) {}
     };
     template <class, class> friend class FixedRef;
-    using fixed_origin = std::shared_ptr<const Epoch>;
+    // A fixed reference's creation epoch, or null. Not owning: an origin is only ever set
+    // together with an Access holding the same epoch, and access_ keeps every Access for
+    // the life of this table. A reference is used only with the table that made it (no
+    // cross-table exchange; the table outlives its views and leases), so its origin is alive
+    // whenever check_origin reads it.
+    using fixed_origin = const Epoch *;
 
     struct Access {
         std::uintptr_t first = 0;
@@ -333,6 +339,8 @@ class TableStore {
     struct Opened {
         Header metadata;
         std::span<const std::byte> bytes;
+        // The checked payload lookup's result, or null when it found nothing or did not run.
+        Access *access = nullptr;
     };
 
     template <class View> Opened open_envelope(const Bytes &location, const View &view) const {
@@ -362,6 +370,7 @@ class TableStore {
                     access->epoch->life.load(std::memory_order_acquire) == Life::abandoned) {
                     throw store::InvalidReference(store::ReferenceFault::no_object);
                 }
+                return {result, bytes, access};
             }
         }
         return {result, bytes};
@@ -556,7 +565,7 @@ class TableStore {
         auto [made, access] = make<T>(tx, std::forward<F>(initialise));
         fixed_ref<T> reference;
         reference.location_ = access->location;
-        reference.origin_ = tx.epoch_;
+        reference.origin_ = tx.epoch_.get();
         return {std::move(reference), lease(tx, &made.ref.read(tx.base())->object, access)};
     }
 
@@ -632,7 +641,7 @@ class TableStore {
                 prefix->header.offset = offset;
                 prefix->self.store(tx.base(), made.ref);
                 reference.location_ = made.ref;
-                reference.origin_ = tx.epoch_;
+                reference.origin_ = tx.epoch_.get();
                 access = record(tx, bytes.data() + offset, static_cast<std::size_t>(count));
                 access->location = made.ref;
             });
@@ -688,9 +697,14 @@ class TableStore {
         if (!result.is_null()) {
             const auto opened = open_envelope(result.location_, view);
             static_cast<void>(encoded_self(result.location_, opened, view));
-            if (auto *access = containing(
-                    opened.bytes.data() + opened.metadata.offset.value(), 0, view)) {
-                result.origin_ = access->epoch;
+            // The payload address is the one open_envelope looked up with the payload's
+            // extent; a hit there is also the answer for extent zero.
+            auto *access = opened.access;
+            if (access == nullptr) {
+                access = containing(opened.bytes.data() + opened.metadata.offset.value(), 0, view);
+            }
+            if (access != nullptr) {
+                result.origin_ = access->epoch.get();
             }
         }
         return result;

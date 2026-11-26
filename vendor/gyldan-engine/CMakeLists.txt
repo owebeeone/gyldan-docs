@@ -4,6 +4,7 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 option(GYLDAN_ENGINE_BUILD_TESTS "Build Engine tests" ${PROJECT_IS_TOP_LEVEL})
 option(GYLDAN_ENGINE_INSTALL "Generate install rules" ${PROJECT_IS_TOP_LEVEL})
+option(GYLDAN_ENGINE_READ_INDEX "Build the engine with its process-private read index" ON)
 if(PROJECT_IS_TOP_LEVEL)
     set(CMAKE_CXX_EXTENSIONS OFF)
 endif()
@@ -36,6 +37,7 @@ engine_dependency(gyldan-generations gyldan::generations GYLDAN_GENERATIONS)
 engine_dependency(gyldan-bplus-tree gyldan::bplus_tree_radix GYLDAN_BPLUS_TREE)
 engine_dependency(gyldan-grow-list gyldan::grow_list GYLDAN_GROW_LIST)
 engine_dependency(gyldan-core gyldan::core GYLDAN_CORE)
+engine_dependency(gyldan-json gyldan::json GYLDAN_JSON)
 engine_dependency(gyldan-validator gyldan::validator GYLDAN_VALIDATOR)
 add_library(gyldan_engine INTERFACE)
 add_library(gyldan::engine ALIAS gyldan_engine)
@@ -45,13 +47,23 @@ target_compile_options(gyldan_engine INTERFACE "$<$<CXX_COMPILER_ID:MSVC>:/bigob
 target_include_directories(gyldan_engine INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+if(NOT GYLDAN_ENGINE_READ_INDEX)
+    # Replaces read_index_default.h for every target that uses the engine.
+    target_include_directories(gyldan_engine BEFORE INTERFACE
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cmake/read-index-off>)
+endif()
 target_link_libraries(gyldan_engine INTERFACE gyldan::core gyldan::object_table
     gyldan::generations gyldan::bplus_tree_radix gyldan::grow_list gyldan::key_encoding
-    gyldan::validator)
+    gyldan::json gyldan::validator)
 if(GYLDAN_ENGINE_INSTALL)
     set(package_dir ${CMAKE_INSTALL_DATADIR}/cmake/gyldan-engine)
     install(TARGETS gyldan_engine EXPORT gyldan-engine-targets)
     install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    if(NOT GYLDAN_ENGINE_READ_INDEX)
+        # An installed engine keeps the choice it was configured with.
+        install(FILES cmake/read-index-off/gyldan/engine/read_index_default.h
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/gyldan/engine)
+    endif()
     install(EXPORT gyldan-engine-targets NAMESPACE gyldan:: DESTINATION ${package_dir})
     configure_package_config_file(cmake/gyldan-engine-config.cmake.in
         ${PROJECT_BINARY_DIR}/gyldan-engine-config.cmake INSTALL_DESTINATION ${package_dir})

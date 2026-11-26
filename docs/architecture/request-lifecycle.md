@@ -63,6 +63,15 @@ qualified by the later provider baseline. That evidence is distinct from the
 earlier dictionary-scan checkpoint; query syntax does not by itself promise
 physical index execution.
 
+Engine keeps a process-private read index for each open database. A read of a
+committed view first asks that handle's index for the slot, instance row, key
+listing or concept listing it needs, and goes to storage only for what the
+index does not hold. Schema facts worked out from those reads, such as a
+concept's ancestry and its property definitions, are kept once for every view
+in the same schema state. A commit appends marks for what it touched, so
+nothing is rebuilt after a transaction. The index is never stored and never
+changes a result. See [the read index](../operations/read-index.md).
+
 ## Replay the logical work
 
 Engine records resolved model operations and the identity/view information needed

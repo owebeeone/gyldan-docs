@@ -13,6 +13,22 @@ and property references, plus the history cursor facade. A substitute domain
 must supply mutually compatible
 DTOs and its Query binding. Default aliases use the implemented Core foundation.
 
+## Detached migration assessment
+
+`set_migration_runner` configures an idle endpoint. Fixed captures keep their
+captured runner, and a null runner clears an idle endpoint. A provider can
+prepare and check a schema proposal from committed views without a transaction.
+Prepared changes and assessments retain provider-owned pins. A provider verifies
+the opaque issuer before using that state. Digest values describe the pinned
+proposal, topology and observed reads.
+
+`check_migrations` streams owned rows to an optional sink and returns a typed
+summary. A false sink return stops assessment after the delivered row. The
+summary is eligible when the scan completes with zero blocking rows. The
+runner receives two distinct records during each invocation. The old reader is
+immutable, and the target is detached. Callbacks may read; supported provider
+mutations refuse before changing endpoint state.
+
 ## Handle and session lifetimes
 
 A Handle owns a shared provider. Copying a Handle shares transaction and close

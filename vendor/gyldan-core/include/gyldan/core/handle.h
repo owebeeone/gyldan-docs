@@ -1,11 +1,13 @@
 // Model-only provider seam; copies of a handle share provider state.
 #pragma once
+#include <cstddef>
 #include <memory>
 #include <string_view>
 #include <utility>
 #include "gyldan/core/condition.h"
 #include "gyldan/core/cursor.h"
 #include "gyldan/core/history.h"
+#include "gyldan/core/migration.h"
 
 namespace gyldan::core {
 struct ModelTraits : FoundationTraits {
@@ -64,6 +66,19 @@ template <class Traits = ModelTraits> class HandleProvider {
     virtual std::vector<handle_type> children() const = 0;
     virtual void close() = 0;
     virtual InTransaction in_transaction() const = 0;
+    virtual std::optional<TransactionInfo> transaction_info() const = 0;
+    virtual void set_migration_runner(std::shared_ptr<MigrationRunner> runner) = 0;
+    virtual void install_migrations() = 0;
+    virtual bool ensure_migrated(const Uuid &instance) = 0;
+    virtual std::size_t run_migrations(const Uuid &concept_id) = 0;
+    virtual PreparedMigration prepare_schema_change(const MigrationProposal &proposal) const = 0;
+    virtual MigrationAssessment check_migrations(const PreparedMigration &prepared,
+                                                  const MigrationReportSink &sink) const = 0;
+    virtual void stage_schema_change(Uuid, const PreparedMigration &,
+                                     const MigrationAssessment &) {
+        require_outside_migration_callback();
+        throw StateError(StateFault::migration_token_stale);
+    }
     virtual void start_transaction() = 0;
     virtual ChangeNumber commit() = 0;
     virtual void rollback() = 0;
@@ -94,6 +109,16 @@ template <class Traits = ModelTraits> class HandleProvider {
                            const value_type &value) = 0;
     virtual InstanceCursor instances_of(const Uuid &concept_id) const = 0;
     virtual InstanceCursor find(const Uuid &concept_id, const condition_type &condition) const = 0;
+    // The identities instances_of and find return, in the same order, without
+    // the cursor's schema metadata. A provider may answer them more cheaply;
+    // the defaults read the cursors.
+    virtual std::vector<Uuid> instance_ids(const Uuid &concept_id) const {
+        return identities(instances_of(concept_id));
+    }
+    virtual std::vector<Uuid> find_ids(const Uuid &concept_id,
+                                       const condition_type &condition) const {
+        return identities(find(concept_id, condition));
+    }
     virtual std::optional<LayerChange> previous_transaction(ChangeNumber before) const = 0;
     virtual std::optional<LayerChange> next_transaction(ChangeNumber after) const = 0;
     virtual HistoryCursor instance_history(const Uuid &instance) const = 0;
@@ -104,12 +129,26 @@ template <class Traits = ModelTraits> class HandleProvider {
     virtual std::vector<LayerChange>
     changes_touching(const std::vector<PropertyRef> &selection) const = 0;
     virtual std::vector<PropertyRef> changed_properties(const LayerChange &change) const = 0;
+    // Instances created by one change, including any created with no slot set.
+    virtual std::vector<Uuid> created_instances(const LayerChange &change) const = 0;
     virtual ChangeNumber merge_to_parent(const std::vector<PropertyRef> &selection) = 0;
     virtual ChangeNumber merge_all_to_parent() = 0;
 
   private:
     friend struct detail::ReadCapture;
     virtual handle_type capture_for_read(SnapshotState state) const = 0;
+    virtual handle_type capture_schema_for_read(const Uuid &) const {
+        return capture_for_read(SnapshotState::committed);
+    }
+    virtual void materialize_for_read(const Uuid &instance) const = 0;
+
+    static std::vector<Uuid> identities(InstanceCursor cursor) {
+        std::vector<Uuid> found;
+        while (const auto row = cursor.next()) {
+            found.push_back(row->instance_uuid());
+        }
+        return found;
+    }
 };
 
 template <class Traits> class BasicHandle {
@@ -205,6 +244,40 @@ template <class Traits> class BasicHandle {
         return provider().in_transaction();
     }
 
+    std::optional<TransactionInfo> transaction_info() const {
+        return provider().transaction_info();
+    }
+
+    void install_migrations() {
+        provider().install_migrations();
+    }
+
+    bool ensure_migrated(const Uuid &instance) {
+        return provider().ensure_migrated(instance);
+    }
+
+    std::size_t run_migrations(const Uuid &concept_id) {
+        return provider().run_migrations(concept_id);
+    }
+
+    void set_migration_runner(std::shared_ptr<MigrationRunner> runner) {
+        provider().set_migration_runner(std::move(runner));
+    }
+
+    PreparedMigration prepare_schema_change(const MigrationProposal &proposal) const {
+        return provider().prepare_schema_change(proposal);
+    }
+
+    MigrationAssessment check_migrations(const PreparedMigration &prepared,
+                                         const MigrationReportSink &sink = {}) const {
+        return provider().check_migrations(prepared, sink);
+    }
+
+    void stage_schema_change(Uuid expected_attempt, const PreparedMigration &prepared,
+                             const MigrationAssessment &assessment) {
+        provider().stage_schema_change(expected_attempt, prepared, assessment);
+    }
+
     void start_transaction() {
         return provider().start_transaction();
     }
@@ -296,6 +369,14 @@ template <class Traits> class BasicHandle {
         return provider().find(concept_id, condition);
     }
 
+    std::vector<Uuid> instance_ids(const Uuid &concept_id) const {
+        return provider().instance_ids(concept_id);
+    }
+
+    std::vector<Uuid> find_ids(const Uuid &concept_id, const condition_type &condition) const {
+        return provider().find_ids(concept_id, condition);
+    }
+
     std::optional<LayerChange> previous_transaction(ChangeNumber before) const {
         return provider().previous_transaction(before);
     }
@@ -327,6 +408,10 @@ template <class Traits> class BasicHandle {
 
     std::vector<PropertyRef> changed_properties(const LayerChange &change) const {
         return provider().changed_properties(change);
+    }
+
+    std::vector<Uuid> created_instances(const LayerChange &change) const {
+        return provider().created_instances(change);
     }
 
     ChangeNumber merge_to_parent(const std::vector<PropertyRef> &selection) {
@@ -382,6 +467,17 @@ struct ReadCapture {
     static BasicHandle<Traits> from(const BasicHandle<Traits> &handle,
                                    SnapshotState state = SnapshotState::visible) {
         return handle.provider().capture_for_read(state);
+    }
+
+    template <class Traits>
+    static BasicHandle<Traits> schema(const BasicHandle<Traits> &handle,
+                                     const typename BasicHandle<Traits>::Uuid &concept_id) {
+        return handle.provider().capture_schema_for_read(concept_id);
+    }
+
+    template <class Traits>
+    static void materialize(const BasicHandle<Traits> &handle, const Uuid &instance) {
+        handle.provider().materialize_for_read(instance);
     }
 };
 } // namespace detail

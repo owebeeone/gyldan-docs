@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include <gyldan/bplus_tree/types.h>
@@ -64,6 +65,27 @@ template <class Read> auto checked_target(Read &&read) {
         throw;
     }
 }
+
+// Finds through the directory, through its Finger when it offers one. A finger remembers
+// nodes, so keep a lookup only while the directory root and its nodes stay unchanged, as for
+// one Mutation.
+template <class Directory> class DirectoryLookup {
+  public:
+    template <class View, class Root> auto find(const View &view, const Root &root, SlotId id) {
+        return Directory::find(view, root, id);
+    }
+};
+
+template <class Directory>
+    requires requires { typename Directory::Finger; }
+class DirectoryLookup<Directory> {
+    typename Directory::Finger finger_{};
+
+  public:
+    template <class View, class Root> auto find(const View &view, const Root &root, SlotId id) {
+        return finger_.find(view, root, id);
+    }
+};
 } // namespace gyldan::bplus_tree::detail
 
 namespace gyldan::store {
@@ -159,10 +181,76 @@ template <class S, class Directory> class SlotBinding {
 
     class Writer {
         friend class Mutation;
+
+        // Directory values this writer's mutations have read, valid for the directory root they
+        // were read under. Only Mutation::commit changes the directory through this writer, and it drops
+        // the slots it wrote before installing the new root. Any other root found in the state
+        // does not match, and the memo starts again. A remembered Ref is a stored value; it is
+        // still checked wherever it is dereferenced.
+        struct Memo {
+            static constexpr std::size_t limit = std::size_t{1} << 16;
+            typename Directory::Root root{};
+            std::unordered_map<std::uint64_t, Ref> values;
+        };
+
         typename S::transaction *tx_;
         State *state_;
         std::map<TreeId, std::uint64_t> epochs_;
+        std::unique_ptr<Memo> memo_;
         bool preparing_ = false;
+
+        const Ref *remembered(SlotId id) const {
+            if (!memo_ || !(memo_->root == state_->directory)) {
+                return nullptr;
+            }
+            const auto at = memo_->values.find(base::NumberAccess::raw(id));
+            return at == memo_->values.end() ? nullptr : &at->second;
+        }
+
+        // The memo is optional: failing to grow it only drops it.
+        void remember(SlotId id, const Ref &value) noexcept {
+            try {
+                if (!memo_) {
+                    memo_ = std::make_unique<Memo>();
+                }
+                if (!(memo_->root == state_->directory)) {
+                    memo_->values.clear();
+                    memo_->root = state_->directory;
+                }
+                if (memo_->values.size() >= Memo::limit) {
+                    memo_->values.clear();
+                }
+                memo_->values.insert_or_assign(base::NumberAccess::raw(id), value);
+            } catch (...) {
+                memo_.reset();
+            }
+        }
+
+        // Ordinary reads allocate nothing (API.md), so they use the memo but never grow it.
+        Ref find(SlotId id) const {
+            if (const auto *known = remembered(id)) {
+                return *known;
+            }
+            return Directory::find(storage(), state_->directory, id).value_or(Ref{});
+        }
+
+        // Called by Mutation::commit before it installs `next`, the directory with `written`
+        // applied. Every other slot keeps its value.
+        void committing(const std::map<SlotId, Ref> &written,
+                        const typename Directory::Root &next) noexcept {
+            if (!memo_) {
+                return;
+            }
+            if (!(memo_->root == state_->directory)) {
+                memo_.reset();
+                return;
+            }
+            for (const auto &[id, value] : written) {
+                static_cast<void>(value);
+                memo_->values.erase(base::NumberAccess::raw(id));
+            }
+            memo_->root = next;
+        }
 
       public:
         Writer(typename S::transaction &tx, State &state) : tx_(&tx), state_(&state) {
@@ -230,7 +318,7 @@ template <class S, class Directory> class SlotBinding {
 
             Ref get(SlotId id) const {
                 validate();
-                return Directory::find(storage(), writer_->state_->directory, id).value_or(Ref{});
+                return writer_->find(id);
             }
 
             std::uint64_t epoch() const {
@@ -248,6 +336,9 @@ template <class S, class Directory> class SlotBinding {
         Writer *writer_;
         typename Directory::Batch batch_;
         std::map<SlotId, Ref> pending_;
+        // The batch changes no stored directory node before commit, so lookups made during
+        // preparation may remember the nodes they reach.
+        mutable detail::DirectoryLookup<Directory> lookup_;
         std::map<TreeId, std::uint64_t *> touched_;
         std::uint64_t next_;
         Ref marker_;
@@ -347,7 +438,12 @@ template <class S, class Directory> class SlotBinding {
             if (at != pending_.end()) {
                 return at->second;
             }
-            return Directory::find(storage(), writer_->state_->directory, id).value_or(Ref{});
+            if (const auto *known = writer_->remembered(id)) {
+                return *known;
+            }
+            auto value = lookup_.find(storage(), writer_->state_->directory, id).value_or(Ref{});
+            writer_->remember(id, value);
+            return value;
         }
 
         void set(SlotId id, Ref value) {
@@ -373,7 +469,9 @@ template <class S, class Directory> class SlotBinding {
         void commit() && {
             ready();
             // All fallible work was completed by set/reserve/tree preparation.
-            writer_->state_->directory = std::move(batch_).commit();
+            auto directory = std::move(batch_).commit();
+            writer_->committing(pending_, directory);
+            writer_->state_->directory = std::move(directory);
             writer_->state_->next = SlotId::at(next_);
             writer_->state_->marker = marker_;
             for (const auto &[id, epoch] : touched_) {

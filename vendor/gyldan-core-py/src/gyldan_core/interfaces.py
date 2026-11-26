@@ -1,7 +1,7 @@
 """Provider ABCs. No storage implementation or backend discovery lives here."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -21,6 +21,15 @@ from .values import (
 
 if TYPE_CHECKING:
     from gyldan_validator import Rule
+
+    from .migrations import (
+        MigrationAssessment,
+        MigrationProposal,
+        MigrationReportRow,
+        MigrationRunner,
+        PreparedMigration,
+        TransactionInfo,
+    )
 
 
 @dataclass(frozen=True)
@@ -58,6 +67,7 @@ class QueryMetadata:
     class_schema_view: Version
     descriptors: Mapping[str, ConceptDescriptor]
     class_available: bool
+    migration_aware: bool = False
 
 
 class DatabaseIdentity:
@@ -161,6 +171,29 @@ class QueryCursor(ABC):
 
 class Handle(ABC):
     @abstractmethod
+    def transaction_info(self) -> "TransactionInfo | None": ...
+    @abstractmethod
+    def install_migrations(self) -> None: ...
+    @abstractmethod
+    def ensure_migrated(self, instance_id: str) -> bool: ...
+    @abstractmethod
+    def run_migrations(self, concept_id: str) -> int: ...
+    @abstractmethod
+    def set_migration_runner(self, runner: "MigrationRunner | None") -> None: ...
+    @abstractmethod
+    def prepare_schema_change(self, proposal: "MigrationProposal") -> "PreparedMigration": ...
+    @abstractmethod
+    def check_migrations(
+        self, prepared: "PreparedMigration", report: "Callable[[MigrationReportRow], bool]"
+    ) -> "MigrationAssessment": ...
+    @abstractmethod
+    def stage_schema_change(
+        self,
+        expected_attempt: str,
+        prepared: "PreparedMigration",
+        assessment: "MigrationAssessment",
+    ) -> None: ...
+    @abstractmethod
     def database_identity(self) -> DatabaseIdentity: ...
     @abstractmethod
     def in_transaction(self) -> bool: ...
@@ -243,6 +276,9 @@ class Handle(ABC):
     ) -> tuple[LayerChange, ...]: ...
     @abstractmethod
     def changed_properties(self, change: LayerChange) -> tuple[PropertyKey, ...]: ...
+    @abstractmethod
+    def created_instances(self, change: LayerChange) -> tuple[str, ...]:
+        """Instances created by one change, sorted, including any with no slot set."""
     @abstractmethod
     def last_property_change(
         self, property: PropertyKey, *, layer_uuid: str | None = None

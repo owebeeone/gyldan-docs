@@ -4,7 +4,7 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/fff5637ae41d1a43f64ffd57c247e41bfbc0fb83/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/core_provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/core_provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a/src/gyldan_shared/_logging.py).
+Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/e74f51ef70544af82f2adde4466e82d8d30f7254/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/core_provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/src/gyldan_shared/core_provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/src/gyldan_shared/_logging.py).
 
 ## Choose the interface
 
@@ -38,13 +38,16 @@ creation skips from later Windows directory changes. The lower-level
 NativeHandle scripting conveniences remain available through CoreHandle for
 existing scripts and the CLI.
 
-Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/fff5637ae41d1a43f64ffd57c247e41bfbc0fb83/src/gyldan/objects.py).
+Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4/src/gyldan/objects.py).
 
 ### `ObjectHandle`
 
 | Public member | Description |
 | --- | --- |
 | `get_version()` | See the owner contract for provider obligations and errors. |
+| `in_transaction()` | See the owner contract for provider obligations and errors. |
+| `commit()` | Commit the active attempt, including conversions staged by reads. |
+| `rollback()` | Discard the active attempt, including conversions staged by reads. |
 | `get(identity)` | See the owner contract for provider obligations and errors. |
 | `get_concept(name)` | See the owner contract for provider obligations and errors. |
 | `get_class(concept)` | See the owner contract for provider obligations and errors. |
@@ -54,7 +57,7 @@ Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python
 | `create_handle(mode, *, parents=())` | See the owner contract for provider obligations and errors. |
 | `define(declaration, *, name=None)` | Apply a class declaration in the caller's transaction. |
 
-Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec/src/gyldan_core/interfaces.py).
+Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/e74f51ef70544af82f2adde4466e82d8d30f7254/src/gyldan_core/interfaces.py).
 
 ### `ConceptInstance`
 
@@ -84,6 +87,14 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 
 | Public member | Description |
 | --- | --- |
+| `transaction_info()` | See the owner contract for provider obligations and errors. |
+| `install_migrations()` | See the owner contract for provider obligations and errors. |
+| `ensure_migrated(instance_id: str)` | See the owner contract for provider obligations and errors. |
+| `run_migrations(concept_id: str)` | See the owner contract for provider obligations and errors. |
+| `set_migration_runner(runner: 'MigrationRunner \| None')` | See the owner contract for provider obligations and errors. |
+| `prepare_schema_change(proposal: 'MigrationProposal')` | See the owner contract for provider obligations and errors. |
+| `check_migrations(prepared: 'PreparedMigration', report: 'Callable[[MigrationReportRow], bool]')` | See the owner contract for provider obligations and errors. |
+| `stage_schema_change(expected_attempt: str, prepared: 'PreparedMigration', assessment: 'MigrationAssessment')` | See the owner contract for provider obligations and errors. |
 | `database_identity()` | See the owner contract for provider obligations and errors. |
 | `in_transaction()` | See the owner contract for provider obligations and errors. |
 | `is_fixed()` | See the owner contract for provider obligations and errors. |
@@ -114,6 +125,7 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 | `last_change_number(instance_id: str, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
 | `history(instance_id: str, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
 | `changed_properties(change: LayerChange)` | See the owner contract for provider obligations and errors. |
+| `created_instances(change: LayerChange)` | Instances created by one change, sorted, including any with no slot set. |
 | `last_property_change(property: PropertyKey, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
 | `get_parent_ids()` | See the owner contract for provider obligations and errors. |
 | `iterator()` | See the owner contract for provider obligations and errors. |
@@ -160,6 +172,8 @@ ReFS and unqualified routes refuse. See [platform capabilities](../operations/pl
 | Member | Contract |
 | --- | --- |
 | `database_id()` | Delegates to the native session/provider; native errors propagate. |
+| `read_index_statistics()` | The engine read index of this open database. |
+| `set_read_index(enabled: bool)` | Switch this open database's read index on or off. |
 | `creation_warnings` | Diagnostics from this successful creation; empty on open. |
 | `database_identity()` | Delegates to the native session/provider; native errors propagate. |
 | `is_read_only()` | Delegates to the native session/provider; native errors propagate. |
@@ -188,6 +202,7 @@ Create with required directory sync or explicitly allow best effort on local ReF
 | `databases()` | Delegates to the native session/provider; native errors propagate. |
 | `create(name, *, directory_durability='required', **options)` | Delegates to the native session/provider; native errors propagate. |
 | `open(database_id=None, **options)` | Delegates to the native session/provider; native errors propagate. |
+| `open_changes(database_id, *, handle='main', include_initial=False, interval=1.0, notify=True)` | A change handle that wakes when `handle`'s committed view advances. |
 
 ## `CoreHandle`
 
@@ -201,6 +216,14 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `is_closed()` | Delegates to the native session/provider; native errors propagate. |
 | `get_id()` | Delegates to the native session/provider; native errors propagate. |
 | `get_version()` | Delegates to the native session/provider; native errors propagate. |
+| `transaction_info()` | Delegates to the native session/provider; native errors propagate. |
+| `install_migrations()` | Delegates to the native session/provider; native errors propagate. |
+| `ensure_migrated(instance_id)` | Delegates to the native session/provider; native errors propagate. |
+| `run_migrations(concept_id)` | Delegates to the native session/provider; native errors propagate. |
+| `set_migration_runner(runner)` | Delegates to the native session/provider; native errors propagate. |
+| `prepare_schema_change(proposal)` | Delegates to the native session/provider; native errors propagate. |
+| `check_migrations(prepared, report)` | Delegates to the native session/provider; native errors propagate. |
+| `stage_schema_change(expected_attempt, prepared, assessment)` | Delegates to the native session/provider; native errors propagate. |
 | `close()` | Delegates to the native session/provider; native errors propagate. |
 | `start_transaction()` | Delegates to the native session/provider; native errors propagate. |
 | `commit()` | Return this attempt's acknowledged change and update `last_commit`. |
@@ -230,6 +253,7 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `previous(instance_id, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
 | `record_at(instance_id, version)` | Delegates to the native session/provider; native errors propagate. |
 | `changed_properties(change)` | Delegates to the native session/provider; native errors propagate. |
+| `created_instances(change)` | Delegates to the native session/provider; native errors propagate. |
 | `last_property_change(property, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
 | `iterator_for(properties, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
 

@@ -48,3 +48,20 @@
 14. Keep qualification claims tied to recorded source and observed results.
     Subinterpreter/free-threaded support and physical power-cut survival require
     separate qualification; neither follows from provider conformance tests.
+15. Expose Engine's detached migration preparation and assessment through Core
+    Py. Retain provider-issued capture state and stream typed report rows. Run
+    Python callbacks with the GIL held and connection locks released. Preserve
+    caller report exceptions and cancellation. Refuse reentrant provider
+    mutations, including buffered builder edits and calls from another
+    provider's Python callback. Expire detached record views when the
+    invocation returns. Session close abandons pending writers even when an
+    assessment callback is still running.
+16. Expose native transaction origin, migration vocabulary installation and
+    active-transaction conversion through Core Py. Preserve native capture
+    identity for direct property reads, graph projections and cursor rows.
+    Advance native cursors as their Python iterators consume rows. Suspend
+    connection locking at Python runner entry and reacquire it before native
+    work resumes, after any concurrent storage close has withdrawn its writer.
+    Report conversion failures as Core Py `MigrationFailed` with their
+    migration, receiving handle, record, phase, and affected property and key
+    when available. Preserve the original Python exception as the cause.

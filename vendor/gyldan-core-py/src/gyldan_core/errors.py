@@ -58,3 +58,23 @@ class StagingIOError(OSError):
         self.filename, self.filename2 = cause.filename, cause.filename2
         if hasattr(cause, "winerror"):
             self.winerror = cause.winerror
+
+
+class MigrationFailed(NotAcceptable):
+    """A migration could not load, copy, execute, validate or attach."""
+
+    def __init__(
+        self, migration_uuid, handle_uuid, record_uuid=None, *,
+        phase, property=None, key=None, reason="migration_failed", message=None,
+    ):
+        self.migration_uuid = migration_uuid
+        self.handle_uuid = handle_uuid
+        self.record_uuid = record_uuid
+        self.property = property
+        self.key = key
+        self.phase = phase
+        super().__init__(reason, message)
+
+
+class SchemaChanged(NotAllowed):
+    """The operation no longer belongs to the current effective schema."""

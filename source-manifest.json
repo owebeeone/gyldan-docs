@@ -7,28 +7,28 @@
     "gyldan-bigint": "24aa96ee1f7c7046dbdef35d377d179f554b3dc0",
     "gyldan-key-encoding": "cd646cc2c128a7c7579f9d84aa8ecf483dc9b851",
     "gyldan-query": "88161fc32c60a0a944f27cbdde1fef0d5344a919",
-    "gyldan-store": "f827b383305f04e6529f4a8e9088de914c490cf9",
-    "gyldan-radix-map": "afe024fa66f92f5e06fe876ad23eceeb4ea6327e",
-    "gyldan-object-table": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
-    "gyldan-bplus-tree": "381652308fa549c92955aae65be87dc536ed57e7",
+    "gyldan-store": "45d14a610dafcb2480515f02e972f84be58a94b6",
+    "gyldan-radix-map": "20e5c2f3018ff41c6edf0ec8b463333126ffcdce",
+    "gyldan-object-table": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
+    "gyldan-bplus-tree": "26985a9f43c3328cca7839af0489c274da923e63",
     "gyldan-grow-list": "f9895f7a8b693210ac92549d468fac4e49bbb50c",
-    "gyldan-generations": "bf5202140a4bc21572fc8165150871c64810204b",
+    "gyldan-generations": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
     "gyldan-files": "f0a23423e9cb8da38e69aa5cd336bbc2fc626a74",
     "gyldan-catalog": "04816e6301950a99e658d45168c12d7d50e781e1",
     "gyldan-journal": "a448acb4ef589ab84107519b6c6dd6729bf4f934",
-    "gyldan-mapped": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
-    "gyldan-core": "b58360fb547051f63a7cb77bc80818b2dee36297",
-    "gyldan-engine": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
-    "gyldan-memory": "c21a75fe896abd0c72fe355bf6f0f23a565d5f7b",
-    "gyldan-shared": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+    "gyldan-mapped": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
+    "gyldan-core": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
+    "gyldan-engine": "ae256770567efad317964aee2c69011eadf9ebd2",
+    "gyldan-memory": "13085fcf308dfc1a213bddfdc36d5f7582015865",
+    "gyldan-shared": "83a2862e03fc913336276968fc8fe9f61f1f6477",
     "gyldan-log": "2029b923b3643fc619d207011a98edf04e2bdb0d",
     "gyldan-testing": "8269484e23f6838888372458a946cfa363d006d0",
-    "gyldan-shared-py": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
-    "gyldan-core-py": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
-    "gyldan-python": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
-    "gyldan-test-py": "1db7bef5167626693518f6d96876b7015fa2d5fd",
+    "gyldan-shared-py": "2956e583d3c537599f2f6191cd8819b552187da4",
+    "gyldan-core-py": "e74f51ef70544af82f2adde4466e82d8d30f7254",
+    "gyldan-python": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
+    "gyldan-test-py": "5f904e3b7d36f3cafd2086dd579a796b813290b7",
     "gyldan-gci": "191cb26824c76b5cfebdeb2c218812e76da09836",
-    "gyldan-wz": "b1de0a5a68d831267c446064b3eb735a6a3d8e37"
+    "gyldan-wz": "e1a0f5ab8ff08012696831ffedf642231c42ad4a"
   },
   "sources": [
     {
@@ -257,245 +257,245 @@
     },
     {
       "repository": "gyldan-store",
-      "commit": "f827b383305f04e6529f4a8e9088de914c490cf9",
+      "commit": "45d14a610dafcb2480515f02e972f84be58a94b6",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-store/CMakeLists.txt",
-      "sha256": "28a6683e158e88f187668e7e290a81f8da5eea1c902ee40dc78bbc257d3ace2b"
+      "sha256": "581e3d28c5883738078a9a74eb39bee73c25826b618a8495ba102d4eaa0a6e26"
     },
     {
       "repository": "gyldan-store",
-      "commit": "f827b383305f04e6529f4a8e9088de914c490cf9",
+      "commit": "45d14a610dafcb2480515f02e972f84be58a94b6",
       "path": "README.md",
       "destination": "vendor/gyldan-store/README.md",
-      "sha256": "67f14d75e81c19b411dbc47c1d08331dca6f733faee233f22b4a74d40dde465b"
+      "sha256": "c8661a234e2515bf639397d1100c56567784b7fd5ae1b319a6c7a2da181bdac1"
     },
     {
       "repository": "gyldan-store",
-      "commit": "f827b383305f04e6529f4a8e9088de914c490cf9",
+      "commit": "45d14a610dafcb2480515f02e972f84be58a94b6",
       "path": "dev-docs/API.md",
       "destination": "vendor/gyldan-store/dev-docs/API.md",
       "sha256": "9e6b25991b410010ff0d63b6857cf604bd7d35dfaf26427b57786451551e43be"
     },
     {
       "repository": "gyldan-store",
-      "commit": "f827b383305f04e6529f4a8e9088de914c490cf9",
+      "commit": "45d14a610dafcb2480515f02e972f84be58a94b6",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-store/dev-docs/DESIGN.md",
       "sha256": "8e48ea53f102fbb95d5fa574d6907c9962fddcf5bf3aeb3aaeba404513d26d66"
     },
     {
       "repository": "gyldan-store",
-      "commit": "f827b383305f04e6529f4a8e9088de914c490cf9",
+      "commit": "45d14a610dafcb2480515f02e972f84be58a94b6",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-store/dev-docs/REQUIREMENTS.md",
       "sha256": "7b6a8ae4f51dc02cd672a5f28dda409891decae1d52569d6d9dbbf86e4152c47"
     },
     {
       "repository": "gyldan-store",
-      "commit": "f827b383305f04e6529f4a8e9088de914c490cf9",
+      "commit": "45d14a610dafcb2480515f02e972f84be58a94b6",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-store/dev-docs/VALIDATION.md",
       "sha256": "f500bb6ee5b0d104efd22067a44ff967326ecfd6e1963c00350ccc78efb8d6d2"
     },
     {
       "repository": "gyldan-store",
-      "commit": "f827b383305f04e6529f4a8e9088de914c490cf9",
+      "commit": "45d14a610dafcb2480515f02e972f84be58a94b6",
       "path": "include/gyldan/store/concepts.h",
       "destination": "vendor/gyldan-store/include/gyldan/store/concepts.h",
       "sha256": "44f6332e92b350262e2fce8dbb64fe6391b850c5de875bf30acbfdf0c23e2495"
     },
     {
       "repository": "gyldan-store",
-      "commit": "f827b383305f04e6529f4a8e9088de914c490cf9",
+      "commit": "45d14a610dafcb2480515f02e972f84be58a94b6",
       "path": "include/gyldan/store/reference.h",
       "destination": "vendor/gyldan-store/include/gyldan/store/reference.h",
       "sha256": "a6ec24f6164dad29330bb4eede0b9037f593c5b63f1816ec0e22a821ad0ec8b2"
     },
     {
       "repository": "gyldan-store",
-      "commit": "f827b383305f04e6529f4a8e9088de914c490cf9",
+      "commit": "45d14a610dafcb2480515f02e972f84be58a94b6",
       "path": "include/gyldan/store/store.h",
       "destination": "vendor/gyldan-store/include/gyldan/store/store.h",
       "sha256": "13d0b900d421ecef5ae8095d68dbc713c2ad85512388bcb78f771a26ead4e82b"
     },
     {
       "repository": "gyldan-radix-map",
-      "commit": "afe024fa66f92f5e06fe876ad23eceeb4ea6327e",
+      "commit": "20e5c2f3018ff41c6edf0ec8b463333126ffcdce",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-radix-map/CMakeLists.txt",
       "sha256": "f722509cf1474419423a85ed1492c8ae7663b5dd6251cc7de0b1bfbe61f748cf"
     },
     {
       "repository": "gyldan-radix-map",
-      "commit": "afe024fa66f92f5e06fe876ad23eceeb4ea6327e",
+      "commit": "20e5c2f3018ff41c6edf0ec8b463333126ffcdce",
       "path": "README.md",
       "destination": "vendor/gyldan-radix-map/README.md",
       "sha256": "edbe6c213117560f359be28dc01b46559221722cc1ff86c2d819a0222c7d171c"
     },
     {
       "repository": "gyldan-radix-map",
-      "commit": "afe024fa66f92f5e06fe876ad23eceeb4ea6327e",
+      "commit": "20e5c2f3018ff41c6edf0ec8b463333126ffcdce",
       "path": "dev-docs/API.md",
       "destination": "vendor/gyldan-radix-map/dev-docs/API.md",
       "sha256": "2e04545d21e18039811b4bba706433167eebfe43f9cb3e48357913e35bb63ccc"
     },
     {
       "repository": "gyldan-radix-map",
-      "commit": "afe024fa66f92f5e06fe876ad23eceeb4ea6327e",
+      "commit": "20e5c2f3018ff41c6edf0ec8b463333126ffcdce",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-radix-map/dev-docs/DESIGN.md",
       "sha256": "bb522aae4dccdd51cd8b2224fe3595280a3c2d06184a7c39e35ade2cc88d0320"
     },
     {
       "repository": "gyldan-radix-map",
-      "commit": "afe024fa66f92f5e06fe876ad23eceeb4ea6327e",
+      "commit": "20e5c2f3018ff41c6edf0ec8b463333126ffcdce",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-radix-map/dev-docs/REQUIREMENTS.md",
       "sha256": "f87e846cc25cccdf5c70bb49ff0c9b1d3840ddd5692534cc398b76f45e0b4c7c"
     },
     {
       "repository": "gyldan-radix-map",
-      "commit": "afe024fa66f92f5e06fe876ad23eceeb4ea6327e",
+      "commit": "20e5c2f3018ff41c6edf0ec8b463333126ffcdce",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-radix-map/dev-docs/VALIDATION.md",
       "sha256": "d865633f47095dc95859cad42bd5842c95b1de28564a9647913de5f32c498a54"
     },
     {
       "repository": "gyldan-radix-map",
-      "commit": "afe024fa66f92f5e06fe876ad23eceeb4ea6327e",
+      "commit": "20e5c2f3018ff41c6edf0ec8b463333126ffcdce",
       "path": "include/gyldan/radix_map/radix_map.h",
       "destination": "vendor/gyldan-radix-map/include/gyldan/radix_map/radix_map.h",
-      "sha256": "3c7ae57bd4b52b01fc112764dfa4be9f997bfc9d8407dd2fb289d1dbbd3fa958"
+      "sha256": "b686e039b5c9911b4b2dc6d481f2aff3ac126bedefad7d8a492f904b9759b0ad"
     },
     {
       "repository": "gyldan-radix-map",
-      "commit": "afe024fa66f92f5e06fe876ad23eceeb4ea6327e",
+      "commit": "20e5c2f3018ff41c6edf0ec8b463333126ffcdce",
       "path": "include/gyldan/radix_map/types.h",
       "destination": "vendor/gyldan-radix-map/include/gyldan/radix_map/types.h",
       "sha256": "511e970a93d833b70e1e80dfa4e0c1a91310e4b7249119ece3162eab5ace1b74"
     },
     {
       "repository": "gyldan-object-table",
-      "commit": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
+      "commit": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-object-table/CMakeLists.txt",
       "sha256": "7a8ca5dcee440b3549e965b0bab1d5ba5ade80e8cec30ea71b686f5821fb902e"
     },
     {
       "repository": "gyldan-object-table",
-      "commit": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
+      "commit": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
       "path": "README.md",
       "destination": "vendor/gyldan-object-table/README.md",
-      "sha256": "e4c10ea2ea90b9d91aaf22023c6809862fde0e54c8d9f0bbfd6c33ec36991464"
+      "sha256": "fae5ad4f300106060722db6b0a874dc8deb19bc30fb12b6bbd5c8c48538d3bb0"
     },
     {
       "repository": "gyldan-object-table",
-      "commit": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
+      "commit": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
       "path": "dev-docs/API.md",
       "destination": "vendor/gyldan-object-table/dev-docs/API.md",
-      "sha256": "793b2c9cf0b9e7b1e4792f49608efb68fb416497ed8d8caa615334f2c3b97948"
+      "sha256": "9410a415fa3708ffd08e379881eaec87d95c948d35887bd4e83ddb21fdfb25b2"
     },
     {
       "repository": "gyldan-object-table",
-      "commit": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
+      "commit": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-object-table/dev-docs/DESIGN.md",
       "sha256": "c59e163da83cb7750e753ea7598780c5d06c59b79ad00e719fccbd791f9159de"
     },
     {
       "repository": "gyldan-object-table",
-      "commit": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
+      "commit": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-object-table/dev-docs/REQUIREMENTS.md",
       "sha256": "fdf678f957e1660dbc74a3cd8144c3aa54853660d656673e336abfdd6574f357"
     },
     {
       "repository": "gyldan-object-table",
-      "commit": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
+      "commit": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-object-table/dev-docs/VALIDATION.md",
       "sha256": "f2d5fdb95b04fadbc9f03aabf9ff877dbe566159d4e3e058f6890fe710be230b"
     },
     {
       "repository": "gyldan-object-table",
-      "commit": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
+      "commit": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
       "path": "include/gyldan/object_table/identity.h",
       "destination": "vendor/gyldan-object-table/include/gyldan/object_table/identity.h",
       "sha256": "b91d15521ca96bb8a806711fd20c1cab62fe9b1e443178b0948aae8f8452aac0"
     },
     {
       "repository": "gyldan-object-table",
-      "commit": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
+      "commit": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
       "path": "include/gyldan/object_table/reference.h",
       "destination": "vendor/gyldan-object-table/include/gyldan/object_table/reference.h",
-      "sha256": "215b0963687e680e7dbc29a70564e61dd170129572882dd8f435330734b2d980"
+      "sha256": "6ad7827bd6398e9e1c2305e279e035442f1b69e0379993695fb461cfa1c87b35"
     },
     {
       "repository": "gyldan-object-table",
-      "commit": "7943d11f25d7c68e280b5aa48c6aefe01e10963b",
+      "commit": "f4e8dfb73dbe624a2651cdbc036bbd765751e9c2",
       "path": "include/gyldan/object_table/table_store.h",
       "destination": "vendor/gyldan-object-table/include/gyldan/object_table/table_store.h",
-      "sha256": "f0d28c4f753a09494a8542b7f2a0e62ddb4128168883f36093b84ebbd2e0109f"
+      "sha256": "15500be930b40607c660915047c57d29f374d6821900c54854c8bd3d4e724f47"
     },
     {
       "repository": "gyldan-bplus-tree",
-      "commit": "381652308fa549c92955aae65be87dc536ed57e7",
+      "commit": "26985a9f43c3328cca7839af0489c274da923e63",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-bplus-tree/CMakeLists.txt",
       "sha256": "c506730d5e4f33f5fb568d479762aa2b028e4ad172203fdffa5ec41d492e6da3"
     },
     {
       "repository": "gyldan-bplus-tree",
-      "commit": "381652308fa549c92955aae65be87dc536ed57e7",
+      "commit": "26985a9f43c3328cca7839af0489c274da923e63",
       "path": "README.md",
       "destination": "vendor/gyldan-bplus-tree/README.md",
       "sha256": "ab1efab49b068fa58f8904e23b2d0f02a7ea08206e7d30eab3073798bd9ec75f"
     },
     {
       "repository": "gyldan-bplus-tree",
-      "commit": "381652308fa549c92955aae65be87dc536ed57e7",
+      "commit": "26985a9f43c3328cca7839af0489c274da923e63",
       "path": "dev-docs/API.md",
       "destination": "vendor/gyldan-bplus-tree/dev-docs/API.md",
       "sha256": "0ddc8a6529c6578672e8378364249e53dd5368df1b017acfafc42179309fd463"
     },
     {
       "repository": "gyldan-bplus-tree",
-      "commit": "381652308fa549c92955aae65be87dc536ed57e7",
+      "commit": "26985a9f43c3328cca7839af0489c274da923e63",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-bplus-tree/dev-docs/DESIGN.md",
       "sha256": "0602544bf67893e3682502b3d9ea8b4a2c285fc92f779b9e714b8bc7013ff178"
     },
     {
       "repository": "gyldan-bplus-tree",
-      "commit": "381652308fa549c92955aae65be87dc536ed57e7",
+      "commit": "26985a9f43c3328cca7839af0489c274da923e63",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-bplus-tree/dev-docs/REQUIREMENTS.md",
       "sha256": "fb7c49c5a27aab206662ed723bf37d059c84adf32bcb12c159ec5420ba00ae9f"
     },
     {
       "repository": "gyldan-bplus-tree",
-      "commit": "381652308fa549c92955aae65be87dc536ed57e7",
+      "commit": "26985a9f43c3328cca7839af0489c274da923e63",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-bplus-tree/dev-docs/VALIDATION.md",
       "sha256": "f44981c9447a85d28d8462ce728050376f7dbf06116f34c4186f3c160be0b65c"
     },
     {
       "repository": "gyldan-bplus-tree",
-      "commit": "381652308fa549c92955aae65be87dc536ed57e7",
+      "commit": "26985a9f43c3328cca7839af0489c274da923e63",
       "path": "include/gyldan/bplus_tree/binding.h",
       "destination": "vendor/gyldan-bplus-tree/include/gyldan/bplus_tree/binding.h",
-      "sha256": "d8e01933d527723170880616ad57cad802bbefdcf0ab85dfbed65b64f70b197c"
+      "sha256": "3c1f605c914af7dbb456a1b1b9112eaca8482c8c3fb3262bb80be9bf478f1a99"
     },
     {
       "repository": "gyldan-bplus-tree",
-      "commit": "381652308fa549c92955aae65be87dc536ed57e7",
+      "commit": "26985a9f43c3328cca7839af0489c274da923e63",
       "path": "include/gyldan/bplus_tree/bplus_tree.h",
       "destination": "vendor/gyldan-bplus-tree/include/gyldan/bplus_tree/bplus_tree.h",
-      "sha256": "e00be0a6ebf7b1bd77b85d1723bb03c0e11565e18b21f0a191cadf057f1285d5"
+      "sha256": "095373dab1b814a4793644e6d52a06b4f9a66a0485e4f34e2f6349d8105d609d"
     },
     {
       "repository": "gyldan-bplus-tree",
-      "commit": "381652308fa549c92955aae65be87dc536ed57e7",
+      "commit": "26985a9f43c3328cca7839af0489c274da923e63",
       "path": "include/gyldan/bplus_tree/intern_pool.h",
       "destination": "vendor/gyldan-bplus-tree/include/gyldan/bplus_tree/intern_pool.h",
       "sha256": "a2a0c0b6ce27012c68b5a48e337fa4d8ce25265280548e156ddb22d071a83729"
@@ -565,80 +565,80 @@
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-generations/CMakeLists.txt",
       "sha256": "25d74596ee5027a82a6e3b5e6657a2779cf9ef6f084da4ae8f7865ee19e0d6bc"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "README.md",
       "destination": "vendor/gyldan-generations/README.md",
-      "sha256": "ab38f76ce9e2111dc1cfa3c6cee9a2946c0420a5570ae6590f8b5faaf28a21cf"
+      "sha256": "fedffe693c1c42ed2e793a601ce731c88d3779e7b95b05bfecd0b406041d26e9"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "dev-docs/API.md",
       "destination": "vendor/gyldan-generations/dev-docs/API.md",
-      "sha256": "a91774b14d95647b35cb2e536b0b4a969968579d53829fde2366498a5f532951"
+      "sha256": "480be1c2513b6d0a55b7567e1f65e8e771167a944df14dd8095ff46ea6afdda5"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-generations/dev-docs/DESIGN.md",
-      "sha256": "d02036cc0c449a343ddc5634a4bde7a5b677ae83f75afd9d0ff7f61c0fcc1eb6"
+      "sha256": "a1eb54cb24937bc2c73d9deac944b1db6245bb0f1957ba024b5a00c397480c9d"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-generations/dev-docs/REQUIREMENTS.md",
       "sha256": "3a6d09bccdcd393db4a6ffb9152ce2210c992b7cf0abb0b2c4fd05b78ff4d52b"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-generations/dev-docs/VALIDATION.md",
       "sha256": "7cacad0ae24680ec26379c5761c59cce6c3f5a0853ac07f64722efc96a955040"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "include/gyldan/generations/checkpoint.h",
       "destination": "vendor/gyldan-generations/include/gyldan/generations/checkpoint.h",
       "sha256": "b7f30580d544e0c44c224023fa71fdf779aa4dae7ef8308ae0f0801a38daba63"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "include/gyldan/generations/generations.h",
       "destination": "vendor/gyldan-generations/include/gyldan/generations/generations.h",
       "sha256": "bbcecccd1c8a908e32873787200be880461f5d1754cf5e9ec881a6d9504fb617"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "include/gyldan/generations/segment_pointer.h",
       "destination": "vendor/gyldan-generations/include/gyldan/generations/segment_pointer.h",
-      "sha256": "12d67442cb42069d49ba59c04d347f3a0a32a2f95c07a44d56b3a25b44210e26"
+      "sha256": "7cdb7f4d0f6d0ed688d7e74f64ec298d31a71b5f5906db86966cba5c79422f7c"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "include/gyldan/generations/segment_space.h",
       "destination": "vendor/gyldan-generations/include/gyldan/generations/segment_space.h",
       "sha256": "2ced4b645fbc04560a433e562c2c10ee73cfb87f9e9e1e50aba4c8cfea9d5974"
     },
     {
       "repository": "gyldan-generations",
-      "commit": "bf5202140a4bc21572fc8165150871c64810204b",
+      "commit": "22d76c95ecee5357534fccdf6fe5b88d6508061e",
       "path": "include/gyldan/generations/store.h",
       "destination": "vendor/gyldan-generations/include/gyldan/generations/store.h",
-      "sha256": "c61ca606b486130c5d8366927dea8fa637facdbc10a2b75c169f7e765ad13165"
+      "sha256": "671bdc0d019dc5405025aa3986d4e1dad9b067ab69c8738d55035813296dc108"
     },
     {
       "repository": "gyldan-files",
@@ -859,420 +859,420 @@
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-mapped/CMakeLists.txt",
       "sha256": "4d13288bd5225c3e3a759c82e72395b2c640d2beadb072e148aa8c0ff15d38af"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "README.md",
       "destination": "vendor/gyldan-mapped/README.md",
-      "sha256": "0768f7eef1ebcfecd5de7ed682291323d18579674d9a96d320c31046993f9cc4"
+      "sha256": "15eee9c5b135d436e5e8f76497f1daec22cb3855625644ae38f34063907ef7e7"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "dev-docs/API.md",
       "destination": "vendor/gyldan-mapped/dev-docs/API.md",
       "sha256": "9d3b4d3d0dc8c371b1f35c61b5823721b28063db9c7c6fef54b73ab511bf1595"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-mapped/dev-docs/DESIGN.md",
       "sha256": "ab040919981262281da8cc26f8e6c3db88afaf1d12811ab966a0fb9afdcf98eb"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-mapped/dev-docs/REQUIREMENTS.md",
       "sha256": "9a84d37d2802c4b949e8a3599d1a0d9c42e83a3f5d913722b3d2bec9a1e4e04a"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-mapped/dev-docs/VALIDATION.md",
       "sha256": "cea4f89d03a53d48a2d5e78d0606cc548a5ce2540db4c187ae6394076cac5ff4"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "include/gyldan/mapped/checkpoint_origin.h",
       "destination": "vendor/gyldan-mapped/include/gyldan/mapped/checkpoint_origin.h",
       "sha256": "ad5d5be516b5387dffbfab84c171e9303043bb9380b23cb229ec366a256e8cf5"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "include/gyldan/mapped/mapped.h",
       "destination": "vendor/gyldan-mapped/include/gyldan/mapped/mapped.h",
       "sha256": "853125914470be6fb3f2834bbfe6bdf4af26507ad3dd6002125f2e42b783e00e"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "include/gyldan/mapped/physical_recovery.h",
       "destination": "vendor/gyldan-mapped/include/gyldan/mapped/physical_recovery.h",
       "sha256": "b5692109c0e7a5ef41ba309a72b0bc376b5c9cfd1980e112f40cea0aead1feb7"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "include/gyldan/mapped/root_codec.h",
       "destination": "vendor/gyldan-mapped/include/gyldan/mapped/root_codec.h",
       "sha256": "834453afdf5facdbab066f1f5b36da487fdfdaf4de0e93d5b3395e96a7144b89"
     },
     {
       "repository": "gyldan-mapped",
-      "commit": "ae3bbfe1e35b0b9daea40e3f08b34934a4dd56f2",
+      "commit": "fd40089a8021dfe70cb1ae769702441c6da37a6b",
       "path": "include/gyldan/mapped/types.h",
       "destination": "vendor/gyldan-mapped/include/gyldan/mapped/types.h",
       "sha256": "6d15c700eebd46831992906aad48433035df2ee46b7f6f87551660b7ad9fd257"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-core/CMakeLists.txt",
       "sha256": "bcc6fb7b5e627a319bcc090a4d0f4a703c2ddf4a82df188ab8dc2cc717ed0cf7"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "README.md",
       "destination": "vendor/gyldan-core/README.md",
       "sha256": "02a8b649379331fcddacdf0f6575ddc2114a4308b7c14e291aecf693d488ddd2"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-core/dev-docs/DESIGN.md",
       "sha256": "77f32edebf2408f313feee5cd3988523bd1136408a719b578da61e624fdf62c6"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "dev-docs/FOUNDATION_API.md",
       "destination": "vendor/gyldan-core/dev-docs/FOUNDATION_API.md",
       "sha256": "0d7f4c855727b5c8f57e993a2d675e58306ad53e74dce3377971030b50bf4d50"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "dev-docs/IMPLEMENTATION_STATUS.md",
       "destination": "vendor/gyldan-core/dev-docs/IMPLEMENTATION_STATUS.md",
       "sha256": "66e17612bb87dc9903c2e44e4d55a1ae3fe7ca734d39348604254891357d62ca"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "dev-docs/PROVIDER_API.md",
       "destination": "vendor/gyldan-core/dev-docs/PROVIDER_API.md",
-      "sha256": "82437edf9cd64102089d94b560f3621ead5dce5088a0a94c64239ec396dacaad"
+      "sha256": "6234df4669089abd2460282dc80be37b3ad71af448bfe8cc63751d537800c220"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "dev-docs/QUERY_BINDING_API.md",
       "destination": "vendor/gyldan-core/dev-docs/QUERY_BINDING_API.md",
       "sha256": "907292ce091b0301ee5cb185e6dd9544e61db9f2d6e720813c940b1dbe570347"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "dev-docs/RECORD_ENCODING.md",
       "destination": "vendor/gyldan-core/dev-docs/RECORD_ENCODING.md",
       "sha256": "484ae6955f29e8f7eafdacfd6369e3af3e33bb9b50853547c2aaa01127a776f6"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-core/dev-docs/REQUIREMENTS.md",
-      "sha256": "056ed316730d69ef4fe5e682ade3f45ab1419577b770bc57b37577448fe309a8"
+      "sha256": "369a1bcffc87e4dde421fea8d7cd2e63abb1975ebd73a10c97be25065fceee0a"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-core/dev-docs/VALIDATION.md",
       "sha256": "9bb4636e25bab49ab57ca2e8c2f7f3d5f2b589f21e8399fc0d7a68bccb3bc248"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "include/gyldan/core/core.h",
       "destination": "vendor/gyldan-core/include/gyldan/core/core.h",
       "sha256": "42915900d17cb24595b903e996e03976d3f6a9ca102a07b4c9511828eaea12ab"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "include/gyldan/core/definition.h",
       "destination": "vendor/gyldan-core/include/gyldan/core/definition.h",
       "sha256": "709524eae4545d862599b4e2ec16a9c9b0585ddf816d832b6f8c16e40dc40b53"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "include/gyldan/core/errors.h",
       "destination": "vendor/gyldan-core/include/gyldan/core/errors.h",
-      "sha256": "7110aa63283be423833ff84cdf217ba1d9c03c73790a81c034fd3cc216086db9"
+      "sha256": "cbee927bacc22b5ea857af4de143a583ddeb6ca4dab03e115755f193053521a3"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "include/gyldan/core/handle.h",
       "destination": "vendor/gyldan-core/include/gyldan/core/handle.h",
-      "sha256": "84720b9e657885575873a8fa7d414ff4667b886aa2f91024dfb9db52bf0b890e"
+      "sha256": "db1915dae8b9b4b9e9504dae77b49e291b89ecd3569cd0fabbe2cbfa563d82cf"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "include/gyldan/core/identities.h",
       "destination": "vendor/gyldan-core/include/gyldan/core/identities.h",
       "sha256": "0ad1f87712a90a7d3dcb6ce42333d9f0b0a7aa636f8018e09cd2f345c773d4e8"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "include/gyldan/core/key.h",
       "destination": "vendor/gyldan-core/include/gyldan/core/key.h",
       "sha256": "1c9173ba688c0d4e4d978b8ef8bbf82201b020c6f686ed75214a609ced5e6166"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "include/gyldan/core/storage.h",
       "destination": "vendor/gyldan-core/include/gyldan/core/storage.h",
       "sha256": "4f2aa6032bf60e9b43a08f6cb2c6f2e3b5359f311e3930b1c5b615e300708e3d"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "include/gyldan/core/types.h",
       "destination": "vendor/gyldan-core/include/gyldan/core/types.h",
       "sha256": "70f48eb8c174aed7e6d825afc972fcc62fba038d0b0322203786a490a7cc6829"
     },
     {
       "repository": "gyldan-core",
-      "commit": "b58360fb547051f63a7cb77bc80818b2dee36297",
+      "commit": "0e13d2fcdb8fc156f8be36fa290d1e470c9c933c",
       "path": "include/gyldan/core/value.h",
       "destination": "vendor/gyldan-core/include/gyldan/core/value.h",
       "sha256": "ceb80859b0418508ece0e58992dd9221c586c67a14f8821dfe00de580919d5d8"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-engine/CMakeLists.txt",
-      "sha256": "0bfe76d073a57dc574b98d50491e6cc1a37aa5a0c5b903c0dbbc42a25fd1e6d5"
+      "sha256": "85f29dafd4242b3ba77478fc4eb66f3406dcdf725ca12d1265e5d15f653d870a"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "README.md",
       "destination": "vendor/gyldan-engine/README.md",
-      "sha256": "739b90b4baba8040d37610a9db41bcb548d05155b4c3c9458510643fbfe3d07f"
+      "sha256": "c088883effff8d503d1c9e05609e25418094690fddbffab10f635264b6e01df4"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-engine/dev-docs/DESIGN.md",
-      "sha256": "638f77766f89730eb96a9a301a17140d0b55305437b920de2752016c1b27d570"
+      "sha256": "d5050758f7aff21b7d3040ed2c98269957d80959898662a764ae72582752a5ac"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "dev-docs/ENGINE_MEMORY_DECISIONS.md",
       "destination": "vendor/gyldan-engine/dev-docs/ENGINE_MEMORY_DECISIONS.md",
       "sha256": "360e16d3b4868a1a77323d990749614b9dd1ad0fb053468e2184949d7437d34b"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "dev-docs/PROVIDER_CAPABILITIES.md",
       "destination": "vendor/gyldan-engine/dev-docs/PROVIDER_CAPABILITIES.md",
       "sha256": "7f708aad9ddd1016b8cedff9ceccb587fb9e42a1fd246e69f935bcc9b7c803b1"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-engine/dev-docs/REQUIREMENTS.md",
-      "sha256": "92d97506fe81c509cf8e46c51f1688360cd6c150a2c5c748bd03d240106ea96c"
+      "sha256": "fd5d9ec289f68bdc75d6d7f1eb99f7fd1dfc62f6e46fe772417a1bea9f4da51c"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "dev-docs/TESTING_CHECKPOINT.md",
       "destination": "vendor/gyldan-engine/dev-docs/TESTING_CHECKPOINT.md",
       "sha256": "7e63811929af7eb9a18c223d85e723f0480d7f8c8e6c581b0969e660d5216565"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-engine/dev-docs/VALIDATION.md",
       "sha256": "c5ed37971415af23fb8a865473d6df08bd4fed80060a581264a8bf9dfdd7ee47"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "include/gyldan/engine/database.h",
       "destination": "vendor/gyldan-engine/include/gyldan/engine/database.h",
-      "sha256": "84246d22f4113664cbc31a7e206cae7b856a26013b52571e6bdb096df66966c2"
+      "sha256": "7cf8d4dbe7d34118db5c4c3dc5c878145be43d3774b68340cffba5b17bd787bf"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "include/gyldan/engine/journal.h",
       "destination": "vendor/gyldan-engine/include/gyldan/engine/journal.h",
       "sha256": "b038f69247f98eb0906407af77b2402884376f8f98dc2600753e5afce806f684"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "include/gyldan/engine/replay.h",
       "destination": "vendor/gyldan-engine/include/gyldan/engine/replay.h",
       "sha256": "eb5c7e9f6f3c5bb4d7eb9dac3fa5a7a5564c45c8ffcc90a7adec3c413c5b6af6"
     },
     {
       "repository": "gyldan-engine",
-      "commit": "a305cf380c4bf83db00a8fc0b2f5b04252bd6122",
+      "commit": "ae256770567efad317964aee2c69011eadf9ebd2",
       "path": "include/gyldan/engine/storage.h",
       "destination": "vendor/gyldan-engine/include/gyldan/engine/storage.h",
-      "sha256": "4343b8eed97495e64f88272fc431f7481c4dfe245d5b2780ea8da72cf18ceafe"
+      "sha256": "ea1019deaf51700f8408272390fbff9cbaed3498425f90680eb3915349e9efbe"
     },
     {
       "repository": "gyldan-memory",
-      "commit": "c21a75fe896abd0c72fe355bf6f0f23a565d5f7b",
+      "commit": "13085fcf308dfc1a213bddfdc36d5f7582015865",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-memory/CMakeLists.txt",
       "sha256": "be70be43162ec85514792a823190fe45f09cd616c6111a4438c2fa0dc50e135a"
     },
     {
       "repository": "gyldan-memory",
-      "commit": "c21a75fe896abd0c72fe355bf6f0f23a565d5f7b",
+      "commit": "13085fcf308dfc1a213bddfdc36d5f7582015865",
       "path": "README.md",
       "destination": "vendor/gyldan-memory/README.md",
-      "sha256": "2654c40fcce09b94695a26f1aabd0af4b61b0658ac77f418b1712db45b014992"
+      "sha256": "b88671a69a53bdf7585ec4126f55ace8c0e6b04ccd3d77662bc45db940197b42"
     },
     {
       "repository": "gyldan-memory",
-      "commit": "c21a75fe896abd0c72fe355bf6f0f23a565d5f7b",
+      "commit": "13085fcf308dfc1a213bddfdc36d5f7582015865",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-memory/dev-docs/DESIGN.md",
       "sha256": "359b8877fc8d99655e631cab7376c385ca1dcffb3c60a9b37919bcf43cb3722c"
     },
     {
       "repository": "gyldan-memory",
-      "commit": "c21a75fe896abd0c72fe355bf6f0f23a565d5f7b",
+      "commit": "13085fcf308dfc1a213bddfdc36d5f7582015865",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-memory/dev-docs/REQUIREMENTS.md",
       "sha256": "137fe197da2514d094e38bc05d47a912fb96a83a00d1cb9b35d18598697f871f"
     },
     {
       "repository": "gyldan-memory",
-      "commit": "c21a75fe896abd0c72fe355bf6f0f23a565d5f7b",
+      "commit": "13085fcf308dfc1a213bddfdc36d5f7582015865",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-memory/dev-docs/VALIDATION.md",
       "sha256": "802b5f2a96f65041c267fd0f563d0845277122b5f65aa7c7e61f043a47dd097d"
     },
     {
       "repository": "gyldan-memory",
-      "commit": "c21a75fe896abd0c72fe355bf6f0f23a565d5f7b",
+      "commit": "13085fcf308dfc1a213bddfdc36d5f7582015865",
       "path": "include/gyldan/memory/memory.h",
       "destination": "vendor/gyldan-memory/include/gyldan/memory/memory.h",
       "sha256": "356eac5b125bc3887607a91d0461e5879dfbb15199e4b20a51291ddf21bcd4fd"
     },
     {
       "repository": "gyldan-memory",
-      "commit": "c21a75fe896abd0c72fe355bf6f0f23a565d5f7b",
+      "commit": "13085fcf308dfc1a213bddfdc36d5f7582015865",
       "path": "include/gyldan/memory/services.h",
       "destination": "vendor/gyldan-memory/include/gyldan/memory/services.h",
       "sha256": "f859c81e329ee79bee8002b11442f173b844e4a2e4ff72c8be80f8230467e856"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-shared/CMakeLists.txt",
       "sha256": "cccb0f7adb39ab373a3b6abb701673c3b5752647f65df5fa4087d637ec114459"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "README.md",
       "destination": "vendor/gyldan-shared/README.md",
-      "sha256": "7b4bec95c3d2c28e4fca040cc1c9af20c2369e54a524125281c7bea164b71d43"
+      "sha256": "80a8b18594bfc53e777f437bfb1dd4fee90ccc382e7297b7782f0971a2787d68"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "dev-docs/API.md",
       "destination": "vendor/gyldan-shared/dev-docs/API.md",
-      "sha256": "1470149c6be5f64829dbc3261473c8e246fdb3e0eec4303cbf732a432132e83b"
+      "sha256": "adfb79a5091401a8b32e6bfd57f7ca6743539b7d8c43f66d7f3e036bbd66c1a5"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-shared/dev-docs/DESIGN.md",
       "sha256": "2fad71b2fda59b6835e1e4afc949f32780152a12f3b7d95f372df7a3241e22ed"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-shared/dev-docs/REQUIREMENTS.md",
       "sha256": "e887fb001526416e562ed1085fee2893a27c4931473d7bb71e7fbb6ab59c1738"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "dev-docs/Validation.md",
       "destination": "vendor/gyldan-shared/dev-docs/Validation.md",
       "sha256": "df883cc140df21c9c0017a3d4f883b29012ee13931fe3023fb72255ca0215ad4"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "include/gyldan/shared/database.h",
       "destination": "vendor/gyldan-shared/include/gyldan/shared/database.h",
-      "sha256": "6fbcf80dbffdf0905170de16a5d2c23a48a0eab43bfc712edb756e6405e1c2c6"
+      "sha256": "05a301a2916386fbff5c618ffb74d50f5b75b2482280078d77aa3eba79db1438"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "include/gyldan/shared/logging.h",
       "destination": "vendor/gyldan-shared/include/gyldan/shared/logging.h",
       "sha256": "0e82c161a8514298265750d97f738a1428363215663a9228f1b31262b678c5f4"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "include/gyldan/shared/shared.h",
       "destination": "vendor/gyldan-shared/include/gyldan/shared/shared.h",
       "sha256": "053a151de54b4319152088e4046d4c2a69b96243d54b7011d3bf401da2c70694"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "include/gyldan/shared/storage.h",
       "destination": "vendor/gyldan-shared/include/gyldan/shared/storage.h",
-      "sha256": "2e693e340bd3189b540c136bb78c9d4fbbecbe8458edf0ae90eb2439ce15f7ea"
+      "sha256": "66412bc95418422056759fa9d73f1559d5cae8cc608741f402b7144f3b88a7af"
     },
     {
       "repository": "gyldan-shared",
-      "commit": "6c513edc99f86f02159a7afd0322435fc800d5aa",
+      "commit": "83a2862e03fc913336276968fc8fe9f61f1f6477",
       "path": "include/gyldan/shared/types.h",
       "destination": "vendor/gyldan-shared/include/gyldan/shared/types.h",
       "sha256": "877182815ba25a0ace08b5725d3f5bc3237a19e97d3069e33392fb6b3b572c8e"
@@ -1391,483 +1391,532 @@
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-shared-py/CMakeLists.txt",
-      "sha256": "47cfd0826d7a9fa39adb8ce0e2346a99dcbc1e2a296da30398c09c92dc93c27e"
+      "sha256": "96b79649a3108692997bcea3376e83231bb52011de61e20141b0468d59d60439"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "README.md",
       "destination": "vendor/gyldan-shared-py/README.md",
       "sha256": "7aa88ed707d6893ff652d0eca7d2e88d3449c16aee65439702ef98c3d36a575a"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "dev-docs/CORE_PY_PROVIDER_HANDOFF.md",
       "destination": "vendor/gyldan-shared-py/dev-docs/CORE_PY_PROVIDER_HANDOFF.md",
       "sha256": "15c6db2bdaf4b7e3cbd7ee87854655ecb15a140b61cb54c3c7a2e0c7928effdb"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-shared-py/dev-docs/DESIGN.md",
       "sha256": "5d9ef4225b93e40f35a72d30d698f3f3777af189603ada0b40b715abc242123e"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-shared-py/dev-docs/REQUIREMENTS.md",
-      "sha256": "750c60bd8364a8948d1db0d64d335a16e722e22db97e8ba55f773f1335eee0c3"
+      "sha256": "d874108a07461eb7d1bc07936cdab5e0bd17600dc4ec7631a3e407f15d2a9d76"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-shared-py/dev-docs/VALIDATION.md",
       "sha256": "1799e0898795c1cfbc9d975f52e63d458133832f61f61d2e59a0adde69e3ab43"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "dev-docs/WINDOWS_CREATION_VALIDATION.md",
       "destination": "vendor/gyldan-shared-py/dev-docs/WINDOWS_CREATION_VALIDATION.md",
       "sha256": "66b422c4b22d08251a92110ebc6ec7ae61b7b61e436e62c350780b0afd4b2649"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "docs/README.md",
       "destination": "vendor/gyldan-shared-py/docs/README.md",
-      "sha256": "7e1696b31662252101768e3c3c283a93268f5b30efcf733444dd58640e5de96a"
+      "sha256": "0dc21c3c1ae4bda87b580a12cc7ac885c71f3af248006d05ca8b2f5088f5b17d"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "docs/cli-examples.md",
       "destination": "vendor/gyldan-shared-py/docs/cli-examples.md",
       "sha256": "99cd1c4c89288df5853ac8cd7b0953d46a346d70ed9ce08978a19cc01a2cec4d"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "docs/cli-reference.md",
       "destination": "vendor/gyldan-shared-py/docs/cli-reference.md",
       "sha256": "d0ab7b2d4e22e7a5410c1a5cd04f0c344fd753e06f52eb34c1169da90a6d04ec"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "docs/cli.md",
       "destination": "vendor/gyldan-shared-py/docs/cli.md",
       "sha256": "8578abf33af02d8259e3ea544dad7c35dabc823dd27a2c722e048d75f1862560"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "docs/examples/books.py",
       "destination": "vendor/gyldan-shared-py/docs/examples/books.py",
       "sha256": "a92b4c55b5d70782074333698dd8470044a28f51e50279c322b56660fbce1a97"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "docs/examples/books_scripting.py",
       "destination": "vendor/gyldan-shared-py/docs/examples/books_scripting.py",
       "sha256": "861e304e9d272ff11e9d96d3c6cb47170f985890aa0a378523b32460ab6a7822"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "docs/folders.md",
       "destination": "vendor/gyldan-shared-py/docs/folders.md",
       "sha256": "8d7199a1b717c3917fd52c784f39c8f0069205ff234cb1d1b5dd7a0a67962285"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "docs/getting-started.md",
       "destination": "vendor/gyldan-shared-py/docs/getting-started.md",
       "sha256": "3496642fc4b9f3ac47afaddd9848ab559a3f1c8b7c704a79422a79a7b68a29ec"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "native/model_bridge.h",
       "destination": "vendor/gyldan-shared-py/native/model_bridge.h",
-      "sha256": "28391c57c685d87bb05a89ba06e10d7daa8c833971145c224ad032eb8baa5fe2"
+      "sha256": "25c9615b8bb7bc7f7c0dbd7a46f48d7e0b25093676f941c5eefb52d77aa28bbf"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "native/module.cpp",
       "destination": "vendor/gyldan-shared-py/native/module.cpp",
-      "sha256": "b9b1c710e372b9045ad02a11b89901c8280002e57ecd05dbfd8b9b4d26ac2b9b"
+      "sha256": "7195b0f5efd4a57decff4ef6b5d968101bdb45286c179e169e2a2ca27d0ec613"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "pyproject.toml",
       "destination": "vendor/gyldan-shared-py/pyproject.toml",
       "sha256": "b74fc2f61945e98ba152acb192ee0252f12c77b0cab5786cf88e608f6e12d6f4"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "src/gyldan_shared/__init__.py",
       "destination": "vendor/gyldan-shared-py/src/gyldan_shared/__init__.py",
       "sha256": "70ae6e471ef1a310cb896e38ca64d0f7827135de7355835664d6e97efe2d641f"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "src/gyldan_shared/__main__.py",
       "destination": "vendor/gyldan-shared-py/src/gyldan_shared/__main__.py",
       "sha256": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
+      "path": "src/gyldan_shared/_graph.py",
+      "destination": "vendor/gyldan-shared-py/src/gyldan_shared/_graph.py",
+      "sha256": "bb37b5ef1ddcead00e52399857744825aa7f2ff51cda5cffd16ff749864a4840"
+    },
+    {
+      "repository": "gyldan-shared-py",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "src/gyldan_shared/_logging.py",
       "destination": "vendor/gyldan-shared-py/src/gyldan_shared/_logging.py",
       "sha256": "bd1fb201563c018287c0600e0606f85f2a69dc59e480a7dcb21118f50a102169"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
+      "path": "src/gyldan_shared/_migration.py",
+      "destination": "vendor/gyldan-shared-py/src/gyldan_shared/_migration.py",
+      "sha256": "3a18e42b92899e545339753b7635fd1f9ac25a0dc7f9a6c829997f888e1708be"
+    },
+    {
+      "repository": "gyldan-shared-py",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
+      "path": "src/gyldan_shared/changes.py",
+      "destination": "vendor/gyldan-shared-py/src/gyldan_shared/changes.py",
+      "sha256": "c64a176581d0674db8a30340fdce4aacd0d56e08351ec1de3cffe3ff16c37d3b"
+    },
+    {
+      "repository": "gyldan-shared-py",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "src/gyldan_shared/cli.py",
       "destination": "vendor/gyldan-shared-py/src/gyldan_shared/cli.py",
       "sha256": "2d1c43c90eb65d4dfd1ebe00d98af0270ff831d8393e11e379326dd440acf4ef"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "src/gyldan_shared/core_provider.py",
       "destination": "vendor/gyldan-shared-py/src/gyldan_shared/core_provider.py",
-      "sha256": "b5be0e0517d3aac1c1ed5bfc3ef76301338f38835316c74e017abea5f33eb625"
+      "sha256": "44bca2b8c4d0462de1bb1e6d41da9b11783292fb250068ccf5923b8cf32f2038"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "src/gyldan_shared/model.py",
       "destination": "vendor/gyldan-shared-py/src/gyldan_shared/model.py",
-      "sha256": "4605ce6f42213dbd872ef4ed962e64a3a6c1eb48a0e759e7dc934604986ae7c7"
+      "sha256": "7a118bd48af16624e8f346ba7d3991fb542c1b5400e2979d5bb6fd258d468542"
     },
     {
       "repository": "gyldan-shared-py",
-      "commit": "cdb2c7a54dd6b5a3df042bebc04f3d99c5aeaf7a",
+      "commit": "2956e583d3c537599f2f6191cd8819b552187da4",
       "path": "src/gyldan_shared/provider.py",
       "destination": "vendor/gyldan-shared-py/src/gyldan_shared/provider.py",
-      "sha256": "c3f73a593a0099b3a999c4140fd9192441079df12a88a1e4224d03037b60230f"
+      "sha256": "5db7578d7d97a515b1e6d884b2a944c69a07bf172e5b99af230cd4b81b3efd66"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-core-py/CMakeLists.txt",
       "sha256": "7c5f575050759ef8f5b4870669b1e7747edd15e38c878a296f040cec31152126"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "README.md",
       "destination": "vendor/gyldan-core-py/README.md",
       "sha256": "eb519f1dcfdc8404768ff6ff5f0f56614ac710d8aac98d4a481befe5108e5991"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "dev-docs/CATALOG_AND_HISTORY_API.md",
       "destination": "vendor/gyldan-core-py/dev-docs/CATALOG_AND_HISTORY_API.md",
       "sha256": "3e93e5d10ed33c9b47944293a3c5c9756dfb37fdc66ae41f158365220ff55bff"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-core-py/dev-docs/DESIGN.md",
       "sha256": "03453e726efd383a2bb47c5dd271a752038605ede023c3dc930c27057652adbb"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "dev-docs/IMPLEMENTATION.md",
       "destination": "vendor/gyldan-core-py/dev-docs/IMPLEMENTATION.md",
       "sha256": "aeb15bedcdde4557102dd88187e043ac0580c2699265bb75efad08d035437e6e"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-core-py/dev-docs/REQUIREMENTS.md",
-      "sha256": "bc177ae04d753c0981c3de87570a0ca28ae0fe50cee9b4727b8a11cd15a64ddc"
+      "sha256": "4590445dda17750c77359e2ff6756090251dcc0325512c7912b304cf03729cfb"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "pyproject.toml",
       "destination": "vendor/gyldan-core-py/pyproject.toml",
       "sha256": "3b7f30558ea764882096f2977ae49e599909cd24089bee2857ae7689cf829e7d"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/__init__.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/__init__.py",
-      "sha256": "eff69fd726dda9a5805cae2ac389f42b5bbe247e7ef55c42b3ffbf63d3641382"
+      "sha256": "8297c2a2aa4309f686d9596db74ecc5e8533a48651e0012662b9143f68b9d25c"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/_property_validator.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/_property_validator.py",
       "sha256": "dc423527e65396625bf43bb29dfcaf37260411e6993378de8263f4fc61ad9980"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/builtins.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/builtins.py",
       "sha256": "0fcaad403ab65f108b69d50cb3ae6508e822da941066a608f9465113105ffe64"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/catalog.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/catalog.py",
       "sha256": "b041432af493caba6fda0670101e567ff11373f4c748ee6d5895b8e64406c729"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
+      "path": "src/gyldan_core/changes.py",
+      "destination": "vendor/gyldan-core-py/src/gyldan_core/changes.py",
+      "sha256": "6a30df5259d96566ed8fb7abc8d3df3dd8279288c99d70f2fef48bc549596ae2"
+    },
+    {
+      "repository": "gyldan-core-py",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/conditions.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/conditions.py",
       "sha256": "88886d9bd905e22d88b94711e7365d5d6e5267456a1057c0ed50b9351b8464f0"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/errors.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/errors.py",
-      "sha256": "c1ae64d9ce16e889dca2b29ef460708f624188022be0c2088c48cb4de4100f5c"
+      "sha256": "4fb7b3a66179d09581a7dfc5b4461a72b792b78fc4c49d039197dac58d47f6c7"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
+      "path": "src/gyldan_core/graph.py",
+      "destination": "vendor/gyldan-core-py/src/gyldan_core/graph.py",
+      "sha256": "e129667e7b474882d795ad92e36e369b317358054b06a602eacde225c475ff2f"
+    },
+    {
+      "repository": "gyldan-core-py",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/interfaces.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/interfaces.py",
-      "sha256": "4f0a6ba57d179e7b1d3d268a0a9178a8fbf59f6ac6f350460c9af7dd859d3d0d"
+      "sha256": "37a864b46df2073bc03442ad0337cca21d8ff6c6c304a4dca30f0115301e11e3"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/logging.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/logging.py",
       "sha256": "b115828d1f25bab3e218d8294051f1183a38fb9843e26d964a2e72bbf45b8d90"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
+      "path": "src/gyldan_core/migrations.py",
+      "destination": "vendor/gyldan-core-py/src/gyldan_core/migrations.py",
+      "sha256": "d42e5a7a09eb0a4591ca6cce153e95f6418624047a8fb432c280a7d7573922ed"
+    },
+    {
+      "repository": "gyldan-core-py",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/query.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/query.py",
       "sha256": "b5f75a10e587a837ba87ad191eb4149b6c70f5017948ee697db1ed10668ff585"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/validation.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/validation.py",
       "sha256": "7703b134e3d4088034f02b1507cec85a5ba14554afebcf6685ef00b6ea6ec20d"
     },
     {
       "repository": "gyldan-core-py",
-      "commit": "e4a9c6ee9d6d520efd9bbf1fd59e4b42b5fccbec",
+      "commit": "e74f51ef70544af82f2adde4466e82d8d30f7254",
       "path": "src/gyldan_core/values.py",
       "destination": "vendor/gyldan-core-py/src/gyldan_core/values.py",
       "sha256": "5c7d3ebe75c6e0d408149fc75e9cb229ecd977b3a71283f76fd01806e4264f32"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-python/CMakeLists.txt",
       "sha256": "3a97d53f11d6efe4affa9665bb8a66de5b2b89ad6d4575a02fa91c8f5ed7a710"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "README.md",
       "destination": "vendor/gyldan-python/README.md",
-      "sha256": "6ee8d26c9519197279d9372d1ebf40d0bfd32e1533574d72ae34e507270f4959"
+      "sha256": "305591a110a217a24103d1b597a8f08eaf4d0c332763b4a9a4f29b9c810fabb1"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-python/dev-docs/DESIGN.md",
       "sha256": "ae296035701ca25b473de8d5e72b5dde145fb5614ca6b05abf4334a092cdb6e6"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "dev-docs/IMPLEMENTATION.md",
       "destination": "vendor/gyldan-python/dev-docs/IMPLEMENTATION.md",
-      "sha256": "98c76fd4887c62ddf2afea1062e26cbee4f2f320001fa5ecd09d030e34a19923"
+      "sha256": "e6d45b11c1d7957e4bda41df7edd792de3479147bd8c1a0091aa089925d34f2c"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-python/dev-docs/REQUIREMENTS.md",
-      "sha256": "4b9bdd686d9cdc10be9b3edafc8d86425b586f01f87ce76e489711d61dd541d9"
+      "sha256": "012339a5844e0f86d34be1f24f63516840556ab6ee25b667334dcb9cafaeeb59"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "dev-docs/STAGING_ROLLBACK_VALIDATION.md",
       "destination": "vendor/gyldan-python/dev-docs/STAGING_ROLLBACK_VALIDATION.md",
       "sha256": "2923de0be48b6d2db9ada46c9152b85517151a8e83e6d614aadb0d863de8617c"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-python/dev-docs/VALIDATION.md",
       "sha256": "533f65b62ea10d8418e4fabd67f30697f2e8a9aa6439ab72c0d6bc786a8d7575"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "pyproject.toml",
       "destination": "vendor/gyldan-python/pyproject.toml",
-      "sha256": "dff1993a2db7b510a019eec3cf54781f41eae32baacbb5996fd4f467ff640cfb"
+      "sha256": "7a3fcb47367e15cd11e02614d003f2fb7128ca5c59937a19c350b53facf2f814"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/__init__.py",
       "destination": "vendor/gyldan-python/src/gyldan/__init__.py",
       "sha256": "2cde458708628b4da8c596b1bcbefc44a18d70bcf7b7d84308fe4ef14da9b80e"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/_concept_definitions.py",
       "destination": "vendor/gyldan-python/src/gyldan/_concept_definitions.py",
       "sha256": "d1f6e1ba176482832fcca044d2191ebe8a05313473a7d44b37609625a0e8bdbf"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/_generated.py",
       "destination": "vendor/gyldan-python/src/gyldan/_generated.py",
       "sha256": "d83108b27a1225ba1111b8f831617c8dc498e23cbc609382bff96f310813355a"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/collections.py",
       "destination": "vendor/gyldan-python/src/gyldan/collections.py",
-      "sha256": "0c32814c52a8164ec9f67fab6c68ffb46da81f546a7dc3c3767ff8abd5ba25e3"
+      "sha256": "1e98159e223dbd115fa19a6c4180fcfdbb227e2c4f59951b4791eb83f75944cd"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/concepts.py",
       "destination": "vendor/gyldan-python/src/gyldan/concepts.py",
       "sha256": "256a6868b673eff0f93dcfb899054a5bcd3a9a6de3533fec927311f9269f7912"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/folders.py",
       "destination": "vendor/gyldan-python/src/gyldan/folders.py",
-      "sha256": "8bae44b06fa33a84f333a21d77afbc374c7aa997be5e70969abd3fe9512141ec"
+      "sha256": "c0686cc714e9122684e0487d9ad2b7102af17c0db51ccebe14a1cc0ef67c043f"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/generation.py",
       "destination": "vendor/gyldan-python/src/gyldan/generation.py",
       "sha256": "0589c87b932b99f012cc6b185ff424cb93878ce80b92bbb1f601e3b2354d2d35"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/keys.py",
       "destination": "vendor/gyldan-python/src/gyldan/keys.py",
       "sha256": "764a3aa2097077d6270652f950fa98ba3d0ae26aa819f885afc9d0daa55fee61"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/logging.py",
       "destination": "vendor/gyldan-python/src/gyldan/logging.py",
       "sha256": "12ffc6c8e1738862f814ba836cf047a88cf3ed41033431629c074b8c6280b58f"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
-      "path": "src/gyldan/objects.py",
-      "destination": "vendor/gyldan-python/src/gyldan/objects.py",
-      "sha256": "398aa458d6720062dc0685bd1f42ecf3991a30a9270a5d7a37f3fa7f391c3493"
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
+      "path": "src/gyldan/migrations.py",
+      "destination": "vendor/gyldan-python/src/gyldan/migrations.py",
+      "sha256": "aae4ec4eac621cf8b556d075a285b338ab11e666afefbb1d4efb8a7a5de436f7"
     },
     {
       "repository": "gyldan-python",
-      "commit": "fff5637ae41d1a43f64ffd57c247e41bfbc0fb83",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
+      "path": "src/gyldan/objects.py",
+      "destination": "vendor/gyldan-python/src/gyldan/objects.py",
+      "sha256": "e758e8a344c8d6b782fa0671773f75b41b9acfbd8702d1a1b2afbb6e30b5926c"
+    },
+    {
+      "repository": "gyldan-python",
+      "commit": "c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4",
       "path": "src/gyldan/query.py",
       "destination": "vendor/gyldan-python/src/gyldan/query.py",
-      "sha256": "8306e479d17e3f4800363e7c3a070cede647e1a6a54c4bebf939ae0306cfddb8"
+      "sha256": "ad8b43b2244134bdf3308103bd1caae0f00aab5765a0a95f474fa6f6c3839672"
     },
     {
       "repository": "gyldan-test-py",
-      "commit": "1db7bef5167626693518f6d96876b7015fa2d5fd",
+      "commit": "5f904e3b7d36f3cafd2086dd579a796b813290b7",
       "path": "CMakeLists.txt",
       "destination": "vendor/gyldan-test-py/CMakeLists.txt",
       "sha256": "5461dd3f1c22665ae9ea7c718608f49b57175f0b9795ecd1563c495b586fac74"
     },
     {
       "repository": "gyldan-test-py",
-      "commit": "1db7bef5167626693518f6d96876b7015fa2d5fd",
+      "commit": "5f904e3b7d36f3cafd2086dd579a796b813290b7",
       "path": "README.md",
       "destination": "vendor/gyldan-test-py/README.md",
       "sha256": "cd6936238c25e13d02fd81afe250302063911c45e0962165e8f258bcccaa4e94"
     },
     {
       "repository": "gyldan-test-py",
-      "commit": "1db7bef5167626693518f6d96876b7015fa2d5fd",
+      "commit": "5f904e3b7d36f3cafd2086dd579a796b813290b7",
       "path": "dev-docs/DESIGN.md",
       "destination": "vendor/gyldan-test-py/dev-docs/DESIGN.md",
       "sha256": "fb79610b53ca534ef4d28a6eb3bfdac9c6d12c170671e26907dfe9757b44fb21"
     },
     {
       "repository": "gyldan-test-py",
-      "commit": "1db7bef5167626693518f6d96876b7015fa2d5fd",
+      "commit": "5f904e3b7d36f3cafd2086dd579a796b813290b7",
       "path": "dev-docs/IMPLEMENTATION.md",
       "destination": "vendor/gyldan-test-py/dev-docs/IMPLEMENTATION.md",
-      "sha256": "cf6094d3d80f17affbb6e1c2013a685ade5e4768f55dc020f96b514442828777"
+      "sha256": "ad640e54361e8d847078f8c5f971517f0a3420e0dc355e053fc9b33a108dfd9f"
     },
     {
       "repository": "gyldan-test-py",
-      "commit": "1db7bef5167626693518f6d96876b7015fa2d5fd",
+      "commit": "5f904e3b7d36f3cafd2086dd579a796b813290b7",
       "path": "dev-docs/REQUIREMENTS.md",
       "destination": "vendor/gyldan-test-py/dev-docs/REQUIREMENTS.md",
-      "sha256": "e91ac1b218e401de3998ea5e74038790d51de9374e8d2f6987bd28536b62bd58"
+      "sha256": "e15dae214dcfe64cda7c34c194b615e7c98899d791c44597f84f36011aba3b67"
     },
     {
       "repository": "gyldan-test-py",
-      "commit": "1db7bef5167626693518f6d96876b7015fa2d5fd",
+      "commit": "5f904e3b7d36f3cafd2086dd579a796b813290b7",
       "path": "dev-docs/VALIDATION.md",
       "destination": "vendor/gyldan-test-py/dev-docs/VALIDATION.md",
       "sha256": "d645688d031bf171e3801632a0cf080939da4e44c55147dc124af1d6049c9420"
     },
     {
       "repository": "gyldan-test-py",
-      "commit": "1db7bef5167626693518f6d96876b7015fa2d5fd",
+      "commit": "5f904e3b7d36f3cafd2086dd579a796b813290b7",
       "path": "pyproject.toml",
       "destination": "vendor/gyldan-test-py/pyproject.toml",
       "sha256": "f7f9a6388da0fc806c2e65fa74ee668d246a97847741b24dbea28ba984375992"
@@ -1909,28 +1958,28 @@
     },
     {
       "repository": "gyldan-wz",
-      "commit": "b1de0a5a68d831267c446064b3eb735a6a3d8e37",
+      "commit": "e1a0f5ab8ff08012696831ffedf642231c42ad4a",
       "path": "dev-docs/CPP_CODING_STANDARDS.md",
       "destination": "vendor/gyldan-wz/dev-docs/CPP_CODING_STANDARDS.md",
       "sha256": "0b85858f63b0ad02164981c2dcb3d22de0ca4a56d5051c0fe71edd33403ac069"
     },
     {
       "repository": "gyldan-wz",
-      "commit": "b1de0a5a68d831267c446064b3eb735a6a3d8e37",
+      "commit": "e1a0f5ab8ff08012696831ffedf642231c42ad4a",
       "path": "dev-docs/CPP_ENVIRONMENTS_AND_REPO_LAYOUT_STANDARD.md",
       "destination": "vendor/gyldan-wz/dev-docs/CPP_ENVIRONMENTS_AND_REPO_LAYOUT_STANDARD.md",
       "sha256": "d75ba13282da21771548074faa48502cae0b856d371d6ba3758e1374d25a0f35"
     },
     {
       "repository": "gyldan-wz",
-      "commit": "b1de0a5a68d831267c446064b3eb735a6a3d8e37",
+      "commit": "e1a0f5ab8ff08012696831ffedf642231c42ad4a",
       "path": "dev-docs/repo-map.dot",
       "destination": "vendor/gyldan-wz/dev-docs/repo-map.dot",
       "sha256": "6e263bb26d87c47539b1e4a4fc6788c2a82ddf0183c4ed1ddb4c7d4073267407"
     },
     {
       "repository": "gyldan-wz",
-      "commit": "b1de0a5a68d831267c446064b3eb735a6a3d8e37",
+      "commit": "e1a0f5ab8ff08012696831ffedf642231c42ad4a",
       "path": "dev-docs/repo-map.svg",
       "destination": "vendor/gyldan-wz/dev-docs/repo-map.svg",
       "sha256": "03e9fecdc3a10c454aaf2e73b5ce7b304fed5b4d7c240137e024889f2195d2d5"

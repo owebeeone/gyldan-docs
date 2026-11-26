@@ -1,16 +1,32 @@
 #include "python_api.h"
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstring>
 #include <filesystem>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
 #include <span>
 #include <string>
+#include <thread>
+#include <tuple>
+#include <type_traits>
+#include <utility>
 #include <vector>
+#include <gyldan/core/graph.h>
+#include <gyldan/core/migration.h>
 #include <gyldan/engine/schema.h>
+#include <gyldan/fsmon/directory_watch.h>
 #include <gyldan/shared/shared.h>
+#if defined(_WIN32)
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace {
 namespace s = gyldan::shared;
@@ -30,6 +46,28 @@ class ReleasedGil {
     ReleasedGil(const ReleasedGil &) = delete;
     ReleasedGil &operator=(const ReleasedGil &) = delete;
     ReleasedGil() = default;
+};
+
+class AcquiredGil {
+    const PyGILState_STATE state_ = PyGILState_Ensure();
+
+  public:
+    AcquiredGil() = default;
+    AcquiredGil(const AcquiredGil &) = delete;
+    AcquiredGil &operator=(const AcquiredGil &) = delete;
+    ~AcquiredGil() {
+        PyGILState_Release(state_);
+    }
+};
+
+// Python errors need to cross a native call with the GIL dropped, retaining
+// their traceback and any original converter cause.
+struct MigrationPythonException {
+    std::shared_ptr<PyObject> error;
+
+    void restore() const {
+        PyErr_SetRaisedException(Py_NewRef(error.get()));
+    }
 };
 
 std::filesystem::path path_of(const char *text) {
@@ -175,6 +213,7 @@ const char *operation_name(f::IoFault operation) noexcept {
 }
 
 void translate() noexcept;
+void translate_migration_failure(const gyldan::core::MigrationFailure &error) noexcept;
 
 void expose_cleanup(PyObject *primary, const std::exception_ptr &failure) noexcept {
     if (!failure) {
@@ -296,6 +335,10 @@ void translate_journal(const s::JournalError &error) noexcept {
 void translate() noexcept {
     try {
         throw;
+    } catch (const MigrationPythonException &error) {
+        error.restore();
+    } catch (const gyldan::core::MigrationFailure &error) {
+        translate_migration_failure(error);
     } catch (const s::JournalError &error) {
         translate_journal(error);
     } catch (const gyldan::core::CommitOutcomeUnknown &error) {
@@ -355,9 +398,35 @@ void translate() noexcept {
         if (error.reason() == gyldan::core::StateFault::stale_after_io_failure) {
             reason = "stale_after_io_failure";
         }
-        reason_error(error.reason() == gyldan::core::StateFault::writer_busy ? "WriterBusy"
-                                                                             : "NotAllowed",
-                     reason.c_str());
+        switch (error.reason()) {
+        case gyldan::core::StateFault::migration_requires_write:
+            reason = "migration_requires_write";
+            break;
+        case gyldan::core::StateFault::migration_capture_changed:
+            reason = "migration_capture_changed";
+            break;
+        case gyldan::core::StateFault::migration_transaction_control:
+            reason = "migration_transaction_control";
+            break;
+        case gyldan::core::StateFault::immutable_migration_metadata:
+            reason = "immutable_migration_metadata";
+            break;
+        case gyldan::core::StateFault::migration_token_stale:
+            reason = "migration_token_stale";
+            break;
+        case gyldan::core::StateFault::migration_scan_incomplete:
+            reason = "migration_scan_incomplete";
+            break;
+        default:
+            break;
+        }
+        const char *kind = "NotAllowed";
+        if (error.reason() == gyldan::core::StateFault::writer_busy) {
+            kind = "WriterBusy";
+        } else if (error.reason() == gyldan::core::StateFault::schema_changed) {
+            kind = "SchemaChanged";
+        }
+        reason_error(kind, reason.c_str());
     } catch (const f::IoError &error) {
         PyObject *path = error.subject().path() ? path_object(error.subject().path()->get())
                                                 : Py_NewRef(Py_None);
@@ -433,6 +502,18 @@ void translate() noexcept {
         }
         case gyldan::core::ValueFault::validator_failed: {
             reason = "validator_failed";
+            break;
+        }
+        case gyldan::core::ValueFault::migration_vocabulary_conflict: {
+            reason = "migration_vocabulary_conflict";
+            break;
+        }
+        case gyldan::core::ValueFault::migration_cycle: {
+            reason = "migration_cycle";
+            break;
+        }
+        case gyldan::core::ValueFault::migration_conflict: {
+            reason = "migration_conflict";
             break;
         }
         default: {
@@ -517,6 +598,8 @@ struct Connection {
     bool read_only = false;
     const std::uint64_t identity;
     std::mutex mutex;
+    std::condition_variable storage_released;
+    bool releasing_storage = false;
     std::vector<std::weak_ptr<NativeResource>> resources;
 
     explicit Connection(s::OpenedDatabase opened, bool read_only_access = false)
@@ -532,15 +615,32 @@ struct Connection {
     }
 
     void close() {
-        std::lock_guard held(mutex);
-        control->shutdown();
-        for (const auto &resource : resources) {
+        std::unique_ptr<s::Storage> retiring_storage;
+        std::vector<std::weak_ptr<NativeResource>> retiring_resources;
+        {
+            std::unique_lock held(mutex);
+            if (!storage) {
+                storage_released.wait(held, [&] { return !releasing_storage; });
+                return;
+            }
+            control->shutdown();
+            releasing_storage = true;
+            retiring_storage = std::move(storage);
+            retiring_resources.swap(resources);
+        }
+        retiring_storage.reset();
+        {
+            std::lock_guard held(mutex);
+            releasing_storage = false;
+        }
+        storage_released.notify_all();
+        // Releasing a migration runner may call Python finalizers. Existing
+        // payload operations see closed storage before this teardown begins.
+        for (const auto &resource : retiring_resources) {
             if (const auto retained = resource.lock()) {
                 retained->release();
             }
         }
-        resources.clear();
-        storage.reset();
     }
 
     ~Connection() {
@@ -557,16 +657,10 @@ std::shared_ptr<NativePayload<Value>> native_payload(Connection &owner, Value va
     auto resource = std::make_shared<NativePayload<Value>>(std::move(value));
     std::lock_guard held(owner.mutex);
     if (!owner.storage) {
-        resource->release();
         throw gyldan::core::StateError(gyldan::core::StateFault::closed_handle);
     }
     std::erase_if(owner.resources, [](const auto &existing) { return existing.expired(); });
-    try {
-        owner.resources.emplace_back(resource);
-    } catch (...) {
-        resource->release();
-        throw;
-    }
+    owner.resources.emplace_back(resource);
     return resource;
 }
 
@@ -607,11 +701,19 @@ PyObject *open_database(PyObject *, PyObject *args) {
     const char *level = nullptr;
     const char *directory = nullptr;
     int read_only = 0;
-    if (!PyArg_ParseTuple(args, "szzzpzz", &path, &database_id, &name, &journal, &read_only, &level,
-                          &directory)) {
+    int in_callback = 0;
+    if (!PyArg_ParseTuple(args, "szzzpzzp", &path, &database_id, &name, &journal, &read_only, &level,
+                          &directory, &in_callback)) {
         return nullptr;
     }
     try {
+        std::optional<gyldan::core::MigrationCallbackScope> callback;
+        if (in_callback) {
+            callback.emplace();
+        }
+        if (!read_only) {
+            gyldan::core::require_outside_migration_callback();
+        }
         std::unique_ptr<Connection> result;
         {
             ReleasedGil released;
@@ -665,6 +767,7 @@ PyObject *create_database(PyObject *, PyObject *args) {
         return nullptr;
     }
     try {
+        gyldan::core::require_outside_migration_callback();
         std::unique_ptr<Connection> result;
         {
             ReleasedGil released;
@@ -919,12 +1022,82 @@ PyObject *is_closed(PyObject *, PyObject *capsule) {
     }
 }
 
+// The engine's read index for this open database (ENG-48): whether it was
+// built in, whether it is on, and its counters.
+PyObject *read_index_statistics(PyObject *, PyObject *capsule) {
+    auto *owner = connection(capsule);
+    if (!owner) {
+        return nullptr;
+    }
+    try {
+        namespace r = gyldan::engine::read_index;
+        r::Statistics value;
+        bool on = false;
+        {
+            ReleasedGil released;
+            std::lock_guard held(owner->mutex);
+            if (!owner->storage) {
+                throw std::runtime_error("native storage is closed");
+            }
+            auto &index = owner->storage->read_index();
+            value = index.statistics();
+            on = index.state() == r::Switch::on;
+        }
+        const auto count = [](r::EventCount events) {
+            return static_cast<unsigned long long>(gyldan::base::NumberAccess::raw(events));
+        };
+        return Py_BuildValue(
+            "{sN,sN,sK,sK,sK,sK,sK,sK,sK,sK,sK,sK,sK,sK,sK}", "built",
+            PyBool_FromLong(r::read_index_build == r::Build::with_index), "enabled",
+            PyBool_FromLong(on), "hits", count(value.hits), "fetches", count(value.fetches),
+            "absorbed_changes", count(value.absorbed_changes), "restarts", count(value.restarts),
+            "value_drops", count(value.value_drops), "history_fetches",
+            count(value.history_fetches), "derived_hits", count(value.derived_hits),
+            "derived_computed", count(value.derived_computed), "bypass_switched_off",
+            count(value.bypass_switched_off), "bypass_no_stamp", count(value.bypass_no_stamp),
+            "bypass_older_stamp", count(value.bypass_older_stamp), "bypass_below_range",
+            count(value.bypass_below_range), "bypass_catching_up",
+            count(value.bypass_catching_up));
+    } catch (...) {
+        translate();
+        return nullptr;
+    }
+}
+
+PyObject *set_read_index(PyObject *, PyObject *arguments) {
+    PyObject *capsule = nullptr;
+    int enabled = 0;
+    if (!PyArg_ParseTuple(arguments, "Op", &capsule, &enabled)) {
+        return nullptr;
+    }
+    auto *owner = connection(capsule);
+    if (!owner) {
+        return nullptr;
+    }
+    try {
+        namespace r = gyldan::engine::read_index;
+        {
+            ReleasedGil released;
+            std::lock_guard held(owner->mutex);
+            if (!owner->storage) {
+                throw std::runtime_error("native storage is closed");
+            }
+            owner->storage->read_index().set(enabled ? r::Switch::on : r::Switch::off);
+        }
+        Py_RETURN_NONE;
+    } catch (...) {
+        translate();
+        return nullptr;
+    }
+}
+
 PyObject *close(PyObject *, PyObject *capsule) {
     auto *owner = connection(capsule);
     if (!owner) {
         return nullptr;
     }
     try {
+        gyldan::core::require_outside_migration_callback();
         {
             ReleasedGil released;
             owner->close();
@@ -1051,9 +1224,12 @@ PyObject *statistics(PyObject *, PyObject *capsule) {
 
 #include "model_bridge.h"
 #include "core_provider.h"
+#include "directory_watch.h"
 PyMethodDef methods[] = {
     {"core_get_handle", core_get_handle, METH_VARARGS, "Open a complete native Core Py handle."},
     {"core_call", core_call, METH_VARARGS, "Invoke the native Core Py provider."},
+    {"migration_record_call", migration_record_call, METH_VARARGS,
+     "Read or edit an invocation-scoped migration record."},
     {"get_handle", model_get_handle, METH_VARARGS, "Open a native Core model handle."},
     {"model_call", model_call, METH_VARARGS, "Invoke an operation on a native Core handle."},
     {"create_database", create_database, METH_VARARGS,
@@ -1065,12 +1241,22 @@ PyMethodDef methods[] = {
     {"database_id", database_id, METH_O, "Logical database UUID."},
     {"creation_warnings", creation_warnings, METH_O, "Warnings from this creation attempt."},
     {"is_closed", is_closed, METH_O, "Whether native storage is closed."},
+    {"read_index_statistics", read_index_statistics, METH_O,
+     "The engine read index's state and counters."},
+    {"set_read_index", set_read_index, METH_VARARGS, "Switch the engine read index on or off."},
     {"close", close, METH_O, "Stop logging and close native storage."},
     {"enable", enable, METH_VARARGS, "Enable default or directory-selected native logging."},
     {"disable", disable, METH_O, "Drain and join the logging worker."},
     {"shutdown", shutdown, METH_O, "Terminal idempotent logging shutdown."},
     {"set_level", set_level, METH_VARARGS, "Set a native threshold."},
     {"statistics", statistics, METH_O, "Native delivery counters."},
+    {"watch_open", watch_bridge::open, METH_VARARGS, "Arm a gyldan-fsmon directory watch."},
+    {"watch_wait", watch_bridge::wait, METH_VARARGS,
+     "Wait for directory activity without the GIL."},
+    {"watch_stop", watch_bridge::stop, METH_O, "Wake a blocked directory wait."},
+    {"watch_close", watch_bridge::close, METH_O, "Stop and release a directory watch."},
+    {"watch_check", watch_bridge::check, METH_O,
+     "Whether the watched path still names the armed directory."},
     {nullptr, nullptr, 0, nullptr}};
 PyModuleDef module = {PyModuleDef_HEAD_INIT,
                       "gyldan_shared._native",

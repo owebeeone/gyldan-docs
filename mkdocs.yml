@@ -59,6 +59,7 @@ nav:
   - Operate Gyldan:
       - Select and open databases: operations/opening-databases.md
       - Logging: operations/logging.md
+      - Read index: operations/read-index.md
       - Errors and contention: operations/errors.md
       - Recovery and backups: operations/recovery-and-backups.md
       - Platform capabilities: operations/platforms.md

@@ -61,7 +61,7 @@ For a known child UUID, pass
 `replay_tree_layouts={child_id: TreeLayout(bplus_node_size=3, radix_node_size=2)}`
 along with the common default. The override wins for that child. Without either
 option, a full rebuild uses a readable predecessor's layout or the built-in
-sizes, 8 and 64. Ordinary reopen, journal catch-up and activation of an already
+sizes, 14 and 32. Ordinary reopen, journal catch-up and activation of an already
 prepared working copy keep the existing root layout. Supplying a layout alone
 leaves a healthy working copy in service.
 

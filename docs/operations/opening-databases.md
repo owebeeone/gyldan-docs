@@ -67,7 +67,7 @@ directory by hand does not establish the required guarantee. See
 ## Configure tree node sizes
 
 Native creation accepts named sizes for each handle's B+ and radix trees.
-The defaults are 8 keys per B+ node and 64 slots per radix node. A B+ branch
+The defaults are 14 keys per B+ node and 32 slots per radix node. A B+ branch
 can have one more child than its key capacity. Use integer sizes of at least
 2, within the allocator and segment limits. Odd sizes are supported.
 

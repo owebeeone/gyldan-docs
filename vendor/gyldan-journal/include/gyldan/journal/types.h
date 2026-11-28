@@ -156,6 +156,9 @@ struct JournalHeader {
     friend bool operator==(const JournalHeader &, const JournalHeader &) = default;
 };
 
+inline constexpr catalog::FormatVersion format_version{catalog::MajorVersion::of(1),
+                                                       catalog::MinorVersion::of(0)};
+
 namespace detail {
 inline constexpr std::size_t kind_size = 64;
 inline constexpr std::size_t frame_header = 32;

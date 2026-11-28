@@ -28,7 +28,9 @@ enum class ValueFault {
     unordered_condition_range,
     mixed_condition_bounds,
     invalid_condition,
+    invalid_query_order,
     invalid_segment_size,
+    invalid_tree_layout,
     value_too_large,
     invalid_validator,
     unsupported_validator,
@@ -138,8 +140,14 @@ inline std::string describe(ValueFault reason) {
     case ValueFault::invalid_condition: {
         return "invalid condition";
     }
+    case ValueFault::invalid_query_order: {
+        return "invalid query order";
+    }
     case ValueFault::invalid_segment_size: {
         return "invalid segment size";
+    }
+    case ValueFault::invalid_tree_layout: {
+        return "tree node sizes must be at least two and fit the storage layout";
     }
     case ValueFault::value_too_large: {
         return "value exceeds storage limit";

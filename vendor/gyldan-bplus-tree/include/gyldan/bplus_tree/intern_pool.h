@@ -79,6 +79,10 @@ template <class B, class Capacity = StandardCapacity> class InternPool {
             return operation.storage();
         }
 
+        NodeOptions node_options() const noexcept {
+            return operation.node_options();
+        }
+
         TreeId owner() const {
             return owner_;
         }

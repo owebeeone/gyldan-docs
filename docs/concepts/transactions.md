@@ -21,6 +21,11 @@ be treated as a successful write.
 Do not nest transaction context managers on the same handle. Start a new
 transaction only after the previous attempt has ended.
 
+Sessions serialize write transactions on the same handle. Independent
+handles can have active writers at the same time. If another session already
+owns the writer lock, transaction start raises `WriterBusy` immediately.
+See [writer contention](../operations/errors.md#writer-contention).
+
 ## Reads during a transaction
 
 Generated object reads can see the transaction's pending values. Query execution

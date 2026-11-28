@@ -22,9 +22,48 @@ contains certified sealed-prefix restart and exact damaged-segment repair.
 Applications should use that controller rather than infer a repair from file
 timestamps, filenames or an apparently newer transaction number.
 
-Read-only opening is not a promise to perform every writable recovery action.
-If the available state cannot satisfy read-only admission, the provider may
-refuse it. Keep the original error and its context.
+When a writable session opens an affected handle with an incompatible root or
+numbered-segment header, Shared automatically rebuilds it from its supported
+journal. It validates the replay input, makes the candidate durable, and
+activates the replacement. A compatible journal keeps its logical changes
+and file format throughout this operation.
+
+An incompatible-format rebuild needs exclusive holds on both regions of
+`.gyldan-<database-id>-open.lock` in the `.gyldan` directory. Writable
+sessions coordinate on byte 0.
+Read-only sessions hold byte 1 shared. If another session blocks either
+exclusive hold, open returns `DatabaseRefused("busy")` before changing the
+journal or working copy. Close the other session and retry the writable open.
+Ordinary same-format recovery uses byte 0 and the usual per-handle locks.
+Close earlier alpha clients before the first upgrade to the region protocol.
+
+Read-only open returns the available published state when it can admit it.
+An incompatible working copy requires a writable open to rebuild it. Keep
+the original refusal and its context when diagnosing an admission failure.
+See [recovery diagnostics](logging.md#recovery-diagnostics) for replay and
+open-failure logging.
+
+## Rebuild with another layout
+
+`TreeLayout` supplies named B+ and radix sizes to a writable open. Pass
+`default_tree_layout` for every handle that needs a fresh journal rebuild.
+Use `replay_tree_layouts` to override that default for particular handle UUIDs.
+
+```python
+from gyldan_shared import Catalog, TreeLayout
+
+layout = TreeLayout(bplus_node_size=5, radix_node_size=732)
+with Catalog("./data").open(name="library", default_tree_layout=layout) as database:
+    print(database.get_handle("main").get_version())
+```
+
+For a known child UUID, pass
+`replay_tree_layouts={child_id: TreeLayout(bplus_node_size=3, radix_node_size=2)}`
+along with the common default. The override wins for that child. Without either
+option, a full rebuild uses a readable predecessor's layout or the built-in
+sizes, 8 and 64. Ordinary reopen, journal catch-up and activation of an already
+prepared working copy keep the existing root layout. Supplying a layout alone
+leaves a healthy working copy in service.
 
 ## If opening refuses
 

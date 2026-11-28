@@ -52,6 +52,15 @@ The CLI accepts a global option before the command:
 gyldan-shared --catalog ./data --database library --log-level debug info
 ```
 
+## Recovery diagnostics
+
+Set `log_level="info"` on `Catalog.open()` to capture recovery activity
+during the open. Shared logs replay and activation as `recovery.phase`
+events. A failed native open logs `database.open_failed`. A format-lock
+refusal happens before replay starts. Retain the exception's `reason`
+alongside the log, because the event for a lock refusal identifies the
+native-open phase and the exception carries `busy`.
+
 ## Thresholds and lifetime
 
 The levels are trace, debug, info, warning, error, critical and off. Categories

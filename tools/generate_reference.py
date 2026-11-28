@@ -128,6 +128,7 @@ ReFS and unqualified routes refuse. See [platform capabilities](../operations/pl
 
 """
     method_notes = {
+        "start_transaction": "Try the handle's writer lock once. Raises WriterBusy if another transaction holds it.",
         "get_handle": "Obtain CoreHandle, a Core Py provider, by root label (default `main`) or an existing child UUID; pass it to ObjectHandle for generated classes.",
         "version": "Complete ancestry coordinates: `(handle_uuid, change_number)` pairs.",
         "change": "Current receiver-local committed change; a live view can advance after another writer commits.",
@@ -151,7 +152,21 @@ ReFS and unqualified routes refuse. See [platform capabilities](../operations/pl
     for repository, path in sources:
         tree = ast.parse(ref.text(repository, path))
         for node in tree.body:
-            if isinstance(node, ast.ClassDef) and node.name in {"Catalog", "NativeDatabaseSession", "NativeHandle", "CoreHandle", "NativeInstance", "NativeBuilder", "NativeQueryCursor"}:
+            if isinstance(node, ast.ClassDef) and node.name == "TreeLayout":
+                fields = [
+                    f"{ast.unparse(field.target)}={ast.unparse(field.value)}"
+                    for field in node.body
+                    if isinstance(field, ast.AnnAssign) and field.value is not None
+                ]
+                result += f"## `TreeLayout(*, {', '.join(fields)})`\n\n"
+                result += """An immutable set of named node sizes for a fresh journal rebuild.
+The B+ size counts keys, and the radix size counts slots. Values are integers
+of at least two, subject to storage limits. Pass one layout as
+`default_tree_layout` and use `replay_tree_layouts` for per-handle overrides.
+See [rebuild with another layout](../operations/recovery-and-backups.md#rebuild-with-another-layout).
+
+"""
+            elif isinstance(node, ast.ClassDef) and node.name in {"Catalog", "NativeDatabaseSession", "NativeHandle", "CoreHandle", "NativeInstance", "NativeBuilder", "NativeQueryCursor"}:
                 result += f"## `{node.name}`\n\n"
                 if node.name == "NativeHandle":
                     result += "These lower-level scripting conveniences are inherited by CoreHandle. Applications normally use generated objects through ObjectHandle. Do not construct a native capsule yourself. `last_commit` starts as `None` and records this wrapper's last successful commit acknowledgment.\n\n"
@@ -234,7 +249,7 @@ gyldan-shared [GLOBAL OPTIONS] COMMAND [COMMAND OPTIONS]
             default = required if not action.option_strings else ("—" if action.default == argparse.SUPPRESS else "unset" if action.default is None else repr(action.default))
             if action.required:
                 default = "required"
-            help_text = action.help or ""
+            help_text = (action.help or "").removesuffix(" (default: %(default)s)")
             if action.choices:
                 help_text += " Choices: " + ", ".join(map(str, action.choices)) + "."
             if isinstance(action, argparse._AppendAction):
@@ -325,6 +340,39 @@ Use `gyldan-shared` / `gyldan::shared` for the native assembly. A source workspa
 can supply sibling packages through `GYLDAN_DEPENDENCY_ROOT`; installed consumers
 use `CMAKE_PREFIX_PATH`. Test support is separate from production dependencies.
 Follow the selected package's build and provider requirements.
+
+## File region locks
+
+`gyldan::files::LockOptions` selects a shared or exclusive hold on one byte
+of a named lock file. The API uses the same options on Windows and POSIX.
+The default constructor takes byte zero exclusively. This example holds
+byte one shared and opens an existing file with read access.
+
+```cpp
+namespace f = gyldan::files;
+namespace b = gyldan::base;
+
+f::DiskLock::name_type key(folder, name);
+f::DiskLock reader(key, f::LockOptions{
+    .hold = f::LockHold::shared,
+    .offset = b::ByteOffset::at(1),
+    .access = f::FileAccess::read_only,
+});
+```
+
+Acquisition returns immediately and throws `files::LockBusy` on contention.
+Disjoint byte offsets are independent. Shared manages byte zero for
+writable opens and byte one for format recovery. See
+[recovery and backups](../operations/recovery-and-backups.md#normal-reopening).
+
+## Runtime tree layouts
+
+The native engine reads the layout from the working-copy root. A B+ binding
+with `bplus_tree::RuntimeCapacity` takes `bplus_tree::NodeOptions{.node_size = 33}`
+when constructing its reader or writer. For a runtime radix map, pass
+`radix_map::NodeOptions{.node_size = 5}` to `RuntimeRadixMap::empty` or when
+loading its stored root. The sizes remain fixed for the lifetime of that
+working copy.
 
 ## Package index
 

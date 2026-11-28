@@ -63,14 +63,19 @@ the error and relevant identities rather than adding an automatic retry loop.
 
 ## Writer contention
 
-Writer authority is scoped to the relevant storage unit. A transaction on one
-unit does not imply every independent unit is busy. Merge can require authority
-on both source and destination.
+Multiple writable sessions can stay open. Writer authority is scoped to a
+handle, so write transactions on different handles can proceed concurrently.
+Merge can require authority on both source and destination.
 
-For ordinary contention, finish or close the application that owns the attempt,
-then retry according to application policy. Keep transactions short enough that
-the required writer is not held while waiting for human input. Do not delete
-lock files, bypass process checks or force a second writer into storage.
+Starting a transaction tries the handle's writer lock once. A contested
+lock raises `WriterBusy` with reason `writer_busy` before the transaction
+starts. Applications that choose to retry control the delay.
+
+An incompatible-format writable open can raise `DatabaseRefused` with
+reason `busy` when another session blocks recovery. Close the other session
+and retry the open. The first attempt leaves the journal and working copy
+intact. See [recovery and backups](recovery-and-backups.md#normal-reopening)
+for the database-open and format regions.
 
 ## Useful incident information
 

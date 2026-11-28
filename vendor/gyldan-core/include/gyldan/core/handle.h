@@ -1,5 +1,6 @@
 // Model-only provider seam; copies of a handle share provider state.
 #pragma once
+#include <gyldan/base/tree_layout.h>
 #include <cstddef>
 #include <memory>
 #include <string_view>
@@ -8,6 +9,7 @@
 #include "gyldan/core/cursor.h"
 #include "gyldan/core/history.h"
 #include "gyldan/core/migration.h"
+#include "gyldan/core/query_order.h"
 
 namespace gyldan::core {
 struct ModelTraits : FoundationTraits {
@@ -62,7 +64,7 @@ template <class Traits = ModelTraits> class HandleProvider {
     virtual handle_type fixed() const = 0;
     virtual handle_type snapshot(SnapshotState state) const = 0;
     virtual handle_type ancestor(const Uuid &handle) const = 0;
-    virtual handle_type create_handle(HandleMode mode) = 0;
+    virtual handle_type create_handle(HandleMode mode, base::TreeLayout layout) = 0;
     virtual std::vector<handle_type> children() const = 0;
     virtual void close() = 0;
     virtual InTransaction in_transaction() const = 0;
@@ -108,7 +110,8 @@ template <class Traits = ModelTraits> class HandleProvider {
     virtual void set_store(std::string_view property, const key_type &key,
                            const value_type &value) = 0;
     virtual InstanceCursor instances_of(const Uuid &concept_id) const = 0;
-    virtual InstanceCursor find(const Uuid &concept_id, const condition_type &condition) const = 0;
+    virtual InstanceCursor find(const Uuid &concept_id, const condition_type &condition,
+                                QueryOrder order = {}) const = 0;
     // The identities instances_of and find return, in the same order, without
     // the cursor's schema metadata. A provider may answer them more cheaply;
     // the defaults read the cursors.
@@ -228,8 +231,8 @@ template <class Traits> class BasicHandle {
         return provider().ancestor(handle);
     }
 
-    handle_type create_handle(HandleMode mode) {
-        return provider().create_handle(mode);
+    handle_type create_handle(HandleMode mode, base::TreeLayout layout = {}) {
+        return provider().create_handle(mode, layout);
     }
 
     std::vector<handle_type> children() const {
@@ -365,8 +368,9 @@ template <class Traits> class BasicHandle {
         return provider().instances_of(concept_id);
     }
 
-    InstanceCursor find(const Uuid &concept_id, const condition_type &condition) const {
-        return provider().find(concept_id, condition);
+    InstanceCursor find(const Uuid &concept_id, const condition_type &condition,
+                        QueryOrder order = {}) const {
+        return provider().find(concept_id, condition, std::move(order));
     }
 
     std::vector<Uuid> instance_ids(const Uuid &concept_id) const {

@@ -39,9 +39,13 @@ captured without conversion. Runtime fixed/copied references are persisted
 through their provider's stored codecs and returned as runtime references.
 A present zero/null is distinct from an absent field or entry.
 
-`StandardCapacity::leaf` and `::branch` are typed EntryCount constants of 64.
+`StandardCapacity::leaf` and `::branch` are typed EntryCount constants of eight.
 Custom capacity types have the same shape; minima are two leaf entries and three
-branch children. The engine is one template for every key policy and binding.
+branch children. `RuntimeCapacity` selects one tree type for every configured
+node size. It uses `NodeOptions::node_size` as the maximum number of leaf
+entries or branch separators. A branch can have one more child than separator.
+The minimum node size is two. The slot ID representation bounds the maximum by
+`NodeOptions::max_node_size`. A concrete store can impose tighter limits.
 
 `Root` contains the top descriptor reference, Height and EntryCount. It offers
 `is_empty()`, `height()`, `size()` and equality of those three parts. `empty()`
@@ -81,6 +85,17 @@ access is refused by the provider. The writer tracks a separate mutation epoch
 for each tree, including empty trees; unrelated tree edits do not invalidate a
 cursor. The persistent marker prevents colliding slot IDs in another domain
 from silently resolving a foreign root.
+
+For a tree using `RuntimeCapacity`, bind the same node size to each context
+that accesses it. Node descriptors persist and validate the capacities used
+when they were allocated. The constructors reject invalid options immediately,
+and a size mismatch when opening a descriptor is reported as damage.
+
+```cpp
+const bplus_tree::NodeOptions options{.node_size = 33};
+Binding::Reader<View> reader(view, state, tree_id, options);
+Binding::Writer writer(tx, state, options);
+```
 
 ## Reads and inspection
 

@@ -4,7 +4,7 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-core-py: src/gyldan_core/values.py](https://github.com/owebeeone/gyldan-core-py/blob/e74f51ef70544af82f2adde4466e82d8d30f7254/src/gyldan_core/values.py); [gyldan-core-py: src/gyldan_core/errors.py](https://github.com/owebeeone/gyldan-core-py/blob/e74f51ef70544af82f2adde4466e82d8d30f7254/src/gyldan_core/errors.py); [gyldan-core: include/gyldan/core/value.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/value.h); [gyldan-core: include/gyldan/core/errors.h](https://github.com/owebeeone/gyldan-core/blob/0e13d2fcdb8fc156f8be36fa290d1e470c9c933c/include/gyldan/core/errors.h).
+Source: [gyldan-core-py: src/gyldan_core/values.py](https://github.com/owebeeone/gyldan-core-py/blob/bc03c77231ca368cda3b578b145dde1c6a780442/src/gyldan_core/values.py); [gyldan-core-py: src/gyldan_core/errors.py](https://github.com/owebeeone/gyldan-core-py/blob/bc03c77231ca368cda3b578b145dde1c6a780442/src/gyldan_core/errors.py); [gyldan-core: include/gyldan/core/value.h](https://github.com/owebeeone/gyldan-core/blob/a1ca59422f574e72182125ec5956d0b02300c73f/include/gyldan/core/value.h); [gyldan-core: include/gyldan/core/errors.h](https://github.com/owebeeone/gyldan-core/blob/a1ca59422f574e72182125ec5956d0b02300c73f/include/gyldan/core/errors.h).
 
 ## Generated objects and typed Core values
 

@@ -50,6 +50,22 @@ conversions, and a merge can use the receiving parent's approved path.
 These operations work within the model's schema and history. Earlier alpha
 storage formats and APIs carry no backward compatibility guarantee.
 
+## Native working copies and journals
+
+The kind version is stored in the common header of each file. Each kind
+has its own version domain.
+
+| File kind | Current format | What the version covers |
+| --- | --- | --- |
+| Working-copy root | 4.0 | Publication metadata and the physical tree layout for the handle's working set |
+| Numbered segment | 2.0 | The segment envelope. The matching working-copy root governs how its tree payloads are interpreted. |
+| Journal | 1.0 | Logical changes and commit framing independent of the tree node sizes |
+
+An earlier mapped working copy with a supported journal can be
+[rebuilt on writable open](../operations/recovery-and-backups.md#normal-reopening).
+The reader refuses unsupported journal majors. Close clients from earlier
+alpha builds before the first upgrade to the advisory region protocol.
+
 ## Before an upgrade
 
 1. Identify the installed and proposed versions and their supported native

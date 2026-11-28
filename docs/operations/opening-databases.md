@@ -63,6 +63,26 @@ Windows routes still refuse. Check your build's capability record; making a
 directory by hand does not establish the required guarantee. See
 [platform capabilities](platforms.md).
 
+## Configure tree node sizes
+
+Native creation accepts named sizes for each handle's B+ and radix trees.
+The defaults are 8 keys per B+ node and 64 slots per radix node. A B+ branch
+can have one more child than its key capacity. Use integer sizes of at least
+2, within the allocator and segment limits. Odd sizes are supported.
+
+```python
+from gyldan_core import HandleEnum
+
+with catalog.create("library_tuned", bplus_node_size=33, radix_node_size=5) as database:
+    root = database.get_handle("main")
+    child = root.create_handle(HandleEnum.COW, bplus_node_size=3, radix_node_size=732)
+    print(child.get_id())
+```
+
+The root header for each handle records its own layout. Later opens use that
+layout for its numbered segments. To specify sizes for a fresh journal
+rebuild, use [the replay layout options](recovery-and-backups.md#rebuild-with-another-layout).
+
 ## Own sessions explicitly
 
 Use context managers or `close()`. Close is terminal and idempotent; reopen by
@@ -83,6 +103,12 @@ application limits automatically. See [resource capabilities](platforms.md).
 Read-only mode is a capability boundary. It does not grant permission to create
 missing schema or repair an unready database by writing. Opening a historical
 view also provides no permission to modify it.
+
+Multiple writable sessions can be open together. The writer lock is per
+handle, and each handle admits one write transaction at a time. A read-only
+session holds a shared format region for its lifetime. An incompatible-format
+rebuild needs that region exclusively and returns `DatabaseRefused("busy")`
+while a reader holds it.
 
 For open refusals, continue with [errors](errors.md) and
 [recovery and backups](recovery-and-backups.md).

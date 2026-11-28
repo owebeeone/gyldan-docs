@@ -332,7 +332,8 @@ root-journal filename selects from that catalogue; it does not avoid the scan.
   open, by which gyldan-shared keeps a rebuild from replacing files under
   another open (SHR-28 there). It is a lock file as CAT-61 describes, with a
   name derived from the database's UUID alone. It is a different file from
-  every unit's lock file, and CAT-66 holds for it.
+  every unit's lock file, and CAT-66 holds for it. Shared uses byte 0 for
+  writable opens and byte 1 for format recovery in this same file.
 
 ## Interface (proposed)
 

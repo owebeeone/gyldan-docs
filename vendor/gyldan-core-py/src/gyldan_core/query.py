@@ -29,6 +29,27 @@ class ConditionKind(Enum):
 
 
 @dataclass(frozen=True)
+class SortTerm:
+    """A keyless field, direction and missing-value placement for Handle.find."""
+
+    property_name: str
+    descending: bool = False
+    missing: str = "last"
+
+    def __post_init__(self):
+        _text(self.property_name, nonempty=True)
+        if (type(self.descending) is not bool or type(self.missing) is not str
+                or self.missing not in ("first", "last")):
+            raise NotAcceptable("invalid_query_order")
+
+
+def _query_order(order):
+    if type(order) is not tuple or any(not isinstance(term, SortTerm) for term in order):
+        raise NotAcceptable("invalid_query_order")
+    return tuple(SortTerm(term.property_name, term.descending, term.missing) for term in order)
+
+
+@dataclass(frozen=True)
 class Look:
     property_name: str | None = None
     kind: LookKind = LookKind.SINGLE

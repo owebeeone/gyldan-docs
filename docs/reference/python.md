@@ -4,7 +4,7 @@ This page is generated from committed, pinned source snapshots.
 The [source inventory](sources.md) identifies each exact revision; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/e74f51ef70544af82f2adde4466e82d8d30f7254/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/core_provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/src/gyldan_shared/core_provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/2956e583d3c537599f2f6191cd8819b552187da4/src/gyldan_shared/_logging.py).
+Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/609ff8a301642686d25c3f10b2866188b4fc8722/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/bc03c77231ca368cda3b578b145dde1c6a780442/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/2deb4d45ae37e25ebf51e9423289bf5f6229a459/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/core_provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/2deb4d45ae37e25ebf51e9423289bf5f6229a459/src/gyldan_shared/core_provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/2deb4d45ae37e25ebf51e9423289bf5f6229a459/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/2deb4d45ae37e25ebf51e9423289bf5f6229a459/src/gyldan_shared/_logging.py).
 
 ## Choose the interface
 
@@ -38,7 +38,7 @@ creation skips from later Windows directory changes. The lower-level
 NativeHandle scripting conveniences remain available through CoreHandle for
 existing scripts and the CLI.
 
-Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/c4d4b7011d6da69b94c0d7a1ae7f1273ca25d8b4/src/gyldan/objects.py).
+Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/609ff8a301642686d25c3f10b2866188b4fc8722/src/gyldan/objects.py).
 
 ### `ObjectHandle`
 
@@ -54,10 +54,10 @@ Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python
 | `create(concept, **properties)` | See the owner contract for provider obligations and errors. |
 | `transaction()` | See the owner contract for provider obligations and errors. |
 | `at(version)` | See the owner contract for provider obligations and errors. |
-| `create_handle(mode, *, parents=())` | See the owner contract for provider obligations and errors. |
+| `create_handle(mode, *, parents=(), bplus_node_size=8, radix_node_size=64)` | See the owner contract for provider obligations and errors. |
 | `define(declaration, *, name=None)` | Apply a class declaration in the caller's transaction. |
 
-Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/e74f51ef70544af82f2adde4466e82d8d30f7254/src/gyldan_core/interfaces.py).
+Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/bc03c77231ca368cda3b578b145dde1c6a780442/src/gyldan_core/interfaces.py).
 
 ### `ConceptInstance`
 
@@ -111,7 +111,7 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 | `get_concept(concept_name: str)` | See the owner contract for provider obligations and errors. |
 | `get_concept_instance(concept_name: str, instance_id: str, *, include_derived: bool=False)` | See the owner contract for provider obligations and errors. |
 | `instances_of(concept_id: str)` | See the owner contract for provider obligations and errors. |
-| `find(concept_id: str, condition: Condition)` | See the owner contract for provider obligations and errors. |
+| `find(concept_id: str, condition: Condition, *, order: tuple[SortTerm, ...]=())` | See the owner contract for provider obligations and errors. |
 | `get_store_property(property_name: str)` | See the owner contract for provider obligations and errors. |
 | `set_store_property(property_name: str, value: PropertyValue)` | See the owner contract for provider obligations and errors. |
 | `set_keyed_store_property(property_name: str, key: Key, value: PropertyValue)` | See the owner contract for provider obligations and errors. |
@@ -130,7 +130,7 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 | `get_parent_ids()` | See the owner contract for provider obligations and errors. |
 | `iterator()` | See the owner contract for provider obligations and errors. |
 | `iterator_for(properties: set[PropertyKey], *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
-| `create_handle(mode: HandleEnum, *, parents: tuple['Handle', ...]=())` | See the owner contract for provider obligations and errors. |
+| `create_handle(mode: HandleEnum, *, parents: tuple['Handle', ...]=(), bplus_node_size: int=8, radix_node_size: int=64)` | See the owner contract for provider obligations and errors. |
 | `merge(*, parent: 'Handle \| None'=None)` | See the owner contract for provider obligations and errors. |
 | `merge_to_parent(keys: set[PropertyKey] \| AllKeysEnum, *, parent: 'Handle \| None'=None)` | See the owner contract for provider obligations and errors. |
 
@@ -167,6 +167,14 @@ Files capabilities: the captured provider baseline has expected Windows creation
 skips. Fresh Windows creation requires a separately qualified NTFS build;
 ReFS and unqualified routes refuse. See [platform capabilities](../operations/platforms.md).
 
+## `TreeLayout(*, bplus_node_size=8, radix_node_size=64)`
+
+An immutable set of named node sizes for a fresh journal rebuild.
+The B+ size counts keys, and the radix size counts slots. Values are integers
+of at least two, subject to storage limits. Pass one layout as
+`default_tree_layout` and use `replay_tree_layouts` for per-handle overrides.
+See [rebuild with another layout](../operations/recovery-and-backups.md#rebuild-with-another-layout).
+
 ## `NativeDatabaseSession`
 
 | Member | Contract |
@@ -183,14 +191,19 @@ ReFS and unqualified routes refuse. See [platform capabilities](../operations/pl
 | `is_closed()` | Delegates to the native session/provider; native errors propagate. |
 | `close()` | Delegates to the native session/provider; native errors propagate. |
 
-### `open_database(path, *, database_id=None, name=None, root_journal=None, read_only=False, log_level=None, log_directory=None)`
+### `open_database(path, *, database_id=None, name=None, root_journal=None, read_only=False, log_level=None, log_directory=None, default_tree_layout=None, replay_tree_layouts=None)`
 
 Open real Shared storage; environment logging is applied before recovery.
 
 GYLDAN_ENABLE_LOGS accepts a severity, a true value (warning), or a false
 value (disabled). An explicit log_level overrides the environment.
 
-### `create_database(path, name, *, log_level=None, log_directory=None, segment_size=None, directory_durability='required')`
+For a fresh journal rebuild, default_tree_layout supplies a TreeLayout
+for all handles. The optional replay_tree_layouts mapping overrides it for
+individual handle UUIDs. Ordinary open and activation of a prepared
+working copy use the sizes recorded in its root header.
+
+### `create_database(path, name, *, log_level=None, log_directory=None, segment_size=None, bplus_node_size=8, radix_node_size=64, directory_durability='required')`
 
 Create with required directory sync or explicitly allow best effort on local ReFS.
 
@@ -225,7 +238,7 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `check_migrations(prepared, report)` | Delegates to the native session/provider; native errors propagate. |
 | `stage_schema_change(expected_attempt, prepared, assessment)` | Delegates to the native session/provider; native errors propagate. |
 | `close()` | Delegates to the native session/provider; native errors propagate. |
-| `start_transaction()` | Delegates to the native session/provider; native errors propagate. |
+| `start_transaction()` | Try the handle's writer lock once. Raises WriterBusy if another transaction holds it. |
 | `commit()` | Return this attempt's acknowledged change and update `last_commit`. |
 | `rollback()` | Abandon the open transaction; does not delete earlier committed changes. |
 | `at(version)` | Read-only historical view, not a destructive restore. |
@@ -235,7 +248,7 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `get_concept(concept_name)` | Delegates to the native session/provider; native errors propagate. |
 | `get_concept_instance(concept_name, instance_id, *, include_derived=False)` | Delegates to the native session/provider; native errors propagate. |
 | `instances_of(concept_id)` | Delegates to the native session/provider; native errors propagate. |
-| `find(concept_id, condition)` | Delegates to the native session/provider; native errors propagate. |
+| `find(concept_id, condition, *, order=())` | Delegates to the native session/provider; native errors propagate. |
 | `describe_instance(instance_id)` | Delegates to the native session/provider; native errors propagate. |
 | `schema(concept_id)` | Delegates to the native session/provider; native errors propagate. |
 | `reading(instance_id, property_name, key=None, *, cached=None, entries=False, committed=False)` | Delegates to the native session/provider; native errors propagate. |
@@ -245,7 +258,7 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `set_keyed_store_property(property_name, key, value)` | Delegates to the native session/provider; native errors propagate. |
 | `get_parent_ids()` | Delegates to the native session/provider; native errors propagate. |
 | `iterator()` | Delegates to the native session/provider; native errors propagate. |
-| `create_handle(mode, *, parents=())` | Delegates to the native session/provider; native errors propagate. |
+| `create_handle(mode, *, parents=(), bplus_node_size=8, radix_node_size=64)` | Delegates to the native session/provider; native errors propagate. |
 | `merge(*, parent=None)` | Delegates to the native session/provider; native errors propagate. |
 | `merge_to_parent(keys, *, parent=None)` | Delegates to the native session/provider; native errors propagate. |
 | `history(instance_id, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
@@ -308,7 +321,7 @@ These lower-level scripting conveniences are inherited by CoreHandle. Applicatio
 | `at(change)` | Read-only historical view, not a destructive restore. |
 | `previous_change(before=None)` | Previous transaction in this handle, or `None` at the beginning. |
 | `versions()` | Iterate receiver-local committed change numbers newest first. |
-| `start_transaction()` | Delegates to the native session/provider; native errors propagate. |
+| `start_transaction()` | Try the handle's writer lock once. Raises WriterBusy if another transaction holds it. |
 | `commit()` | Return this attempt's acknowledged change and update `last_commit`. |
 | `rollback()` | Abandon the open transaction; does not delete earlier committed changes. |
 | `transaction()` | Commit on normal body exit; attempt rollback on a body exception. Commit errors propagate. |

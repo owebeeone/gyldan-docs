@@ -449,9 +449,10 @@ either.
   UUID and actual concept identity, with the metadata of CORE-146 sufficient
   to construct concept instances from the results. Properties are read
   through the owning handle; a result does not eagerly gather every property
-  of an instance. A condition is a value
-  given to the call, never text to be read as a language, and has no part
-  that orders or limits the result: that belongs to a layer above.
+  of an instance. A condition is a typed value. Explicit ordering is a
+  separate option on `find`, as an ordered list of keyless property names,
+  directions and missing-value placements. An empty order uses the ordinary
+  listing order.
 - **CORE-146.** Query execution belongs to the database provider. A cursor
   supplies all identity and concept/schema metadata needed to materialize
   each result as an instance of its actual concept, including derived
@@ -467,7 +468,11 @@ either.
   logical metadata, never generated Python code. They preserve the caller's
   object/handle identity policy rather than requiring a new public handle
   or rebinding an existing object on each query. The provider performs all
-  matching; consumers may wrap results but do not filter them themselves.
+  matching and ordering. For explicit order, the provider validates the sort
+  fields on the queried concept and its visible derived concepts before
+  yielding results. It uses raw scalar values in the captured query view,
+  classifies absent, null and NaN together for the requested missing
+  placement, and breaks all ties by ascending UUID.
 - **CORE-43.** Moved to
   [gyldan-query](../../gyldan-query/dev-docs/REQUIREMENTS.md) as QRY-10:
   numbers compare by value.

@@ -8,6 +8,7 @@ enum class LookupState { found, unknown_file, missing, conflicted, changed, inva
 // read-only policy may coalesce names only after proving one physical identity
 // and identical validated common envelopes; diagnostics remain untouched.
 enum class LookupPolicy { strict, same_physical_aliases };
+enum class MappedVersionPolicy { supported_only, observe_incompatible };
 
 class ReplacementRefused : public std::logic_error {
     LookupState reason_;
@@ -54,6 +55,7 @@ template <class Traits> class Catalog {
     using Access = typename Traits::file_access;
     folder &folder_;
     KindReaders readers_;
+    MappedVersionPolicy mapped_versions_;
     const std::shared_ptr<const detail::ObservationScope> scope_ =
         std::make_shared<detail::ObservationScope>();
 
@@ -65,7 +67,28 @@ template <class Traits> class Catalog {
 
     Read bounded_read(file &opened, ReadExtent extent = ReadExtent::entire_header) const {
         auto bytes = opened.read(base::ByteOffset::zero(), fixed_prefix_size());
-        auto prefix = detail::prefix_check(bytes, readers_.registry());
+        const auto *registry = &readers_.registry();
+        auto prefix = detail::prefix_check(bytes, *registry);
+        std::optional<KindRegistry> envelope_registry;
+        if (mapped_versions_ == MappedVersionPolicy::observe_incompatible &&
+            prefix.check == HeaderCheck::unknown_major &&
+            prefix.detail->version == VersionDomain::kind) {
+            KindBytes code{};
+            std::copy_n(bytes.begin() + 8, code.size(), code.begin());
+            const auto kind = FileKind::from_bytes(code);
+            const auto major = MajorVersion::of(static_cast<std::uint16_t>(detail::get(bytes, 16, 2)));
+            if ((kind == FileKind::root() || kind == FileKind::segment()) &&
+                detail::raw(major) != 0) {
+                const auto role = kind == FileKind::root() ? FileRole::unit_root
+                                                           : FileRole::unit_segment;
+                envelope_registry.emplace(*registry);
+                envelope_registry->add({kind, major, base::ByteCount::bytes(0), largest_header(),
+                                        {role}});
+                registry = &*envelope_registry;
+                extent = ReadExtent::common_only;
+                prefix = detail::prefix_check(bytes, *registry);
+            }
+        }
         if (prefix.check != HeaderCheck::good) {
             return {std::move(prefix), std::move(bytes)};
         }
@@ -73,7 +96,7 @@ template <class Traits> class Catalog {
             opened.read(base::ByteOffset::at(detail::prefix_size),
                         base::ByteCount::bytes(detail::identity_size - detail::prefix_size));
         base::append(bytes, next);
-        auto checked = read_header(bytes, readers_.registry());
+        auto checked = read_header(bytes, *registry);
         if (checked.check != HeaderCheck::cut_short || bytes.size() < detail::identity_size) {
             return {std::move(checked), std::move(bytes)};
         }
@@ -87,7 +110,7 @@ template <class Traits> class Catalog {
             // interprets private bytes. Supply scratch padding, not file data.
             bytes.resize(static_cast<std::size_t>(total), 0);
         }
-        auto result = read_header(bytes, readers_.registry());
+        auto result = read_header(bytes, *registry);
         return {std::move(result), std::move(bytes)};
     }
 
@@ -116,8 +139,9 @@ template <class Traits> class Catalog {
     }
 
   public:
-    explicit Catalog(folder &source, KindReaders readers)
-        : folder_(source), readers_(std::move(readers)) {}
+    explicit Catalog(folder &source, KindReaders readers,
+                     MappedVersionPolicy mapped_versions = MappedVersionPolicy::supported_only)
+        : folder_(source), readers_(std::move(readers)), mapped_versions_(mapped_versions) {}
 
     Catalog(const Catalog &) = delete;
     Catalog &operator=(const Catalog &) = delete;

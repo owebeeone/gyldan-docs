@@ -113,6 +113,13 @@ namespace gyldan::bplus_tree {
 // Directory is a replaceable persistent slot map. State/root installation is
 // owner-controlled; no hidden current transaction and no copied-object table.
 template <class S, class Directory> class SlotBinding {
+    static NodeOptions checked(NodeOptions options) {
+        if (!options.valid()) {
+            throw InvalidTreeUse(TreeFault::invalid_capacity);
+        }
+        return options;
+    }
+
   public:
     using Store = S;
     using Ref = typename S::template fixed_ref<std::byte>;
@@ -138,14 +145,15 @@ template <class S, class Directory> class SlotBinding {
         const View *view_;
         State state_;
         TreeId owner_;
+        NodeOptions options_;
 
       public:
-        Reader(const View &view, const State &state, TreeId owner)
-            : view_(&view), state_(state), owner_(owner) {
+        Reader(const View &view, const State &state, TreeId owner, NodeOptions options = {})
+            : view_(&view), state_(state), owner_(owner), options_(checked(options)) {
             validate();
         }
 
-        Reader(View &&, const State &, TreeId) = delete;
+        Reader(View &&, const State &, TreeId, NodeOptions = {}) = delete;
 
         void validate() const {
             static_cast<void>(view_->number());
@@ -158,6 +166,10 @@ template <class S, class Directory> class SlotBinding {
 
         TreeId owner() const noexcept {
             return owner_;
+        }
+
+        NodeOptions node_options() const noexcept {
+            return options_;
         }
 
         const Identity *domain() const noexcept {
@@ -195,6 +207,7 @@ template <class S, class Directory> class SlotBinding {
 
         typename S::transaction *tx_;
         State *state_;
+        NodeOptions options_;
         std::map<TreeId, std::uint64_t> epochs_;
         std::unique_ptr<Memo> memo_;
         bool preparing_ = false;
@@ -253,7 +266,8 @@ template <class S, class Directory> class SlotBinding {
         }
 
       public:
-        Writer(typename S::transaction &tx, State &state) : tx_(&tx), state_(&state) {
+        Writer(typename S::transaction &tx, State &state, NodeOptions options = {})
+            : tx_(&tx), state_(&state), options_(checked(options)) {
             validate();
         }
 
@@ -267,6 +281,10 @@ template <class S, class Directory> class SlotBinding {
         typename S::transaction &storage() const {
             validate();
             return *tx_;
+        }
+
+        NodeOptions node_options() const noexcept {
+            return options_;
         }
 
         const Identity *domain() const noexcept {
@@ -306,6 +324,10 @@ template <class S, class Directory> class SlotBinding {
 
             TreeId owner() const noexcept {
                 return owner_;
+            }
+
+            NodeOptions node_options() const noexcept {
+                return writer_->node_options();
             }
 
             const Identity *domain() const noexcept {
@@ -389,6 +411,10 @@ template <class S, class Directory> class SlotBinding {
         auto &storage() const {
             ready();
             return writer_->storage();
+        }
+
+        NodeOptions node_options() const noexcept {
+            return writer_->node_options();
         }
 
         const Identity *domain() const noexcept {

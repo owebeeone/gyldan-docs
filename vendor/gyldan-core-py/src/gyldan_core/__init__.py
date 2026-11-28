@@ -33,6 +33,7 @@ from .interfaces import (
     StorageIf,
 )
 from .logging import LoggingControl
+from .query import SortTerm
 from .migrations import (
     MigrationAssessment,
     MigrationInvocation,
@@ -125,6 +126,7 @@ __all__ = [
     "QueryCursor",
     "QueryKey",
     "QueryMetadata",
+    "SortTerm",
     "QueryView",
     "SchemaChanged",
     "StagingIOError",

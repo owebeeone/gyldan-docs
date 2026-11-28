@@ -1,4 +1,5 @@
 #pragma once
+#include <gyldan/base/tree_layout.h>
 #include <algorithm>
 #include <array>
 #include <exception>
@@ -14,6 +15,15 @@ using SegmentSize = generations::SegmentSize;
 using GenerationNumber = generations::GenerationNumber;
 using AllocationMark = generations::AllocationMark;
 using Tier = generations::Tier;
+
+inline constexpr bool tree_layout_fits_segment(base::TreeLayout layout,
+                                              SegmentSize capacity) noexcept {
+    // Generations reserves the first 8 KiB when bounding a single allocation.
+    // Each radix branch needs at least one 64-bit stored reference per slot.
+    const auto payload = base::NumberAccess::raw(capacity.bytes()) - 8192;
+    return layout.valid() && layout.radix_node_size <= payload / sizeof(std::uint64_t);
+}
+
 enum class Access { reader, writer, rebuilding };
 enum class Availability { ready, rebuilding };
 enum class Trust { trusted, not_trusted };
@@ -190,14 +200,17 @@ class RootSnapshot {
     Tier tier_;
     SegmentSize capacity_;
     std::optional<PhysicalRecoveryRecord> physical_recovery_;
+    base::TreeLayout tree_layout_;
 
   public:
     RootSnapshot(catalog::CommonHeader common, RootLineage lineage, RootHead head,
                  Availability availability, Standing standing, files::BootIdentity boot, Tier tier,
-                 SegmentSize capacity, std::optional<PhysicalRecoveryRecord> physical_recovery = {})
+                 SegmentSize capacity, std::optional<PhysicalRecoveryRecord> physical_recovery = {},
+                 base::TreeLayout tree_layout = {})
         : common_(std::move(common)), lineage_(std::move(lineage)), head_(std::move(head)),
           availability_(availability), standing_(standing), boot_(boot), tier_(tier),
-          capacity_(capacity), physical_recovery_(std::move(physical_recovery)) {}
+          capacity_(capacity), physical_recovery_(std::move(physical_recovery)),
+          tree_layout_(tree_layout) {}
 
     RootIdentity identity() const {
         return {common_.database, common_.unit, *common_.coordinates.working_set(), common_.file};
@@ -235,6 +248,10 @@ class RootSnapshot {
         return capacity_;
     }
 
+    base::TreeLayout tree_layout() const noexcept {
+        return tree_layout_;
+    }
+
     files::BootIdentity recorded_boot() const noexcept {
         return boot_;
     }
@@ -256,6 +273,7 @@ struct UnitSpec {
     Availability initial_availability = Availability::ready;
     Incarnation incarnation = Incarnation::first();
     std::optional<RootIdentity> predecessor{};
+    base::TreeLayout tree_layout{};
 };
 
 inline UnitSpec RootSnapshot::unit_spec(const catalog::NamingContext &naming) const {
@@ -269,7 +287,8 @@ inline UnitSpec RootSnapshot::unit_spec(const catalog::NamingContext &naming) co
             capacity_,
             availability_,
             lineage_.incarnation,
-            lineage_.predecessor};
+            lineage_.predecessor,
+            tree_layout_};
 }
 enum class SealProgress { idle, completed, protection_failed };
 
@@ -303,5 +322,9 @@ inline constexpr std::size_t replaced_offset = 40;
 inline constexpr std::size_t ready_offset = 48;
 inline constexpr std::size_t boot_offset = 64;
 inline constexpr std::size_t boot_bytes = 80;
+inline constexpr std::size_t root_tree_layout_offset = boot_offset + boot_bytes;
+inline constexpr std::size_t root_tree_layout_values = 16;
+inline constexpr std::size_t root_tree_layout_bytes = 24;
+static_assert(root_tree_layout_offset + root_tree_layout_bytes <= root_header_bytes);
 } // namespace detail
 } // namespace gyldan::mapped

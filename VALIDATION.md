@@ -23,6 +23,20 @@ rendered page/reference counts are emitted by `tools/check_site.py` on each buil
 
 ## Executed examples
 
+### 28 November 2026, runtime layout and recovery examples
+
+On WSL ext4 with GCC 14 and CPython 3.14.4, `python tools/run_examples.py`
+passed all 10 examples against the newly installed wheels. The public tree
+layout snippets also ran in a fresh catalog. They verified independent root
+and child sizes and confirmed that a healthy reopen keeps the stored layout.
+
+A separate installed-wheel check replayed a version 1 journal from an
+earlier build into a version 4 root. It verified the committed data and
+journal bytes, the `busy` refusal under a reader in another process, and
+successful recovery after the reader closed. Diagnostics captured
+`recovery.phase` and `database.open_failed`. The installed Shared Python
+suite passed 190 tests with 7 skips.
+
 ### 26 November 2026, read index and migration examples
 
 `python tools/run_examples.py` ran 10 examples with 0 failures on macOS

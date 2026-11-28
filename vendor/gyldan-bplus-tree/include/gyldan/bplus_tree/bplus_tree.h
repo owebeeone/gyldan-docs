@@ -26,12 +26,41 @@ class BPlusTree {
     using Mutation = typename B::Mutation;
 
   private:
-    static constexpr auto leaf_capacity = base::NumberAccess::raw(Capacity::leaf);
-    static constexpr auto branch_capacity = base::NumberAccess::raw(Capacity::branch);
-    static constexpr auto width = std::max(leaf_capacity, branch_capacity);
-    static_assert(leaf_capacity >= 2 && branch_capacity >= 3);
-    static_assert(width <= (std::numeric_limits<std::uint64_t>::max() - 2) / 2);
-    static constexpr auto positions = 2 + 2 * width;
+    struct Capacities {
+        std::uint64_t leaf;
+        std::uint64_t branch;
+
+        constexpr auto positions() const noexcept {
+            return 2 + 2 * std::max(leaf, branch);
+        }
+    };
+
+    template <class Context> static Capacities capacities(const Context &context) {
+        if constexpr (std::same_as<Capacity, RuntimeCapacity>) {
+            const auto options = context.node_options();
+            if (!options.valid()) {
+                throw InvalidTreeUse(TreeFault::invalid_capacity);
+            }
+            return {options.node_size, options.node_size + 1};
+        } else {
+            static_cast<void>(context);
+            constexpr Capacities fixed{base::NumberAccess::raw(Capacity::leaf),
+                                       base::NumberAccess::raw(Capacity::branch)};
+            static_assert(fixed.leaf >= 2 && fixed.branch >= 3);
+            static_assert(std::max(fixed.leaf, fixed.branch) <=
+                          (std::numeric_limits<std::uint64_t>::max() - 2) / 2);
+            return fixed;
+        }
+    }
+
+    static Capacities capacities(const Node &node) noexcept {
+        return {node.leaf_capacity.value(), node.branch_capacity.value()};
+    }
+
+    static auto capacity(const Node &node) noexcept {
+        return node.level.value() == 0 ? node.leaf_capacity.value()
+                                       : node.branch_capacity.value();
+    }
 
     struct Entry {
         Ref key;
@@ -160,7 +189,7 @@ class BPlusTree {
 
   private:
     static SlotId position(const Node &node, std::uint64_t offset) {
-        if (offset >= positions) {
+        if (offset >= capacities(node).positions()) {
             detail::damaged();
         }
         return SlotId::at(detail::checked_add(node.first.value(), offset));
@@ -171,7 +200,8 @@ class BPlusTree {
     }
 
     static SlotId data_position(const Node &node, std::size_t index) {
-        return position(node, 2 + width + index);
+        const auto counts = capacities(node);
+        return position(node, 2 + std::max(counts.leaf, counts.branch) + index);
     }
 
     template <class Context>
@@ -184,12 +214,13 @@ class BPlusTree {
         if (node->domain.load(context.storage()) != context.domain_reference()) {
             throw InvalidTreeUse(TreeFault::foreign_domain);
         }
+        const auto counts = capacities(context);
         if (node->policy.value() != KeyPolicy::tag || node->level.value() != level ||
-            node->leaf_capacity.value() != leaf_capacity ||
-            node->branch_capacity.value() != branch_capacity ||
+            node->leaf_capacity.value() != counts.leaf ||
+            node->branch_capacity.value() != counts.branch ||
             node->value_size.value() != sizeof(store::Held<S, Value>) ||
             node->owner.value() != base::NumberAccess::raw(owner) || node->first.value() == 0 ||
-            node->first.value() > std::numeric_limits<std::uint64_t>::max() - positions) {
+            node->first.value() > std::numeric_limits<std::uint64_t>::max() - counts.positions()) {
             detail::damaged();
         }
         return node;
@@ -199,7 +230,7 @@ class BPlusTree {
     static std::size_t occupancy(const Context &context, const Node &node) {
         const auto count =
             B::template load<detail::Word>(context, context.get(position(node, 0))).value();
-        if (count > (node.level.value() == 0 ? leaf_capacity : branch_capacity)) {
+        if (count > capacity(node) || count > std::numeric_limits<std::size_t>::max()) {
             detail::damaged();
         }
         return static_cast<std::size_t>(count);
@@ -264,13 +295,14 @@ class BPlusTree {
     }
 
     static Image create(Mutation &operation, TreeId owner, std::uint64_t level) {
+        const auto counts = capacities(operation);
         const auto domain = operation.ensure_domain();
-        const auto first = operation.reserve(ReservationCount::of(positions));
+        const auto first = operation.reserve(ReservationCount::of(counts.positions()));
         auto made = S::template fixed_ref<Node>::create(operation.storage(), [&](Node &node) {
             node.policy = KeyPolicy::tag;
             node.level = level;
-            node.leaf_capacity = leaf_capacity;
-            node.branch_capacity = branch_capacity;
+            node.leaf_capacity = counts.leaf;
+            node.branch_capacity = counts.branch;
             node.value_size = sizeof(store::Held<S, Value>);
             node.owner = base::NumberAccess::raw(owner);
             node.first = base::NumberAccess::raw(first);
@@ -323,8 +355,16 @@ class BPlusTree {
     }
 
     static void retire(Mutation &operation, const Image &node) {
-        for (std::uint64_t i = 0; i < positions; ++i) {
-            set_if_changed(operation, position(*node.descriptor, i), Ref{});
+        // Unused suffix positions have no binding. Retire only the occupied
+        // positions so a large sparse node does not require a capacity scan.
+        const auto &descriptor = *node.descriptor;
+        set_if_changed(operation, position(descriptor, 0), Ref{});
+        set_if_changed(operation, position(descriptor, 1), Ref{});
+        for (std::size_t i = 0; i < node.stored_keys.size(); ++i) {
+            operation.set(key_position(descriptor, i), Ref{});
+        }
+        for (std::size_t i = 0; i < node.stored_data.size(); ++i) {
+            operation.set(data_position(descriptor, i), Ref{});
         }
     }
 
@@ -370,7 +410,7 @@ class BPlusTree {
                                    child.fence);
             }
         }
-        if (node.count() <= (level == 0 ? leaf_capacity : branch_capacity)) {
+        if (node.count() <= capacity(*node.descriptor)) {
             write(operation, node);
             return {node.ref, {}, {}};
         }
@@ -838,11 +878,11 @@ class BPlusTree {
                     remove_child(parent, child);
                 } else {
                     while (true) {
-                        const auto capacity = node.leaf() ? leaf_capacity : branch_capacity;
+                        const auto node_capacity = capacity(*node.descriptor);
                         if (child > 0) {
                             auto left = image(operation, parent.children[child - 1], owner,
                                               node.descriptor->level.value());
-                            if (left.count() + node.count() <= capacity) {
+                            if (left.count() + node.count() <= node_capacity) {
                                 merge(operation, left, node, parent.fences[child - 1]);
                                 remove_child(parent, child);
                                 --child;
@@ -853,7 +893,7 @@ class BPlusTree {
                         if (child + 1 < parent.children.size()) {
                             auto right = image(operation, parent.children[child + 1], owner,
                                                node.descriptor->level.value());
-                            if (node.count() + right.count() <= capacity) {
+                            if (node.count() + right.count() <= node_capacity) {
                                 merge(operation, node, right, parent.fences[child]);
                                 remove_child(parent, child + 1);
                                 continue;
@@ -914,6 +954,10 @@ class BPlusTree {
 
         auto &storage() const {
             return operation->storage();
+        }
+
+        NodeOptions node_options() const noexcept {
+            return operation->node_options();
         }
 
         TreeId owner() const {

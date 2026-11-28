@@ -1,6 +1,7 @@
 // Public assembly vocabulary; private provider bytes remain with their owners.
 #pragma once
 #include <concepts>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -42,6 +43,9 @@ enum class Opened { as_found, brought_up_to_date, rebuilt, as_published };
 struct Options {
     std::optional<ByteCount> segment_size;
     DirectoryCreationPolicy directory_durability = DirectoryCreationPolicy::required;
+    base::TreeLayout tree_layout{};
+    std::map<UnitId, base::TreeLayout> replay_tree_layouts{};
+    std::optional<base::TreeLayout> default_tree_layout{};
 };
 
 enum class CreationWarningCode { refs_directory_durability_unconfirmed };

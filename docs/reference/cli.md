@@ -34,8 +34,8 @@ create a database and its builtin schema.
 | --- | --- | --- |
 | `-h, --help` | — | show this help message and exit |
 | `NAME` | required |  |
-| `--bplus-node-size` | 8 | B+ node capacity, at least 2 |
-| `--radix-node-size` | 64 | radix node width, at least 2 |
+| `--bplus-node-size` | 14 | B+ node capacity, at least 2 |
+| `--radix-node-size` | 32 | radix node width, at least 2 |
 | `--allow-best-effort-directory-creation` | False | allow creation on local ReFS without confirmed directory durability |
 | `--quiet-warnings` | False | hide creation warnings on stderr |
 

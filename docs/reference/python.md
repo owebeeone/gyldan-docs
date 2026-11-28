@@ -54,7 +54,7 @@ Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python
 | `create(concept, **properties)` | See the owner contract for provider obligations and errors. |
 | `transaction()` | See the owner contract for provider obligations and errors. |
 | `at(version)` | See the owner contract for provider obligations and errors. |
-| `create_handle(mode, *, parents=(), bplus_node_size=8, radix_node_size=64)` | See the owner contract for provider obligations and errors. |
+| `create_handle(mode, *, parents=(), bplus_node_size=14, radix_node_size=32)` | See the owner contract for provider obligations and errors. |
 | `define(declaration, *, name=None)` | Apply a class declaration in the caller's transaction. |
 
 Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/main/src/gyldan_core/interfaces.py).
@@ -130,7 +130,7 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 | `get_parent_ids()` | See the owner contract for provider obligations and errors. |
 | `iterator()` | See the owner contract for provider obligations and errors. |
 | `iterator_for(properties: set[PropertyKey], *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
-| `create_handle(mode: HandleEnum, *, parents: tuple['Handle', ...]=(), bplus_node_size: int=8, radix_node_size: int=64)` | See the owner contract for provider obligations and errors. |
+| `create_handle(mode: HandleEnum, *, parents: tuple['Handle', ...]=(), bplus_node_size: int=14, radix_node_size: int=32)` | See the owner contract for provider obligations and errors. |
 | `merge(*, parent: 'Handle \| None'=None)` | See the owner contract for provider obligations and errors. |
 | `merge_to_parent(keys: set[PropertyKey] \| AllKeysEnum, *, parent: 'Handle \| None'=None)` | See the owner contract for provider obligations and errors. |
 
@@ -169,7 +169,7 @@ unqualified routes by default. Local ReFS can opt in to best-effort creation; se
 [Windows ReFS](../operations/windows-refs.md) and
 [platform capabilities](../operations/platforms.md).
 
-## `TreeLayout(*, bplus_node_size=8, radix_node_size=64)`
+## `TreeLayout(*, bplus_node_size=14, radix_node_size=32)`
 
 An immutable set of named node sizes for a fresh journal rebuild.
 The B+ size counts keys, and the radix size counts slots. Values are integers
@@ -205,7 +205,7 @@ for all handles. The optional replay_tree_layouts mapping overrides it for
 individual handle UUIDs. Ordinary open and activation of a prepared
 working copy use the sizes recorded in its root header.
 
-### `create_database(path, name, *, log_level=None, log_directory=None, segment_size=None, bplus_node_size=8, radix_node_size=64, directory_durability='required')`
+### `create_database(path, name, *, log_level=None, log_directory=None, segment_size=None, bplus_node_size=14, radix_node_size=32, directory_durability='required')`
 
 Create with required directory sync or explicitly allow best effort on local ReFS.
 
@@ -260,7 +260,7 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `set_keyed_store_property(property_name, key, value)` | Delegates to the native session/provider; native errors propagate. |
 | `get_parent_ids()` | Delegates to the native session/provider; native errors propagate. |
 | `iterator()` | Delegates to the native session/provider; native errors propagate. |
-| `create_handle(mode, *, parents=(), bplus_node_size=8, radix_node_size=64)` | Delegates to the native session/provider; native errors propagate. |
+| `create_handle(mode, *, parents=(), bplus_node_size=14, radix_node_size=32)` | Delegates to the native session/provider; native errors propagate. |
 | `merge(*, parent=None)` | Delegates to the native session/provider; native errors propagate. |
 | `merge_to_parent(keys, *, parent=None)` | Delegates to the native session/provider; native errors propagate. |
 | `history(instance_id, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |

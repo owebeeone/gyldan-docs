@@ -2,15 +2,14 @@
 
 Provider baseline reviewed 18 November 2026. Migration qualification added
 25 November 2026. Gyldan is in active development. This page
-separates available interfaces from the exact source snapshots that have test
+separates available interfaces from the source snapshots that have test
 evidence. A newer working tree does not inherit an earlier matrix automatically.
 
-The native Core Py adapter is implemented in committed Shared Py `69b7cf7`.
+The native Core Py adapter is implemented in the committed Shared Py source.
 Its final baseline completion is owner-reported here: the completed validation/
-handoff addendum was still outside that committed archive at this documentation
-update. It must not be silently substituted for a pinned imported report. The
-capture identities below identify the qualified runtime inputs separately from
-that documentation-delivery state.
+handoff addendum was still outside the bundled owner documents at this
+documentation update. Owner validation records identify the exact qualified
+runtime inputs.
 
 ## Available interfaces
 
@@ -29,29 +28,19 @@ that documentation-delivery state.
 
 | Checkpoint | Evidence | Scope limit |
 | --- | --- | --- |
-| Engine `091ffe24`, Memory `1f6d7da0`, workspace `268ca689` | 13 GCI profiles, 24 configurations, 1,360 passing cases; zero failures/errors/skips | Committed-source snapshot `b5e310b9d812010c349d289ed70a9ecbe729143c32f72fb153467ca3e0d4d20c`; later Shared/provider work excluded |
+| Engine/Memory working checkpoint | 13 GCI profiles, 24 configurations, 1,360 passing cases; zero failures/errors/skips | Committed-source snapshot recorded in the Engine validation; later Shared/provider work excluded |
 | Archived Shared E | 13 profiles, 24 fresh XML reports, 1,104 passing cases; zero failures/errors/skips | Native frozen source; newer logging/dependency changes excluded |
 | Shared E provider source | 88 fresh XML reports, 5,918 passing cases across Files/Catalog/Journal/Mapped | Exact provider inputs/projections audited; later source changes excluded |
-| Native Core Py provider/generated classes | Owner-reported completion: 2,024 passed, 16 expected Windows fresh-creation skips, zero failures/errors, 30 Debug/Release configurations across 15 profile aliases | Eleven distinct OS/compiler/filesystem combinations; exact frozen captures below; later Windows creation changes excluded |
-| Record-local schema migrations | 484 Reference/Core Py/Python passes, 1 skip. 13 installed Windows Shared passes. Full Raspberry Pi Release on external XFS passed 183 tests with 7 skips and no failures or errors. | [Locked alpha migration qualification](https://github.com/owebeeone/gyldan-wz/blob/eff2fb5a082eb6b837ad497dcc12492ab2d5afdb/dev-docs/IMPLEMENTATION_STATUS.md) |
+| Native Core Py provider/generated classes | Owner-reported completion: 2,024 passed, 16 expected Windows fresh-creation skips, zero failures/errors, 30 Debug/Release configurations across 15 profile aliases | Eleven distinct OS/compiler/filesystem combinations; frozen source captures described below; later Windows creation changes excluded |
+| Record-local schema migrations | 484 Reference/Core Py/Python passes, 1 skip. 13 installed Windows Shared passes. Full Raspberry Pi Release on external XFS passed 183 tests with 7 skips and no failures or errors. | [Locked alpha migration qualification](https://github.com/owebeeone/gyldan-wz/blob/main/dev-docs/IMPLEMENTATION_STATUS.md) |
 | Runtime tree layouts and journal recovery | Installed Shared Python passed 189 tests on Windows with 8 skips and 190 on WSL ext4 with 7 skips. On both hosts, a live reader blocked incompatible-format recovery and replay succeeded after it closed. | `main` for alpha. macOS runtime qualification remains open. |
-| New Windows directory-creation change | Separate local NTFS acceptance for Files, public C++ creation and installed Python generated-object persistence/reopen | Expanded GCI ongoing; ReFS/unqualified routes refuse; not part of the 2,024-pass baseline |
-| Earlier Shared Python catalog/logging bridge | Seven GCI profiles, Debug and Release; 22 plugin tests per configuration | Historical source `807da8b772292000a7771029144428c67a2a52cc8727ecabc5fef598f3bba1fd`; precedes Core Py adapter |
+| New Windows directory-creation change | Separate local NTFS acceptance for Files, public C++ creation and installed Python generated-object persistence/reopen | Expanded GCI ongoing; strict creation refuses ReFS and unqualified routes by default, and local ReFS can opt in to best effort ([Windows ReFS](../operations/windows-refs.md)); not part of the 2,024-pass baseline |
+| Earlier Shared Python catalog/logging bridge | Seven GCI profiles, Debug and Release; 22 plugin tests per configuration | Historical source snapshot; precedes Core Py adapter |
 | Earlier native model/CLI expansion | Installed Debug wheels: WSL 26 passed; Windows 25 passed plus one creation-capability skip; MSVC Release build | Historical scripting-only checkpoint, superseded by the provider baseline for generated-object capability |
 
-The provider's non-Pi capture is:
-
-```text
-8d74f9599b25b788934eee0102cb312771428b5efefbe6cf5181ad686dfb1992
-```
-
-The final Pi capture is:
-
-```text
-fda49587258b671808ec8edb671138e4161b49ad5d0985e7b6540d5dacd99e83
-```
-
-Runtime and test sources are byte-identical between these captures; differences
+The provider was qualified from two frozen source captures, one for the non-Pi
+profiles and a final one for the Pi. Runtime and test sources are byte-identical
+between these captures; differences
 are timeout configurability and README/validation text. The 15 aliases include
 paired Windows names that each executed their own runs. They represent 11
 distinct OS/compiler/filesystem combinations, not 15 distinct hardware platforms.
@@ -80,8 +69,9 @@ application resource-limit change.
 ## Current limits
 
 - Windows fresh creation is skipped by the completed provider baseline. A newer
-  local NTFS change has separate local acceptance and ongoing GCI; ReFS and
-  unqualified routes still refuse strict recursive creation.
+  local NTFS change has separate local acceptance and ongoing GCI. Strict
+  creation refuses ReFS and unqualified routes by default; local ReFS can opt in
+  to best-effort creation ([Windows ReFS](../operations/windows-refs.md)).
 - Multi-parent native handle inheritance is explicitly unsupported and tested
   as a named refusal. The provider baseline covers the single-parent contract.
 - Typed native journal error classification is preserved, but the baseline does

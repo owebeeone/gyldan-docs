@@ -49,10 +49,10 @@ with Catalog("./data").open(name="library") as database:
 
 The reference provider continues to supply the interface for object-layer tests.
 It is selected explicitly when needed; the native path does not fall back to it.
-The adapter implementation is present in Shared Py commit `69b7cf7`. Its owner
+The adapter implementation is present in the committed Shared Py source. Its owner
 reports the completed captured baseline at 2,024 passes and 16 expected Windows
-creation skips. The final completion records are newer than that committed
-source; see [the evidence boundary](../releases/status.md).
+creation skips. The final completion records are newer than the bundled owner
+documents; see [the evidence boundary](../releases/status.md).
 
 ## The existing low-level native route
 

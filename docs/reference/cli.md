@@ -1,10 +1,10 @@
 # CLI reference
 
-This page is generated from committed, pinned source snapshots.
-The [source inventory](sources.md) identifies each exact revision; later
+This page is generated from committed owner sources bundled with this site.
+The [source inventory](sources.md) lists the bundled repositories; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-shared-py: src/gyldan_shared/cli.py](https://github.com/owebeeone/gyldan-shared-py/blob/2deb4d45ae37e25ebf51e9423289bf5f6229a459/src/gyldan_shared/cli.py).
+Source: [gyldan-shared-py: src/gyldan_shared/cli.py](https://github.com/owebeeone/gyldan-shared-py/blob/main/src/gyldan_shared/cli.py).
 
 The wheel installs `gyldan-shared`; `python -m gyldan_shared` is equivalent.
 Global options precede the command. These signatures/options are generated
@@ -204,8 +204,10 @@ bigints use `{"$bigint": "decimal text"}`. File inputs are UTF-8 JSON objects.
 Duplicate fields and nonstandard NaN/Infinity values in schema/data input are
 refused. `--limit` bounds output; current pagination still scans identities.
 
-Creation preserves native capability refusals. Fresh Windows creation requires
-a separately qualified NTFS build; ReFS and unqualified routes refuse. The
+Creation preserves native capability refusals. Strict fresh Windows creation
+requires local NTFS and refuses ReFS and unqualified routes by default;
+`--allow-best-effort-directory-creation` opts in to best-effort creation on local
+ReFS (see [Windows ReFS](../operations/windows-refs.md)). The
 captured provider baseline records expected Windows creation skips. See
 [platform capabilities](../operations/platforms.md). No force flag substitutes an in-memory database.
 Complete instance deletion, bulk imports, general query expressions, child/merge

@@ -1,4 +1,4 @@
-"""Generate API/CLI/source reference pages from the verified pinned bundle.
+"""Generate API/CLI/source reference pages from the verified bundled sources.
 
 Run without arguments to refresh, or --check to verify committed generated pages.
 No native extension, installed Gyldan package or private-repository access needed.
@@ -34,15 +34,15 @@ class Reference:
         return self.bytes(repository, path).decode("utf-8-sig")
 
     def url(self, repository, path):
-        entry = self.entry(repository, path)
-        return f"https://github.com/owebeeone/{repository}/blob/{entry['commit']}/{quote(path, safe='/')}"
+        self.entry(repository, path)
+        return f"https://github.com/owebeeone/{repository}/blob/main/{quote(path, safe='/')}"
 
     def link(self, repository, path, label=None):
         return f"[{label or path}]({self.url(repository, path)})"
 
     def banner(self, title, sources):
-        lines = [f"# {title}", "", "This page is generated from committed, pinned source snapshots.",
-                 "The [source inventory](sources.md) identifies each exact revision; later", "working-tree changes are outside this reference.", ""]
+        lines = [f"# {title}", "", "This page is generated from committed owner sources bundled with this site.",
+                 "The [source inventory](sources.md) lists the bundled repositories; later", "working-tree changes are outside this reference.", ""]
         lines += ["Source: " + "; ".join(self.link(repo, path, f"{repo}: {path}") for repo, path in sources) + ".", ""]
         return "\n".join(lines) + "\n"
 
@@ -101,14 +101,14 @@ For current alpha schema evolution, see the separate
 For current alpha graph selections, saved lenses and live updates, see
 [Graph queries and watches](active-queries.md).
 
-The pinned `gyldan_shared` source additionally exposes a lower-level scripting
+The bundled `gyldan_shared` source additionally exposes a lower-level scripting
 subset using plain dictionaries and tagged values. Its signatures are recorded
 later on this page so existing scripts and CLI behavior remain reproducible.
 """
     result += object_contract_reference(ref)
     result += """## Native Shared provider and session interfaces
 
-`gyldan_shared.Catalog` opens real file-backed databases. At this pinned revision,
+`gyldan_shared.Catalog` opens real file-backed databases. In the bundled source,
 `NativeDatabaseSession.get_handle()` returns `CoreHandle`, which implements the
 Core Py handle protocol and retains NativeHandle's scripting conveniences.
 
@@ -123,8 +123,10 @@ alive, but explicit session close invalidates model access.
 Native blocking operations release the GIL. The plugin owns the native database
 and logging lifetimes; it does not substitute a memory provider. Creation follows
 Files capabilities: the captured provider baseline has expected Windows creation
-skips. Fresh Windows creation requires a separately qualified NTFS build;
-ReFS and unqualified routes refuse. See [platform capabilities](../operations/platforms.md).
+skips. Strict fresh Windows creation requires local NTFS and refuses ReFS and
+unqualified routes by default. Local ReFS can opt in to best-effort creation; see
+[Windows ReFS](../operations/windows-refs.md) and
+[platform capabilities](../operations/platforms.md).
 
 """
     method_notes = {
@@ -284,8 +286,10 @@ bigints use `{"$bigint": "decimal text"}`. File inputs are UTF-8 JSON objects.
 Duplicate fields and nonstandard NaN/Infinity values in schema/data input are
 refused. `--limit` bounds output; current pagination still scans identities.
 
-Creation preserves native capability refusals. Fresh Windows creation requires
-a separately qualified NTFS build; ReFS and unqualified routes refuse. The
+Creation preserves native capability refusals. Strict fresh Windows creation
+requires local NTFS and refuses ReFS and unqualified routes by default;
+`--allow-best-effort-directory-creation` opts in to best-effort creation on local
+ReFS (see [Windows ReFS](../operations/windows-refs.md)). The
 captured provider baseline records expected Windows creation skips. See
 [platform capabilities](../operations/platforms.md). No force flag substitutes an in-memory database.
 Complete instance deletion, bulk imports, general query expressions, child/merge
@@ -453,8 +457,9 @@ performs schema/reference validation; a helper does not bypass it.
 
 Concepts and property definitions are ordinary model instances with published
 builtin UUIDs. Their metadata is data, so changes participate in normal
-transactions and history. Migrations/conversions are deferred; incompatibility
-does not trigger an implicit conversion.
+transactions and history. Incompatibility never triggers an implicit
+conversion: existing instances change only through an explicit
+[Python migration](migrations.md).
 
 ## Keys and ordering
 
@@ -513,7 +518,7 @@ def source_reference(ref):
     result = """# Source revisions and evidence
 
 The site bundles selected committed owner documentation and API source under
-`vendor/`, with full commit IDs and SHA-256 digests in `source-manifest.json`.
+`vendor/`. `source-manifest.json` records the provenance of every bundled file.
 Those selected inputs make documentation builds independent of access to other
 private repositories. They are reference inputs, not a complete buildable source
 distribution. Authoritative source links may require GitHub repository access.
@@ -523,12 +528,12 @@ Updates are explicit: `python tools/sync_sources.py --workspace ..`, followed by
 and needs only this repository. It does not fetch or import native code. Review
 the changed revisions, generated contracts and examples together.
 
-| Repository | Commit | Bundled files |
-| --- | --- | ---: |
+| Repository | Bundled files |
+| --- | ---: |
 """
-    for repository, commit in manifest["revisions"].items():
+    for repository in manifest["revisions"]:
         count = sum(entry["repository"] == repository for entry in manifest["sources"])
-        result += f"| {repository} | [`{commit[:12]}`](https://github.com/owebeeone/{repository}/tree/{commit}) | {count} |\n"
+        result += f"| [{repository}](https://github.com/owebeeone/{repository}) | {count} |\n"
     result += "\n## Owner validation records\n\n"
     for (repository, path), entry in sorted(ref.entries.items()):
         if path.startswith("dev-docs/") and ("VALIDATION" in path.upper() or path.endswith("TESTING_CHECKPOINT.md")):
@@ -551,18 +556,10 @@ OS/compiler/filesystem combinations; paired Windows aliases ran separately.
 The package includes Core Py model/query/layer conformance, generated objects
 and folders, cached readings, snapshots, selected history, reopen and CLI checks.
 
-Frozen non-Pi capture:
-
-`8d74f9599b25b788934eee0102cb312771428b5efefbe6cf5181ad686dfb1992`
-
-Final Pi capture:
-
-`fda49587258b671808ec8edb671138e4161b49ad5d0985e7b6540d5dacd99e83`
-
-The two 870-file captures have byte-identical runtime/test source; differences
+The frozen non-Pi and final Pi source captures (870 files each) have byte-identical runtime/test source; differences
 are CMake timeout configurability and README/validation documentation. Owner
-comparison confirms the 12 `native/` and `src/` files at the pinned SharedPy
-revision match the qualified baseline. The later Windows durable-directory fix
+comparison confirms the 12 `native/` and `src/` files in the bundled Shared Py
+source match the qualified baseline. The later Windows durable-directory fix
 is outside these captures and needs separate qualification. Windows fresh
 creation remains an expected skip in that baseline.
 
@@ -583,8 +580,7 @@ their owner commits them.
 
 ## Repository map
 
-The map below is the committed workspace map at the recorded `gyldan-wz`
-revision. It describes architecture/status as surveyed then; the validation
+The map below is the committed workspace map bundled from `gyldan-wz`. It describes architecture/status as surveyed then; the validation
 records above define the exact qualification boundaries.
 
 ![Gyldan repository map](repo-map.svg)
@@ -599,22 +595,22 @@ Application examples use YIDL-generated classes through `gyldan.ObjectHandle`.
 Native Shared sessions supply the first-build Core Py provider through
 `ObjectHandle(database.get_handle("main"))`; the captured provider baseline is
 qualified. The separate reference provider remains useful when selected
-explicitly. Check the source/evidence record for exact platform and revision
-boundaries, particularly the separately changing Windows creation path.
+explicitly. Check the source/evidence record for exact platform and
+qualification boundaries, particularly the separately changing Windows creation path.
 
 Lower-level NativeHandle scripting conveniences and CLI contracts remain
 documented for reproducible scripts, alongside the generated-object interface.
 
-- [Python API](python.md): generated ObjectHandle/Core Py contracts first, then pinned native scripting and logging.
+- [Python API](python.md): generated ObjectHandle/Core Py contracts first, then native scripting and logging.
 - [Python migration API](migrations.md): alpha proposals, reports, converters and transaction rules.
 - [Graph queries and watches](active-queries.md): lenses, tracked evaluation, active UI queries and resume.
 - [CLI reference](cli.md): generated command signatures, options and defaults.
 - [C++ packages](cpp.md): exported targets, public headers and provider boundaries.
 - [Values, keys, schema and errors](values-errors.md): kinds, transport and failure semantics.
-- [Source revisions and evidence](sources.md): pinned inputs, owner validation and repository map.
+- [Source revisions and evidence](sources.md): bundled inputs, owner validation and repository map.
 
 Signatures and CLI options are generated from bundled committed sources;
-source links identify exact revisions. The site does not fetch private sibling
+source links go to each owner repository's `main` branch. The site does not fetch private sibling
 repositories or load a native extension to generate its reference.
 """
     return {

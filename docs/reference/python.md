@@ -1,10 +1,10 @@
 # Python API
 
-This page is generated from committed, pinned source snapshots.
-The [source inventory](sources.md) identifies each exact revision; later
+This page is generated from committed owner sources bundled with this site.
+The [source inventory](sources.md) lists the bundled repositories; later
 working-tree changes are outside this reference.
 
-Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/609ff8a301642686d25c3f10b2866188b4fc8722/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/bc03c77231ca368cda3b578b145dde1c6a780442/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/2deb4d45ae37e25ebf51e9423289bf5f6229a459/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/core_provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/2deb4d45ae37e25ebf51e9423289bf5f6229a459/src/gyldan_shared/core_provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/2deb4d45ae37e25ebf51e9423289bf5f6229a459/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/2deb4d45ae37e25ebf51e9423289bf5f6229a459/src/gyldan_shared/_logging.py).
+Source: [gyldan-python: src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/main/src/gyldan/objects.py); [gyldan-core-py: src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/main/src/gyldan_core/interfaces.py); [gyldan-shared-py: src/gyldan_shared/provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/main/src/gyldan_shared/provider.py); [gyldan-shared-py: src/gyldan_shared/core_provider.py](https://github.com/owebeeone/gyldan-shared-py/blob/main/src/gyldan_shared/core_provider.py); [gyldan-shared-py: src/gyldan_shared/model.py](https://github.com/owebeeone/gyldan-shared-py/blob/main/src/gyldan_shared/model.py); [gyldan-shared-py: src/gyldan_shared/_logging.py](https://github.com/owebeeone/gyldan-shared-py/blob/main/src/gyldan_shared/_logging.py).
 
 ## Choose the interface
 
@@ -21,7 +21,7 @@ For current alpha schema evolution, see the separate
 For current alpha graph selections, saved lenses and live updates, see
 [Graph queries and watches](active-queries.md).
 
-The pinned `gyldan_shared` source additionally exposes a lower-level scripting
+The bundled `gyldan_shared` source additionally exposes a lower-level scripting
 subset using plain dictionaries and tagged values. Its signatures are recorded
 later on this page so existing scripts and CLI behavior remain reproducible.
 ## YIDL-generated objects and Core Py contracts
@@ -38,7 +38,7 @@ creation skips from later Windows directory changes. The lower-level
 NativeHandle scripting conveniences remain available through CoreHandle for
 existing scripts and the CLI.
 
-Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/609ff8a301642686d25c3f10b2866188b4fc8722/src/gyldan/objects.py).
+Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python/blob/main/src/gyldan/objects.py).
 
 ### `ObjectHandle`
 
@@ -57,7 +57,7 @@ Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python
 | `create_handle(mode, *, parents=(), bplus_node_size=8, radix_node_size=64)` | See the owner contract for provider obligations and errors. |
 | `define(declaration, *, name=None)` | Apply a class declaration in the caller's transaction. |
 
-Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/bc03c77231ca368cda3b578b145dde1c6a780442/src/gyldan_core/interfaces.py).
+Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/main/src/gyldan_core/interfaces.py).
 
 ### `ConceptInstance`
 
@@ -149,7 +149,7 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 
 ## Native Shared provider and session interfaces
 
-`gyldan_shared.Catalog` opens real file-backed databases. At this pinned revision,
+`gyldan_shared.Catalog` opens real file-backed databases. In the bundled source,
 `NativeDatabaseSession.get_handle()` returns `CoreHandle`, which implements the
 Core Py handle protocol and retains NativeHandle's scripting conveniences.
 
@@ -164,8 +164,10 @@ alive, but explicit session close invalidates model access.
 Native blocking operations release the GIL. The plugin owns the native database
 and logging lifetimes; it does not substitute a memory provider. Creation follows
 Files capabilities: the captured provider baseline has expected Windows creation
-skips. Fresh Windows creation requires a separately qualified NTFS build;
-ReFS and unqualified routes refuse. See [platform capabilities](../operations/platforms.md).
+skips. Strict fresh Windows creation requires local NTFS and refuses ReFS and
+unqualified routes by default. Local ReFS can opt in to best-effort creation; see
+[Windows ReFS](../operations/windows-refs.md) and
+[platform capabilities](../operations/platforms.md).
 
 ## `TreeLayout(*, bplus_node_size=8, radix_node_size=64)`
 

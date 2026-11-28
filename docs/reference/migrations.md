@@ -6,10 +6,10 @@ materializing conversions. Prepare and assess on an idle handle before opening
 the publication transaction.
 
 This page covers the qualified GyldanDB alpha migrations on `main`. Use
-coordinated component revisions. The earlier provider baseline in the
-[generated Python reference](python.md) predates this API.
-[Qualified workspace and evidence](https://github.com/owebeeone/gyldan-wz/blob/eff2fb5a082eb6b837ad497dcc12492ab2d5afdb/dev-docs/IMPLEMENTATION_STATUS.md) ·
-[Python facade source](https://github.com/owebeeone/gyldan-python/blob/837818a18845235531629ef524023a61ace6fd69/src/gyldan/migrations.py)
+coordinated component revisions. The [generated Python reference](python.md)
+lists the same entry points with their signatures.
+[Qualified workspace and evidence](https://github.com/owebeeone/gyldan-wz/blob/main/dev-docs/IMPLEMENTATION_STATUS.md) ·
+[Python facade source](https://github.com/owebeeone/gyldan-python/blob/main/src/gyldan/migrations.py)
 
 The examples on this page run in order, each continuing from the one before,
 on the in-memory Reference provider from `gyldan-test-py`. The same calls

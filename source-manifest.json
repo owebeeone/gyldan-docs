@@ -28,7 +28,7 @@
     "gyldan-python": "609ff8a301642686d25c3f10b2866188b4fc8722",
     "gyldan-test-py": "eb691d5938843965350df64994440ba9e6131726",
     "gyldan-gci": "191cb26824c76b5cfebdeb2c218812e76da09836",
-    "gyldan-wz": "5e9b4b3d4e7b0c681ccf98d17432f248db75da85"
+    "gyldan-wz": "87e7a84eb3a4c4eb719a248e10004d7d136f612c"
   },
   "sources": [
     {
@@ -1993,31 +1993,31 @@
     },
     {
       "repository": "gyldan-wz",
-      "commit": "5e9b4b3d4e7b0c681ccf98d17432f248db75da85",
+      "commit": "87e7a84eb3a4c4eb719a248e10004d7d136f612c",
       "path": "dev-docs/CPP_CODING_STANDARDS.md",
       "destination": "vendor/gyldan-wz/dev-docs/CPP_CODING_STANDARDS.md",
       "sha256": "0b85858f63b0ad02164981c2dcb3d22de0ca4a56d5051c0fe71edd33403ac069"
     },
     {
       "repository": "gyldan-wz",
-      "commit": "5e9b4b3d4e7b0c681ccf98d17432f248db75da85",
+      "commit": "87e7a84eb3a4c4eb719a248e10004d7d136f612c",
       "path": "dev-docs/CPP_ENVIRONMENTS_AND_REPO_LAYOUT_STANDARD.md",
       "destination": "vendor/gyldan-wz/dev-docs/CPP_ENVIRONMENTS_AND_REPO_LAYOUT_STANDARD.md",
       "sha256": "d75ba13282da21771548074faa48502cae0b856d371d6ba3758e1374d25a0f35"
     },
     {
       "repository": "gyldan-wz",
-      "commit": "5e9b4b3d4e7b0c681ccf98d17432f248db75da85",
+      "commit": "87e7a84eb3a4c4eb719a248e10004d7d136f612c",
       "path": "dev-docs/repo-map.dot",
       "destination": "vendor/gyldan-wz/dev-docs/repo-map.dot",
-      "sha256": "6e263bb26d87c47539b1e4a4fc6788c2a82ddf0183c4ed1ddb4c7d4073267407"
+      "sha256": "f2084328b5030c785ffa258abd72a3c083c2802852a403e906e66be8f25431d9"
     },
     {
       "repository": "gyldan-wz",
-      "commit": "5e9b4b3d4e7b0c681ccf98d17432f248db75da85",
+      "commit": "87e7a84eb3a4c4eb719a248e10004d7d136f612c",
       "path": "dev-docs/repo-map.svg",
       "destination": "vendor/gyldan-wz/dev-docs/repo-map.svg",
-      "sha256": "03e9fecdc3a10c454aaf2e73b5ce7b304fed5b4d7c240137e024889f2195d2d5"
+      "sha256": "2383aa626336d9690d6f1631eabd744e014ee0ac6c19079a41f704113035cf6c"
     }
   ]
 }

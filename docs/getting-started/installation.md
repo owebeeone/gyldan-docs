@@ -74,15 +74,18 @@ An actual open/create operation also checks that the extension can be imported.
 ## Windows creation and the qualified baseline
 
 The qualified Core Py adapter baseline includes expected Windows fresh-creation
-refusals. Fresh creation on Windows requires a separately qualified NTFS build;
-ReFS and unqualified routes retain the native capability refusal. Opening
+refusals. Strict fresh creation on Windows requires a separately qualified NTFS
+build; ReFS and unqualified routes retain the native capability refusal by
+default. Opening
 prepared native databases qualifies generated-object behavior without proving
 fresh creation. See [platform capabilities](../operations/platforms.md) for the
 baseline and newer-build evidence boundaries.
 
 A capability refusal can expose `operation == "sync_folder"` and
-`unsupported_capability == True`. There is no force flag that weakens durability.
-Use a supported creation route, and do not infer a portable backup procedure
+`unsupported_capability == True`. No flag weakens durability silently: the
+only opt-in is explicit best-effort creation on local ReFS, which reports
+`creation_warnings` (see [Windows ReFS](../operations/windows-refs.md)).
+Otherwise use a supported creation route, and do not infer a portable backup procedure
 from copying arbitrary live files.
 
 ## The generated-object interface

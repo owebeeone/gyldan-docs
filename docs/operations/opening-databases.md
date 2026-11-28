@@ -58,8 +58,9 @@ spelling; they are not database names.
 
 The captured provider baseline refused Windows durable recursive-directory
 creation. A newer Files change has separate local fresh-creation acceptance on
-local NTFS; its expanded GCI qualification is ongoing. ReFS and unqualified
-Windows routes still refuse. Check your build's capability record; making a
+local NTFS; its expanded GCI qualification is ongoing. Strict creation refuses
+ReFS and unqualified Windows routes by default; local ReFS can opt in to
+best-effort creation ([Windows ReFS](windows-refs.md)). Check your build's capability record; making a
 directory by hand does not establish the required guarantee. See
 [platform capabilities](platforms.md).
 

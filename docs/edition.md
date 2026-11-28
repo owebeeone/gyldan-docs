@@ -26,8 +26,9 @@ original provenance.
   qualification boundaries are recorded in [status](releases/status.md).
 - The baseline's Windows skips do not qualify the newer local-NTFS directory
   creation fix. That change has separate owner-reported local acceptance and
-  an independent platform rerun; ReFS and unqualified routes still refuse
-  the strict directory barrier.
+  an independent platform rerun. Strict creation refuses ReFS and unqualified
+  routes by default; local ReFS can opt in to best-effort creation
+  ([Windows ReFS](operations/windows-refs.md)).
 
 The adapter owner supplied the final matrix completion and confirmed that the
 committed Shared Py runtime in this edition is byte-identical to the qualified

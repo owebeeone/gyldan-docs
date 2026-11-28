@@ -14,6 +14,7 @@ namespace operations.
 | No transaction | Put mutations inside `with handle.transaction():` |
 | Transaction already open | End the existing attempt; do not nest the scripting transaction context |
 | Database selection refused | Inspect catalog inventory and use one explicit selector |
+| Read-only open refused as `not_trusted` | The open-lock file may be missing, for example from a partial copy; one writable open recreates it ([recovery and backups](recovery-and-backups.md#normal-reopening)) |
 | Writer busy | Another attempt owns the required unit's writer authority |
 | Session closed | Open a fresh session and obtain new handles |
 

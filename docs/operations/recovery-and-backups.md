@@ -31,9 +31,12 @@ and file format throughout this operation.
 An incompatible-format rebuild needs exclusive holds on both regions of
 `.gyldan-<database-id>-open.lock` in the `.gyldan` directory. Writable
 sessions coordinate on byte 0.
-Read-only sessions hold byte 1 shared. If another session blocks either
-exclusive hold, open returns `DatabaseRefused("busy")` before changing the
-journal or working copy. Close the other session and retry the writable open.
+Read-only sessions hold byte 1 shared and never create the file: a
+read-only open that finds no lock file returns
+`DatabaseRefused("not_trusted")` until a writable open makes it. If
+another session blocks either exclusive hold, open returns
+`DatabaseRefused("busy")` before changing the journal or working copy.
+Close the other session and retry the writable open.
 Ordinary same-format recovery uses byte 0 and the usual per-handle locks.
 Close earlier alpha clients before the first upgrade to the region protocol.
 
@@ -94,6 +97,9 @@ Before relying on a backup procedure, qualify all of these for the exact release
 - The mechanism establishes one consistent capture across every required file
   and unit, or runs with all relevant writers stopped and sessions closed.
 - The capture includes required journals, native identities and ancestry inputs.
+  A copy that drops `.gyldan-<database-id>-open.lock`, such as a glob copy of
+  the directory's contents or a tool that excludes `*.lock`, refuses read-only
+  opens as `not_trusted` until one writable open recreates the file.
 - Retained files cannot be replaced or reclaimed while the capture is assembled.
 - Restore is exercised in a separate location using normal inventory/opening.
 - Database identity, selected versions, schema, records, references and future

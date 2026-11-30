@@ -69,6 +69,29 @@ reading `dune.title`, which accesses a particular record. Queries and their
 metadata carry view information so the generated class can match the result's
 schema.
 
+## Order results by a list field
+
+Starting in Gyldan Alpha 8, `order_by` accepts whole list fields with number,
+big integer, string, or boolean elements. For a `Section` concept with a
+`path: list[int]` field, sort records by their section paths with:
+
+```python
+sections = query(handle.get_class("Section"))
+for section in sections.order_by(sections.path.asc()):
+    print(".".join(map(str, section.path)))
+```
+
+Gyldan compares the visible list entries in index order. The first unequal
+entry decides the order. If one list is a prefix of the other, the shorter one
+comes first in ascending order. For example, `[1]`, `[1, 2]`, `[1, 10]`, and
+`[2]` display as `1`, `1.2`, `1.10`, and `2` in that order.
+
+Use `sections.path.desc()` for descending order. An unset or empty list, or a
+numeric list containing NaN, follows the sort term's missing-value placement.
+The default is last. Use `sections.path.asc(missing="first")` to put those
+results first. Equal keys advance to the next sort term, and the instance ID
+breaks any final tie.
+
 ## Add folder behavior
 
 The following extends the same script:

@@ -59,12 +59,15 @@ has its own version domain.
 | --- | --- | --- |
 | Working-copy root | 4.0 | Publication metadata and the physical tree layout for the handle's working set |
 | Numbered segment | 2.0 | The segment envelope. The matching working-copy root governs how its tree payloads are interpreted. |
-| Journal | 1.0 | Logical changes and commit framing independent of the tree node sizes |
+| Journal framing | 1.0 | How journal chunks and commits are stored |
+| Journal logical records | 2 | The encoding of changes, including persistent map positions |
 
 An earlier mapped working copy with a supported journal can be
 [rebuilt on writable open](../operations/recovery-and-backups.md#normal-reopening).
-The reader refuses unsupported journal majors. Close clients from earlier
-alpha builds before the first upgrade to the advisory region protocol.
+For Alpha 7, the same journal framing with logical records 1 requires the
+separate `gyldan-journal-upgrade` command. Logical records 2 open directly.
+The reader refuses unknown formats. Close clients from earlier alpha builds
+before the first upgrade to the advisory region protocol.
 
 ## Before an upgrade
 
@@ -76,10 +79,12 @@ alpha builds before the first upgrade to the advisory region protocol.
 5. Resolve missing schema identities or unsupported formats explicitly before
    allowing the new version to modify the intended database.
 
-This is an evaluation sequence, not a promise that a migration tool or downgrade
-path exists. The current CLI has no format-upgrade, downgrade or destructive
-restore command. Do not edit native file metadata to bypass an unsupported
-format refusal.
+The journal upgrader writes a new catalog. Use the supported conversion path
+for your source format and verify the destination before switching clients.
+Keep the original catalog for use with its earlier release.
+
+See the [journal-upgrade workflow](../operations/journal-upgrades.md)
+and [requirements for a format-changing release](../contributing/journal-formats.md).
 
 See [qualification status](status.md) and
 [preservation/backup boundaries](../operations/recovery-and-backups.md).

@@ -28,6 +28,10 @@ journal. It validates the replay input, makes the candidate durable, and
 activates the replacement. A compatible journal keeps its logical changes
 and file format throughout this operation.
 
+Changing the journal format is a separate operation. See
+[journal upgrades](journal-upgrades.md) for the planned workflow when open
+reports that the journal needs upgrading.
+
 An incompatible-format rebuild needs exclusive holds on both regions of
 `.gyldan-<database-id>-open.lock` in the `.gyldan` directory. Writable
 sessions coordinate on byte 0.

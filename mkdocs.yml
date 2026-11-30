@@ -62,6 +62,7 @@ nav:
       - Read index: operations/read-index.md
       - Errors and contention: operations/errors.md
       - Recovery and backups: operations/recovery-and-backups.md
+      - Journal upgrades: operations/journal-upgrades.md
       - Platform capabilities: operations/platforms.md
       - Windows ReFS: operations/windows-refs.md
   - Architecture:
@@ -71,6 +72,7 @@ nav:
   - Contribute:
       - C++ development: contributing/cpp.md
       - Documentation: contributing/documentation.md
+      - Journal format changes: contributing/journal-formats.md
       - Build and publish this site: publishing.md
   - Releases:
       - Feature status: releases/status.md

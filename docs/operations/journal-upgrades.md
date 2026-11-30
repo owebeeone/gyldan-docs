@@ -31,6 +31,11 @@ For a complete offline journal copy with no database lock files, add
 `--offline-copy`. Use this option only for a stable copy that no process
 will open or modify during the upgrade.
 
+The upgrader flushes the journal files and attempts to sync the destination
+directories. If the filesystem cannot sync directories, as can happen on
+Windows ReFS, the upgrader publishes the copy on a best-effort basis. Keep the
+source catalog until you verify the destination.
+
 If you convert without `--rebuild-segments`, open each database writable
 and visit its handles to prepare them later. Use the same recovery step
 if conversion succeeded but rebuilding failed. For a database named `library`:

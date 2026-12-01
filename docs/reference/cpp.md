@@ -83,6 +83,7 @@ working copy.
 | [gyldan-shared](#gyldan-shared) | `gyldan::shared` | Native file-backed assembly, journal authority, recovery and logging. |
 | [gyldan-log](#gyldan-log) | `gyldan::log` | Structured diagnostics with owned deferred capture and lazy contexts. |
 | [gyldan-testing](#gyldan-testing) | `gyldan::testing` | Reusable worlds, error assertions and allocation helpers. |
+| [gyldan-cowar](#gyldan-cowar) | `gyldan::cowar`, `gyldan::cowar_native` | Standalone directory archiver with per-unit writer coordination for recognized Gyldan files. |
 
 ## gyldan-base
 
@@ -306,6 +307,15 @@ Owner's package guide: [README.md](https://github.com/owebeeone/gyldan-testing/b
 - [gyldan/testing/allocation.h](https://github.com/owebeeone/gyldan-testing/blob/main/include/gyldan/testing/allocation.h)
 - [gyldan/testing/reason.h](https://github.com/owebeeone/gyldan-testing/blob/main/include/gyldan/testing/reason.h)
 - [gyldan/testing/worlds.h](https://github.com/owebeeone/gyldan-testing/blob/main/include/gyldan/testing/worlds.h)
+
+## gyldan-cowar
+
+Standalone directory archiver with per-unit writer coordination for recognized Gyldan files.
+
+Owner's package guide: [README.md](https://github.com/owebeeone/gyldan-cowar/blob/main/README.md).
+
+- [gyldan/cowar/archive.h](https://github.com/owebeeone/gyldan-cowar/blob/main/include/gyldan/cowar/archive.h)
+- [gyldan/cowar/gyldan_lock.h](https://github.com/owebeeone/gyldan-cowar/blob/main/include/gyldan/cowar/gyldan_lock.h)
 
 ## Core model lifetime and ownership
 

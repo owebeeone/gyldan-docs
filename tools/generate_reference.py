@@ -300,6 +300,7 @@ commands and destructive restore are not exposed by this CLI.
 
 CPP_PURPOSES = {
     "gyldan-base": "Semantic numbers, bytes, UUIDs, errors and checksums.",
+    "gyldan-cowar": "Standalone directory archiver with per-unit writer coordination for recognized Gyldan files.",
     "gyldan-bigint": "Exact arbitrary-size integer values and interchange.",
     "gyldan-key-encoding": "Ordered tuple bytes, field-aware comparison and range bounds.",
     "gyldan-query": "Shared condition vocabulary, evaluation, planning and traversal.",

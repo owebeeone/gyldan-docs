@@ -61,6 +61,7 @@ nav:
       - Logging: operations/logging.md
       - Read index: operations/read-index.md
       - Errors and contention: operations/errors.md
+      - Archive a directory with COWAR: operations/cowar.md
       - Recovery and backups: operations/recovery-and-backups.md
       - Journal upgrades: operations/journal-upgrades.md
       - Platform capabilities: operations/platforms.md

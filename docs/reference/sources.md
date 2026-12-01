@@ -33,6 +33,7 @@ the changed revisions, generated contracts and examples together.
 | [gyldan-shared](https://github.com/owebeeone/gyldan-shared) | 12 |
 | [gyldan-log](https://github.com/owebeeone/gyldan-log) | 8 |
 | [gyldan-testing](https://github.com/owebeeone/gyldan-testing) | 8 |
+| [gyldan-cowar](https://github.com/owebeeone/gyldan-cowar) | 5 |
 | [gyldan-shared-py](https://github.com/owebeeone/gyldan-shared-py) | 28 |
 | [gyldan-core-py](https://github.com/owebeeone/gyldan-core-py) | 21 |
 | [gyldan-python](https://github.com/owebeeone/gyldan-python) | 20 |
@@ -45,6 +46,7 @@ the changed revisions, generated contracts and examples together.
 - [gyldan-bplus-tree: VALIDATION.md](https://github.com/owebeeone/gyldan-bplus-tree/blob/main/dev-docs/VALIDATION.md)
 - [gyldan-catalog: VALIDATION.md](https://github.com/owebeeone/gyldan-catalog/blob/main/dev-docs/VALIDATION.md)
 - [gyldan-core: VALIDATION.md](https://github.com/owebeeone/gyldan-core/blob/main/dev-docs/VALIDATION.md)
+- [gyldan-cowar: VALIDATION.md](https://github.com/owebeeone/gyldan-cowar/blob/main/dev-docs/VALIDATION.md)
 - [gyldan-engine: TESTING_CHECKPOINT.md](https://github.com/owebeeone/gyldan-engine/blob/main/dev-docs/TESTING_CHECKPOINT.md)
 - [gyldan-engine: VALIDATION.md](https://github.com/owebeeone/gyldan-engine/blob/main/dev-docs/VALIDATION.md)
 - [gyldan-files: VALIDATION.md](https://github.com/owebeeone/gyldan-files/blob/main/dev-docs/VALIDATION.md)

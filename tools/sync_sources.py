@@ -22,7 +22,7 @@ CPP_REPOSITORIES = (
     "gyldan-store", "gyldan-radix-map", "gyldan-object-table", "gyldan-bplus-tree",
     "gyldan-grow-list", "gyldan-generations", "gyldan-files", "gyldan-catalog",
     "gyldan-journal", "gyldan-mapped", "gyldan-core", "gyldan-engine",
-    "gyldan-memory", "gyldan-shared", "gyldan-log", "gyldan-testing",
+    "gyldan-memory", "gyldan-shared", "gyldan-log", "gyldan-testing", "gyldan-cowar",
 )
 REPOSITORIES = CPP_REPOSITORIES + (
     "gyldan-shared-py", "gyldan-core-py", "gyldan-python", "gyldan-test-py",
@@ -30,6 +30,7 @@ REPOSITORIES = CPP_REPOSITORIES + (
 )
 HEADER_NAMES = {
     "gyldan-base": {"bytes.h", "uuid.h", "error.h", "number.h", "tree_layout.h"},
+    "gyldan-cowar": {"archive.h", "gyldan_lock.h"},
     "gyldan-bigint": {"bigint.h", "errors.h"},
     "gyldan-key-encoding": {"key_encoding.h", "compare.h", "bounds.h", "types.h"},
     "gyldan-query": {"query.h", "condition.h", "query_planner.h", "executor.h"},

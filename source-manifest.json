@@ -23,6 +23,7 @@
     "gyldan-shared": "e6a41aaedf018641202a3017feb35b0dba7c753a",
     "gyldan-log": "2029b923b3643fc619d207011a98edf04e2bdb0d",
     "gyldan-testing": "8269484e23f6838888372458a946cfa363d006d0",
+    "gyldan-cowar": "dca821b4deadaa9e9e07e641ca5c0045d4dbc544",
     "gyldan-shared-py": "5b50b23ed06afb554d2849aeac3285865887ced3",
     "gyldan-core-py": "3284868dbdfd0dca5100ca4bb36b9359e6240c9a",
     "gyldan-python": "357b759a8c03c2c11cc7baee5f2ce0e106a5a2f7",
@@ -1423,6 +1424,41 @@
       "path": "include/gyldan/testing/worlds.h",
       "destination": "vendor/gyldan-testing/include/gyldan/testing/worlds.h",
       "sha256": "e0e0bd79685c5419e902efea6dc347016eae941edab1d4cdd9faa6c5f23c0e3e"
+    },
+    {
+      "repository": "gyldan-cowar",
+      "commit": "dca821b4deadaa9e9e07e641ca5c0045d4dbc544",
+      "path": "CMakeLists.txt",
+      "destination": "vendor/gyldan-cowar/CMakeLists.txt",
+      "sha256": "249b42fbce8d90d58482d6b5417f7a41fc16320355bf251bddf1f80ce5ec10f0"
+    },
+    {
+      "repository": "gyldan-cowar",
+      "commit": "dca821b4deadaa9e9e07e641ca5c0045d4dbc544",
+      "path": "README.md",
+      "destination": "vendor/gyldan-cowar/README.md",
+      "sha256": "8e2584b6c0e4233ebb0dc00bc90ae2d7f6d5340de1c7cfc02238c2c14694c5c0"
+    },
+    {
+      "repository": "gyldan-cowar",
+      "commit": "dca821b4deadaa9e9e07e641ca5c0045d4dbc544",
+      "path": "dev-docs/VALIDATION.md",
+      "destination": "vendor/gyldan-cowar/dev-docs/VALIDATION.md",
+      "sha256": "86180bebf23a95902d88020c86d200b0951bec2b55c51fe3c8332cdbe0ecdb02"
+    },
+    {
+      "repository": "gyldan-cowar",
+      "commit": "dca821b4deadaa9e9e07e641ca5c0045d4dbc544",
+      "path": "include/gyldan/cowar/archive.h",
+      "destination": "vendor/gyldan-cowar/include/gyldan/cowar/archive.h",
+      "sha256": "c6628bdad01486f1de3bdea9d592d506e41e4523ac3ac02ae08e2e14a0c3c10b"
+    },
+    {
+      "repository": "gyldan-cowar",
+      "commit": "dca821b4deadaa9e9e07e641ca5c0045d4dbc544",
+      "path": "include/gyldan/cowar/gyldan_lock.h",
+      "destination": "vendor/gyldan-cowar/include/gyldan/cowar/gyldan_lock.h",
+      "sha256": "ede44d3174dc80fac6db8d67788e6f297a224d832b1105e38ad65bae33cdd56c"
     },
     {
       "repository": "gyldan-shared-py",

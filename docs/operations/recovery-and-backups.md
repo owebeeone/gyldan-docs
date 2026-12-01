@@ -4,6 +4,8 @@ Shared's transaction journal is authoritative input to its native open/recovery
 controller. Diagnostic logs are not replay input. A historical model view is not
 a standalone backup of the database files.
 
+For a portable copy of a directory, see [Archive a directory with COWAR](cowar.md).
+
 ## Normal reopening
 
 Use the public open path so inventory, identity, journal validation and

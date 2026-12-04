@@ -54,6 +54,7 @@ from .migrations import (
     TransactionOrigin,
     ValidatorRetention,
 )
+from .version import Version
 from .values import (
     ROOT_CONCEPT_ID,
     ROOT_CONCEPT_NAME,
@@ -70,10 +71,15 @@ from .values import (
     QueryKey,
     TransactionOutcome,
     TransactionStatus,
-    Version,
 )
 
+from .version import Branch, CaptureGraph, CaptureLink, CaptureNode
+
 __all__ = [
+    "Branch",
+    "CaptureGraph",
+    "CaptureLink",
+    "CaptureNode",
     "ROOT_CONCEPT_ID",
     "ROOT_CONCEPT_NAME",
     "ROOT_PROPERTY_CONCEPT_ID",

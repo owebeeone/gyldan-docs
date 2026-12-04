@@ -26,6 +26,10 @@ Use only one selector per open; a root-journal filename is another supported
 selector. Closing the session invalidates its model handles. Open a new session
 when needed; do not reuse handles belonging to a closed session.
 
+If open reports `journal_upgrade_required`, use the separate
+[journal upgrade command](cli-reference.md#upgrade-a-journal-format) to
+create a current-format catalog.
+
 ## Generated classes and objects
 
 `gyldan-python` supplies the object layer. The native session and its handles
@@ -207,6 +211,12 @@ view. An active transaction or fixed view therefore cannot inspect a newer
 ancestor commit. `changed_properties` takes a `LayerChange`, preserving both the
 handle UUID and its local number. Numbers from different handles have no shared
 chronological ordering.
+
+For the built-in `concept` and `property` records, `last_change_number`
+returns `LayerChange(selected_layer_uuid, 0)` when the record is visible in
+that layer and has no recorded changes there. This includes a handle that
+inherits either record. Bootstrap leaves `history` empty, and a later edit
+reports its actual change number in the layer that recorded it.
 
 ## Diagnostics
 

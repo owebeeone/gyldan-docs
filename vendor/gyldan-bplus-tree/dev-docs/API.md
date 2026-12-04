@@ -181,6 +181,12 @@ Outcomes are Insertion::inserted/assigned and Erasure::erased/absent.
 Direct pool admission uses the engine's `prepare_insert_reference` path,
 which validates probe/reference agreement without allocating another key.
 
+`insert_sorted(writer, owner, root, entries)` accepts a span of byte-key and
+value pairs for a `DirectByteKeys` tree. It groups ascending inserts that fit in
+one leaf. Assignments follow input order, and a descending key starts a new
+group. The entire span installs in one mutation. An empty span leaves cursors
+valid, and a successful nonempty span invalidates cursors on the affected tree.
+
 A failed preparation invalidates the session and leaves visible slots, roots,
 reservation cursor and earlier successful writer work unchanged. Unreachable
 private allocations may remain. Discard plans after failure. Installation does

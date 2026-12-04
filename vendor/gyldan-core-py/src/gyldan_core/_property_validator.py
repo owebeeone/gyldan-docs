@@ -17,6 +17,7 @@ def compile_property_validator(document, property_type, default=None):
 
     domains = {
         T.STRING: Domain.TEXT,
+        T.BYTES: Domain.BYTES,
         T.NUMBER: Domain.NUMBER,
         T.BIGINT: Domain.BIGINT,
         T.BOOLEAN: Domain.BOOLEAN,

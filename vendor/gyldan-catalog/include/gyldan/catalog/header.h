@@ -245,13 +245,10 @@ inline EncodedHeader encode_header(const CommonHeader &header, base::ByteView ki
             header.coordinates.segment_number().has_value()) {
         throw InvalidHeaderArgument(HeaderArgumentFault::bad_coordinates);
     }
-    for (std::size_t n = 1; n < header.parents.size(); ++n) {
-        if (header.parents[n] == header.parents[n - 1]) {
-            throw InvalidHeaderArgument(HeaderArgumentFault::repeated_parent);
-        }
-        if (header.parents[n] < header.parents[n - 1]) {
-            throw InvalidHeaderArgument(HeaderArgumentFault::invalid_parent_order);
-        }
+    auto members = header.parents;
+    std::ranges::sort(members);
+    if (std::adjacent_find(members.begin(), members.end()) != members.end()) {
+        throw InvalidHeaderArgument(HeaderArgumentFault::repeated_parent);
     }
     if (kind_header.size() % alignment != 0) {
         throw InvalidHeaderArgument(HeaderArgumentFault::kind_header_unaligned);

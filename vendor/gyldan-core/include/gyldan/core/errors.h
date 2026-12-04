@@ -11,6 +11,8 @@ enum class KeyFault {
     unknown_concept,
     unknown_property,
     unknown_change,
+    unknown_branch,
+    ambiguous_branch,
     missing_value
 };
 enum class ValueFault {
@@ -86,6 +88,10 @@ inline std::string describe(KeyFault reason) {
     case KeyFault::unknown_property: {
         return "unknown property";
     }
+    case KeyFault::unknown_branch:
+        return "unknown branch";
+    case KeyFault::ambiguous_branch:
+        return "ambiguous branch";
     case KeyFault::unknown_change: {
         return "unknown change";
     }
@@ -295,6 +301,9 @@ class ValueError : public std::invalid_argument {
     explicit ValueError(ValueFault reason)
         : std::invalid_argument(detail::describe(reason)), reason_(reason) {}
 
+    ValueError(ValueFault reason, const std::string &message)
+        : std::invalid_argument(message), reason_(reason) {}
+
     ValueFault reason() const noexcept {
         return reason_;
     }
@@ -318,7 +327,14 @@ class StateError : public std::logic_error {
 
 class WriterBusy : public StateError {
   public:
-    WriterBusy() : StateError(StateFault::writer_busy) {}
+    explicit WriterBusy(base::Uuid unit) : StateError(StateFault::writer_busy), unit_(unit) {}
+
+    const base::Uuid &unit() const noexcept {
+        return unit_;
+    }
+
+  private:
+    base::Uuid unit_;
 };
 
 class CommitOutcomeUnknown : public StateError {

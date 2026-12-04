@@ -54,7 +54,7 @@ template <class IO> class CaptureLocks {
         std::string name;
     };
 
-    std::vector<Binding> held_;
+    std::map<std::pair<std::string, std::string>, Binding> held_;
 
   public:
     using Members = std::map<std::string, std::string>;
@@ -74,9 +74,15 @@ template <class IO> class CaptureLocks {
         for (const auto &name : wanted) {
             require(std::binary_search(children.begin(), children.end(), name),
                     "missing Gyldan unit writer lock: " + name);
+            auto key = std::pair(dir.identity, name);
+            if (auto found = held_.find(key); found != held_.end()) {
+                require(IO::child(dir, name).identity == found->second.lease.identity,
+                        "Gyldan writer lock replaced");
+                continue;
+            }
             require(held_.size() < max_records, "too many Gyldan unit locks");
             auto lease = IO::lock_writer(dir, name);
-            held_.push_back({dir, std::move(lease), name});
+            held_.emplace(std::move(key), Binding{dir, std::move(lease), name});
         }
         return members;
     }
@@ -89,7 +95,7 @@ template <class IO> class CaptureLocks {
     }
 
     void verify() const {
-        for (const auto &binding : held_) {
+        for (const auto &[key, binding] : held_) {
             require(IO::child(binding.parent, binding.name).identity == binding.lease.identity,
                     "Gyldan writer lock replaced");
         }

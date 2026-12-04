@@ -28,9 +28,11 @@ const auto key = c::Key::index(c::NumericCodec::position(5));
 const auto fixtures = c::builtins::instances();
 ```
 
-Values distinguish int64, real, bigint, boolean, text, explicit null and
-reference. Float identity preserves every IEEE binary64 bit. A null reference
-and a reference to a nil UUID are distinct. Text values own arbitrary bytes.
+Values distinguish int64, real, bigint, boolean, text, bytes, explicit null
+and reference. Float identity preserves every IEEE binary64 bit. A null
+reference and a reference to a nil UUID are distinct. `Value::bytes` owns
+the supplied `base::Bytes` and preserves every byte, including zero. An empty
+byte string is a present value. Text values also retain their original bytes.
 Key integers normalize to int64 when representable; `as_index()` returns a typed
 `IntegerValue`, and `as_large_integer()` inspects wide values without copying.
 Use `NumericCodec`/`ChangeNumberCodec` at external integer boundaries; ordinary

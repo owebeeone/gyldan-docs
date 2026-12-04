@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <span>
 #include <type_traits>
 #include <gyldan/journal/reader.h>
@@ -42,6 +43,7 @@ struct Pending {
     std::uint32_t count = 0;
     std::vector<base::Bytes> buffer;
     std::size_t buffered = 28;
+    std::size_t record_charge = 0;
     std::optional<base::ByteOffset> first;
     FrameNumber first_frame = FrameNumber::of(0);
 };
@@ -62,6 +64,7 @@ template <class Traits> struct WriterState {
     WriterHealth health = WriterHealth::healthy;
     bool prepared;
     std::map<TransactionId, Pending> pending;
+    std::size_t pending_record_charge = 0;
     std::optional<TransactionId> staging_failed;
 
     WriterState(File source, const typename Traits::lock &lock,
@@ -121,7 +124,8 @@ template <class Traits> struct WriterState {
             const auto limit = base::ByteOffset::at(raw(file.length()));
             const auto result = scan(
                 file, headers, checkpoints, limit, checkpoint.position, outcomes,
-                [](const CommittedTransaction &) {}, ScanMode::discard_records);
+                [](const CommittedTransaction &) {}, options.pending_limits,
+                ScanMode::discard_payloads);
             if (result.ended.end == JournalEnd::damaged) {
                 throw JournalDamaged(result.ended.found, result.ended.good_end);
             }
@@ -208,12 +212,17 @@ template <class Traits> struct WriterState {
         if (record.size() > payload_limit - 32) {
             throw TooLarge(Oversize::record);
         }
+        const auto charge = record.size() + pending_record_overhead;
+        const auto next_charge =
+            charge_pending_records(pending_record_charge, charge, options.pending_limits);
         base::Bytes owned(record.begin(), record.end());
         if (state.buffered > payload_limit - 4 - record.size()) {
             flush(id, state);
         }
         state.buffer.push_back(std::move(owned));
         state.buffered += 4 + record.size();
+        state.record_charge += charge;
+        pending_record_charge = next_charge;
         if (state.buffered - 28 >= raw(options.buffer)) {
             flush(id, state);
         }
@@ -227,25 +236,68 @@ template <class Traits> struct WriterState {
         // Prepare all incoming records, flush frames and counter transitions
         // before issuing any append. Resource/size refusal leaves the healthy
         // attempt's previously accepted records exactly as they were.
+        std::size_t added = 0;
+        bool overflow = false;
+        auto next_charge = pending_record_charge;
         for (const auto record : records) {
             if (record.size() > payload_limit - 32) {
                 throw TooLarge(Oversize::record);
             }
+            next_charge = charge_pending_records(
+                next_charge, record.size() + pending_record_overhead, options.pending_limits);
+            const auto framed = 4 + record.size();
+            if (framed > payload_limit - added) {
+                overflow = true;
+            } else {
+                added += framed;
+            }
         }
-        Pending candidate = state;
-        std::vector<base::Bytes> frames;
+        if (!overflow && added <= payload_limit - state.buffered &&
+            (state.buffered - 28) + added < raw(options.buffer)) {
+            std::vector<base::Bytes> incoming;
+            incoming.reserve(records.size());
+            for (const auto record : records) {
+                incoming.emplace_back(record.begin(), record.end());
+            }
+            const auto required = state.buffer.size() + incoming.size();
+            const auto capacity = state.buffer.capacity();
+            if (required > capacity) {
+                // Grow before moving records so appending this batch cannot allocate.
+                const auto growth = std::min(capacity, state.buffer.max_size() - capacity);
+                state.buffer.reserve(std::max(required, capacity + growth));
+            }
+            static_assert(std::is_nothrow_move_constructible_v<base::Bytes>);
+            for (auto &owned : incoming) {
+                state.buffer.push_back(std::move(owned));
+            }
+            state.buffered += added;
+            state.record_charge += next_charge - pending_record_charge;
+            pending_record_charge = next_charge;
+            return;
+        }
+        auto index = state.index;
+        auto count = state.count;
+        auto buffered = state.buffered;
+        auto first = state.first;
+        auto first_frame = state.first_frame;
         auto frame = next_frame;
         std::optional<base::ByteOffset> append_at;
         auto frame_bytes = base::ByteCount::bytes(0);
+        std::vector<base::Bytes> frames;
+        std::vector<base::ByteView> chunk_views;
+        chunk_views.reserve(state.buffer.size() + records.size());
+        for (const auto &existing : state.buffer) {
+            chunk_views.push_back(existing);
+        }
         const auto prepare_flush = [&] {
-            if (candidate.buffer.empty()) {
+            if (chunk_views.empty()) {
                 return;
             }
-            const auto index = next_chunk(candidate.index);
-            const auto count = next_chunk(candidate.count);
+            const auto next_index = next_chunk(index);
+            const auto next_count = next_chunk(count);
             const auto following = next(frame);
             auto encoded = encode_frame(
-                frame, encode_records(id, ChunkIndex::of(candidate.index), candidate.buffer));
+                frame, encode_record_range(id, ChunkIndex::of(index), chunk_views));
             if (!append_at) {
                 try {
                     append_at = base::ByteOffset::at(raw(file.length()));
@@ -254,28 +306,32 @@ template <class Traits> struct WriterState {
                     throw;
                 }
             }
-            if (!candidate.first) {
-                candidate.first = *append_at + frame_bytes;
-                candidate.first_frame = frame;
+            if (!first) {
+                first = *append_at + frame_bytes;
+                first_frame = frame;
             }
             frame_bytes = frame_bytes + base::ByteCount::bytes(encoded.size());
             frames.push_back(std::move(encoded));
             frame = following;
-            candidate.index = index;
-            candidate.count = count;
-            candidate.buffer.clear();
-            candidate.buffered = 28;
+            index = next_index;
+            count = next_count;
+            chunk_views.clear();
+            buffered = 28;
         };
         for (const auto record : records) {
-            base::Bytes owned(record.begin(), record.end());
-            if (candidate.buffered > payload_limit - 4 - record.size()) {
+            if (buffered > payload_limit - 4 - record.size()) {
                 prepare_flush();
             }
-            candidate.buffer.push_back(std::move(owned));
-            candidate.buffered += 4 + record.size();
-            if (candidate.buffered - 28 >= raw(options.buffer)) {
+            chunk_views.push_back(record);
+            buffered += 4 + record.size();
+            if (buffered - 28 >= raw(options.buffer)) {
                 prepare_flush();
             }
+        }
+        std::vector<base::Bytes> tail;
+        tail.reserve(chunk_views.size());
+        for (const auto view : chunk_views) {
+            tail.emplace_back(view.begin(), view.end());
         }
         try {
             for (const auto &encoded : frames) {
@@ -286,8 +342,15 @@ template <class Traits> struct WriterState {
             health = WriterHealth::stopped;
             throw;
         }
-        static_assert(std::is_nothrow_move_assignable_v<Pending>);
-        state = std::move(candidate);
+        static_assert(std::is_nothrow_move_assignable_v<std::vector<base::Bytes>>);
+        state.index = index;
+        state.count = count;
+        state.buffer = std::move(tail);
+        state.buffered = buffered;
+        state.record_charge += next_charge - pending_record_charge;
+        pending_record_charge = next_charge;
+        state.first = first;
+        state.first_frame = first_frame;
         next_frame = frame;
     }
 
@@ -357,6 +420,7 @@ template <class Traits> struct WriterState {
             }
             throw CommitOutcomeUnknown(primary, stage, cleanup, error);
         }
+        pending_record_charge -= state.record_charge;
         pending.erase(id);
         next_frame = following;
         checkpoint = next_checkpoint;
@@ -373,6 +437,7 @@ template <class Traits> struct WriterState {
         if (health == WriterHealth::healthy && found->second.first) {
             append_stream(encode_abort(id, ChunkIndex::of(found->second.index)));
         }
+        pending_record_charge -= found->second.record_charge;
         pending.erase(found);
     }
 };
@@ -560,7 +625,7 @@ template <class Traits> class JournalWriter {
                     throw JournalRecoveryRefused(RecoveryFault::recovery_input_changed);
                 }
             },
-            detail::ScanMode::discard_records);
+            options.pending_limits, detail::ScanMode::discard_payloads);
         if (scanned.ended.end == JournalEnd::damaged) {
             throw JournalDamaged(scanned.ended.found, scanned.ended.good_end);
         }
@@ -702,6 +767,7 @@ template <class Traits> class JournalWriter {
         if (current.pending.contains(id)) {
             throw JournalStateError(Misuse::transaction_already_open);
         }
+        detail::check_pending_transactions(current.pending.size(), current.options.pending_limits);
         current.prepare();
         current.pending.emplace(id, detail::Pending{});
         return {state_, id};

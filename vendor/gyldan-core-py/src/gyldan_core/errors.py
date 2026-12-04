@@ -22,6 +22,10 @@ class NotAllowed(_Reason, RuntimeError):
 class WriterBusy(_Reason, RuntimeError):
     """Another transaction owns this unit's writer capability."""
 
+    def __init__(self, reason: str, unit: str, message: str | None = None):
+        self.unit = unit
+        super().__init__(reason, message)
+
 
 class DatabaseRefused(_Reason, RuntimeError):
     """A database cannot be opened or used as requested."""

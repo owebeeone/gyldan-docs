@@ -20,6 +20,10 @@ boundary. `Value::integer` takes `IntegerValue`; `Key::index` takes `ListPositio
 `Key::as_index` returns an optional typed integer: a wide integer yields no
 small representation, while a noninteger key raises `wrong_key_kind`.
 `Value::as_reference` returns the optional UUID target and refuses nonreferences.
+`Value::bytes` owns a `base::Bytes` payload. `is_bytes()` distinguishes
+this kind and `as_bytes()` returns its bytes through a const reference.
+The property type name is `bytes`. Identity and hashing use the exact octets,
+and an empty payload remains present.
 
 An alternate key integer binding is a signed named type supported by
 `NumericCodec`. Position and bigint inputs use that type when its

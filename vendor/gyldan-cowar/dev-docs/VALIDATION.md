@@ -52,3 +52,74 @@ python tests/catalog_reopen.py build/install/bin/cowar.exe
 ## Qualification boundaries
 
 Owner-private extraction deliberately retains privileged metadata in the archive. The CLI reports per-object differences and exact mode refuses any loss before publishing. The tests covered private-mode behavior, native streams, acquisition failures and exact refusal. A separate ordinary-principal race against Windows staging, a complete privileged ACL/SACL replay matrix, power-cut recovery and sustained concurrent writer stress remain unqualified. Windows explicitly reports visible installation with namespace durability unconfirmed. Physical COW measurements concern the tested volume and workload. The original peer-blind GO covers the design revision recorded in the workzone verdict. These implementation results are engineering qualification for alpha.
+
+## APFS whole-file clone implementation
+
+The COWAR implementation follows the [accepted APFS design](APFS_DESIGN_REVISION.md)
+for `main`, alpha. The wire encoder and decoder retain COWAR 1.0. Creation
+chooses the local optimization with `--apfs-seed`. Extraction plans from
+the verified map and uses ordinary restore when an optimization is
+unavailable.
+
+- On `zt-macbook` with macOS 26.6.2, AppleClang 21.0.0.21000099 and
+  CMake 4.3.3, native ARM64 and Rosetta x86-64 each passed all nine
+  CTest cases in Debug and Release. The APFS case compared device
+  offsets from the source to the archive and restored seed. It also
+  proved the distinct A → B and B → C shares, with B's new data shared
+  with C even where A's data differs. The fixture reported 126,976
+  retained bytes for seeding and clone-back and 163,840 bytes for both
+  peer edges. These counters describe logical placement.
+- The same APFS test restored each file's authorized fork, restored
+  no forks under explicit omission, and preserved a fork added to the
+  archive container. It verified divergent writes, transported bytes
+  after source removal, checked ordinary fallback for an allocated
+  zero page, a short EOF, a repeated page and a real sub-page hole,
+  and checked the physical hole punched into a sparse peer.
+- An independent APFS fixture with 64 KiB pages retained 458,752 seed
+  bytes and contained a three-byte tail from a second file. The
+  previously installed Windows wheel's COWAR verified and restored
+  both files from an ordinary copy. The actual same-host cross-volume
+  APFS case selected ordinary creation and clone-back fallback.
+- MSVC 19.44 on Windows passed all eight Release CTest cases. An
+  installed run matched 32 ReFS physical clusters across two sources,
+  one archive and the restored files. ReFS-to-NTFS fallback and real
+  Gyldan writer contention and catalog reopen passed. WSL GCC 14 and
+  Clang 18 each passed all eight cases in Debug and Release. Clang 18
+  also passed all eight with AddressSanitizer and UndefinedBehaviorSanitizer. The
+  portable injection test discards a clone with stale allocation proof
+  in both directions and checks that an I/O failure leaves no output.
+
+The GCI code and dependency snapshot is
+`841c549d5b206a3fc88072bdc90e5ea46f0ff1c737290cee05461618193b0d16`.
+The Mac target logs are in the local GCI run `20261201-203440-6ux0bfmu`.
+The WSL targets used the same snapshot in `20261201-203517-uis1tg8v`.
+The native sharing evidence covers the tested APFS volumes and workload.
+Native Intel Mac and the Raspberry Pi are outside these APFS follow-up results.
+
+
+## Raspberry Pi range-clone verification for the APFS follow-up
+
+On `zt-rpi`, the Release build of COWAR revision `c74047b9a1f3cfa09adac913669f0ce56e9baf55`
+used GCC 14.2 and Gyldan Base `ebfb55018c3ab86eca6f4e0727b8cd3451bd2ccf`.
+All eight CTest cases passed with the CLI fixtures on reflink-enabled XFS and
+again with the CLI fixtures on Btrfs. The build directory was on the external
+XFS volume. The CLI tested 4 KiB and 64 KiB page sizes, archive verification
+and portable restore after removing the inputs.
+
+A separate 4 KiB page fixture on each filesystem used two distinct 1 MiB
+inputs, an independent duplicate, a sparse file with a three-byte tail, and
+an empty directory. On both mounts, Linux FIEMAP reported shared extents
+with matching physical offsets for all 512 unique payload blocks across the
+two sources, their archive payloads, and the restored copies. Reading the
+restored sparse file verified its bytes and confirmed its hole using
+`SEEK_HOLE` and `SEEK_DATA`. Writes to one source and one restored copy left
+their peers and the archive intact.
+
+| Route | Creation, cloned / copied bytes | Restoration, cloned / copied bytes |
+| --- | ---: | ---: |
+| Same filesystem, XFS or Btrfs with 4 KiB archive pages | 2,097,152 / 3 | 3,149,824 / 3 |
+| XFS source, Btrfs archive, XFS restore with 64 KiB archive pages | 0 / 65,540 | 0 / 131,076 |
+
+The cross-filesystem output matched the original bytes. The figures
+describe logical payload placement for these fixtures. Native clone-chain
+checks ran on the Mac as described above.

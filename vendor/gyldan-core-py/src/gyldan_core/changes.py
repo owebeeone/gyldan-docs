@@ -32,8 +32,8 @@ class Change:
 class ChangeMonitor:
     """Polls `read_version()` every `interval` seconds while handles are open.
 
-    `read_version` is called only on the monitor thread and must return the
-    newest committed version of the watched handle.
+    `read_version` must return the newest committed version of the watched
+    handle. Initial and explicit checks may run on the caller's thread.
     """
 
     def __init__(self, read_version, interval=1.0, on_close=None):
@@ -43,12 +43,12 @@ class ChangeMonitor:
         self._interval = interval
         self._on_close = on_close
         self._lock = threading.Lock()
+        self._check_lock = threading.Lock()
         self._wakeup = threading.Event()
         self._handles = set()
         self._latest = read_version()
         self._error = None
         self._thread = None
-        self._stopping = False
 
     @property
     def latest(self):
@@ -59,60 +59,79 @@ class ChangeMonitor:
 
     def wake(self):
         """Ask for an immediate check, for example after a filesystem event."""
-        self._wakeup.set()
+        with self._lock:
+            self._wakeup.set()
 
     def check(self):
-        """Read the current version now and notify handles if it moved."""
-        try:
-            version = self._read_version()
-        except Exception as error:  # surfaced to every reader
-            with self._lock:
-                self._error = error
-                handles = tuple(self._handles)
-            for handle in handles:
-                handle._notify()
-            return
-        with self._lock:
-            moved = version != self._latest
-            self._latest = version
-            handles = tuple(self._handles)
-        if moved:
-            for handle in handles:
-                handle._notify()
+        """Read the current version and notify handles of a change or recovery."""
+        self._observe()
 
-    def _run(self):
+    def _observe(self, wakeup=None):
+        with self._check_lock:
+            if wakeup is not None:
+                with self._lock:
+                    if wakeup is not self._wakeup:
+                        return False
+            try:
+                version = self._read_version()
+            except Exception as error:  # surfaced to every reader
+                with self._lock:
+                    self._error = error
+                    handles = tuple(self._handles)
+            else:
+                with self._lock:
+                    changed = self._error is not None or version != self._latest
+                    self._latest = version
+                    self._error = None
+                    handles = tuple(self._handles) if changed else ()
+        for handle in handles:
+            handle._notify()
+        return True
+
+    def _run(self, wakeup):
         while True:
-            self._wakeup.wait(self._interval)
-            self._wakeup.clear()
-            with self._lock:
-                if self._stopping:
-                    return
-            self.check()
+            wakeup.wait(self._interval)
+            wakeup.clear()
+            if not self._observe(wakeup):
+                return
 
     def _attach(self, handle):
+        self.check()
         with self._lock:
+            if self._error is not None:
+                raise self._error
             self._handles.add(handle)
             if self._thread is None:
-                self._stopping = False
-                self._thread = threading.Thread(
-                    target=self._run, name="gyldan-change-monitor", daemon=True
-                )
-                self._thread.start()
+                try:
+                    self._thread = threading.Thread(
+                        target=self._run, args=(self._wakeup,),
+                        name="gyldan-change-monitor", daemon=True,
+                    )
+                    self._thread.start()
+                except BaseException:
+                    self._handles.remove(handle)
+                    self._thread = None
+                    self._wakeup.set()
+                    self._wakeup = threading.Event()
+                    raise
+            return self._latest
+
+    def _has_handles(self):
+        with self._lock:
+            return bool(self._handles)
 
     def _detach(self, handle):
         with self._lock:
-            self._handles.discard(handle)
-            last = not self._handles
-            thread = self._thread if last else None
-            if last:
-                self._stopping = True
-                self._thread = None
-        if thread is not None:
+            self._handles.remove(handle)
+            if self._handles:
+                return
+            thread, self._thread = self._thread, None
             self._wakeup.set()
-            if thread is not threading.current_thread():
-                thread.join()
-            if self._on_close is not None:
-                self._on_close()
+            self._wakeup = threading.Event()
+        if thread is not threading.current_thread():
+            thread.join()
+        if self._on_close is not None:
+            self._on_close()
 
 
 class ChangeHandle:
@@ -120,6 +139,7 @@ class ChangeHandle:
 
     `read()` (async) and `read_sync()` return the newest version that differs
     from this handle's last delivered one, or None when `timeout` passes.
+    A version read error is raised until the monitor observes a version again.
     Cancelling a pending `read()` abandons only that read; the position does
     not move. One read may be pending at a time. `close()` ends the handle;
     a pending read then raises NotThere("change_handle_closed").
@@ -136,11 +156,8 @@ class ChangeHandle:
         self._pending = False
         self._future = None
         self._closed = False
-        # Attach first, then read the current version, so a commit that lands
-        # after open() returns is reported and the baseline is never stale.
-        monitor._attach(self)
-        monitor.check()
-        self._position = None if include_initial else monitor.latest
+        baseline = monitor._attach(self)
+        self._position = None if include_initial else baseline
 
     # State shared by the sync and async paths.
 

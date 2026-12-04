@@ -1,4 +1,4 @@
-# Logical record encoding, version 1
+# Logical record encoding
 
 `schema/records.taut.py` is the single schema for logical records and commit
 bodies. `taut-proto==0.12.0` generates the C++ output under
@@ -9,10 +9,11 @@ Core's own adapters remain header-only. A program must not supply a second
 Taut foundation owner; shared runtime composition is a separate integration
 requirement for applications using other generated Taut schemas.
 
-The installed package includes the schema and `fixtures/records.v1.tsv`.
-`record_encoding_version` is a typed constant, stored beside the stream by its
-owner. It is not serialized into each record. Journal framing, checksums,
-transaction UUID framing and frame size/durability rules stay outside Core.
+The installed package includes the schema and the records-4 fixture
+vectors in `fixtures/records.v4.tsv`. The typed constant
+`record_encoding_version` has value 4. The journal stores this version in its kind header.
+Journal framing, checksums, transaction UUID framing and frame size and
+durability rules stay outside Core.
 
 ## Logical representation
 
@@ -21,6 +22,18 @@ remove, set_store and merge. `Commits::make` captures an optional numbered
 change, its predecessor/lifecycle position, ordered per-operation decisions
 (including dropped writes), and the complete ordered creation UUID list. The
 provider supplies the final decisions; decoding never recomputes them.
+
+Set fields 5, 6 and 7 hold the keyed incarnation, authored placement and
+optional repeat recipe. A live keyed Set requires an incarnation. A rank is
+positive and fits unsigned 64 bits. Each token includes its owning handle UUID.
+Delete and unkeyed operations carry no placement metadata. Commit field 5
+holds activation sequences ordered by scope, record, definition and storage
+name. An activation includes its owner's coordinate, the scope's before
+version and the resolved binding proof. Entries are ordered by final token.
+Entry field 4 is absent for ordinary initialization and otherwise contains a
+32-byte repeat recipe. Explicit null, a duplicate field, a different type or a
+different length is invalid. The pinned generator applies the Core presence
+rule for this specific field after generation.
 
 `RecordedUnit` checks the complete unit before replay: one lifecycle record
 with unnumbered commit, or begin/merge followed by ordinary effects with a
@@ -38,6 +51,12 @@ regardless of whether the runtime value fits int64. Model integer values remain
 separate int64 and bigint arms. A null reference is the reference arm with no
 UUID target; explicit null has its own arm.
 
+Version 3 assigns value kind 7 to byte strings and stores the bytes in
+`ModelValue` field 8 as a CBOR byte string. The field is required for this kind,
+including an empty byte string, and absent for all earlier value kinds. Earlier
+values keep their seven-field representation. The pinned generator enforces
+omission and rejects explicit null for field 8. The catalog upgrader reads records 1 through 3 and writes records 4.
+
 Bigint payloads contain a sign and canonical most-significant-first magnitude:
 zero is empty/nonnegative, leading padding and negative zero are refused.
 UUID payloads are exactly 16 bytes in UUID byte order. Change/operation counters
@@ -46,13 +65,20 @@ domain is representable despite Taut's ordinary INT being signed int64. Core
 refuses negative or oversized counters. These are schema-defined CBOR fields,
 not a parallel fixed-width record format.
 
-Versions are complete ordered layer UUID/change pairs. Decoding checks
-nonempty/unrepeated chains and local record identity agreement. Root ancestry
-is empty; child ancestry has exactly one parent, matching the first parent
-Version layer and excluding its own UUID. Multi-parent input is refused,
-never truncated. Existence, same-database topology, published ancestry and
-causal compatibility require the replay provider's state and are not inferred
-from one record's bytes.
+Records 4 represents a Version as a captured directed acyclic graph.
+Each node records a handle UUID, its local change and ordered links to
+earlier nodes. Each link records its mode. The receiver is the final node
+of the canonical depth-first postorder. Two captures of one handle can
+appear at different cutoffs or with different captured ancestry.
+
+Decoding checks link direction and modes, unique direct parent IDs,
+canonical order, reachable nodes, and local record identity. A child
+record carries its distinct direct links in order, including each link's
+mode and creation capture. The first link identifies the owner. The
+provider checks existence, recorded topology, historical cutoffs and
+causal compatibility against database state. Records 3 used an ordered
+single-parent chain and requires journal conversion before normal open
+under records 4.
 
 ## Ownership and hostile input
 
@@ -99,19 +125,21 @@ uv run --no-project --with taut-proto==0.12.0 python tools/generate_wire_fixture
 ```
 
 The regeneration script invokes pinned `uvx`, normalizes runtime resources to LF,
-applies the [documented portability patches](../third-party/TAUT_PORTABILITY.md),
+applies the [documented Taut patches](../third-party/TAUT_PORTABILITY.md),
 compares every source byte and checks `schema/generated.sha256.json`. The patches
-cover recursive CBOR type completion and GCC UBSan constant callback storage;
-they leave the public API, wire format and runtime validation unchanged.
+cover recursive CBOR type completion, GCC UBSan constant callback storage and
+preservation of BigInt values in extension rewrites.
 Generator manifests containing
 local output paths are ignored and excluded from installation. The manifest
 consistency check runs with standard-library Python in CTest; rebuilding with
 Taut is not required by consumers or remote test machines.
 
-The 23-vector corpus is generated independently through Taut's Python schema
-codec. It covers all record kinds, every value/key kind, null references, raw
-bytes, NaN payloads and unsigned 64-bit counter limits. C++ decodes/re-encodes
-those vectors; separate tests exercise Core factories, ownership after input
+The version 2 corpus is generated independently through Taut's Python schema
+codec. It covers every value and key kind available in that version, all record
+kinds, null references, text containing arbitrary bytes, NaN payloads and
+unsigned 64-bit counter limits. The C++ tests verify those earlier bytes and
+check the new byte-string encoding against a fixed CBOR vector. Other tests
+exercise Core factories, ownership after input
 mutation, every truncation point, invalid choices, size/depth/element limits,
 unit replay decisions and seeded byte mutations. Taut's MIT license is retained
 in `third-party/TAUT_LICENSE`.

@@ -319,9 +319,6 @@ template <class Traits> class Catalog {
             context.handle.parents != header.parents) {
             throw InvalidHeaderArgument(HeaderArgumentFault::identity_mismatch);
         }
-        if (header.parents.size() > 1) {
-            throw InvalidHeaderArgument(HeaderArgumentFault::unsupported_parent_count);
-        }
         if ((header.role == FileRole::root_journal && !header.parents.empty()) ||
             (header.role == FileRole::unit_journal && header.parents.empty()) ||
             std::ranges::find(header.parents, header.unit) != header.parents.end()) {
@@ -415,7 +412,7 @@ template <class Traits> class Catalog {
             })) {
             return {};
         }
-        const auto parents = detail::normalized(ancestry.lists.front());
+        const auto &parents = ancestry.lists.front();
         std::vector<files::Leftover> result;
         for (const auto &leftover : folder_.leftovers()) {
             std::optional<Read> read;
@@ -430,7 +427,7 @@ template <class Traits> class Catalog {
             }
             const auto &header = *read->result.header;
             if (header.database != database_id || header.unit != unit ||
-                detail::normalized(header.parents) != parents) {
+                header.parents != parents) {
                 continue;
             }
             const auto target =

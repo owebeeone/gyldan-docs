@@ -80,6 +80,7 @@ not arbitrary payloads (PYC-5, PYC-19, PYC-20).
 | Property type | Accepted payload and returned form |
 | --- | --- |
 | `STRING` | Python `str`. |
+| `BYTES` | Immutable Python `bytes`, including an empty sequence and all byte values. |
 | `NUMBER` | An `int` within signed 64-bit range or a `float`, preserving which; never `bool`. |
 | `BIGINT` | An `int` of any size, including small values; never `bool`. |
 | `BOOLEAN` | `bool`. |

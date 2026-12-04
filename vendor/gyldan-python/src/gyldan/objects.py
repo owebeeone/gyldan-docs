@@ -6,10 +6,13 @@ Provider internals and native imports stay outside this module.
 
 import weakref
 from collections.abc import Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 
 from gyldan_core import (
     ROOT_CONCEPT_ID,
+    ROOT_PROPERTY_CONCEPT_ID,
     NotAcceptable,
     NotAllowed,
     NotThere,
@@ -28,13 +31,42 @@ from gyldan_core._property_validator import compile_property_validator, validato
 from gyldan_core.migrations import in_migration_callback, reject_migration_reentry
 
 from .collections import ListView, MapView
-from .concepts import apply_definition, definition_from_class, is_declaration
+from .concepts import _SCALARS, apply_definition, definition_from_class, is_declaration
 from .generation import ClassFacts, class_facts, factory, property_facts, signature
 from .keys import KeyMap
 
 _REMOVE = object()
 _MANY = {"list", "map", "reference_list", "reference_map"}
 _OBJECT_INTERNAL = {"_state", "_current"}
+_FIXED_READ_ENTRY = ContextVar("gyldan_fixed_read_entry", default=None)
+_FIXED_READ_CONTEXT = ContextVar("gyldan_fixed_read_context")
+
+
+def _reset_read_context(variable, token):
+    try:
+        variable.reset(token)
+    except (ValueError, RuntimeError):
+        # A copied context cannot reset a token from its source. Another thread
+        # running the copy can also see a token its source has just consumed.
+        return False
+    return True
+
+
+class _FixedReadEntry:
+    __slots__ = ("admission", "anchor")
+
+    def __init__(self):
+        self.admission = None
+        self.anchor = None
+
+    def in_entering_context(self):
+        # Leave the current entry in place during validation so any reentrant
+        # read still sees the inner scope.
+        anchor = self.anchor
+        if anchor is None or not _reset_read_context(_FIXED_READ_CONTEXT, anchor):
+            return False
+        self.anchor = _FIXED_READ_CONTEXT.set(None)
+        return True
 
 
 @lru_cache(maxsize=128)
@@ -100,9 +132,8 @@ def _hierarchy_key(identity, graph, path=()):
 def _encode_nonreference(prop, value):
     kind = prop.property_type
     if kind is T.UNKNOWN:
-        kind = {str: T.STRING, bool: T.BOOLEAN, int: T.NUMBER, float: T.NUMBER}.get(
-            type(value)
-        )
+        kind = {str: T.STRING, bytes: T.BYTES, bool: T.BOOLEAN, int: T.NUMBER,
+                float: T.NUMBER}.get(type(value))
         if kind is None:
             raise NotAcceptable("invalid_value")
         if type(value) is int and not -(1 << 63) <= value < (1 << 63):
@@ -140,12 +171,35 @@ def _encode_field(prop, value, encode_scalar):
     return result
 
 
+def _is_builtin_scalar(value):
+    kind = type(value)
+    return (
+        kind is str or kind is bytes or kind is int or kind is float or kind is bool or value is None
+    )
+
+
 class _ClassSpace:
-    def __init__(self, scope):
+    def __init__(self, scope, owns_immutable_schema=None):
         self._scope = scope
         self._classes = {}
+        self._owns_immutable_schema = owns_immutable_schema
+        self._schema_class = None
+
+    def _cached_class(self, identity, graph):
+        entry = self._schema_class
+        if entry is not None and entry[0] is graph and entry[1] == identity:
+            return entry[2]
+        return None
 
     def _class_from_graph(self, identity, graph):
+        cls = self._cached_class(identity, graph)
+        if cls is None:
+            cls = self._resolve_class(identity, graph)
+            if self._owns_immutable_schema is not None and self._owns_immutable_schema(graph):
+                self._schema_class = graph, identity, cls
+        return cls
+
+    def _resolve_class(self, identity, graph):
         if identity not in graph:
             raise NotAllowed("uncommitted_concept")
         descriptor = graph[identity]
@@ -174,16 +228,61 @@ class _ClassSpace:
 class ObjectHandle(_ClassSpace):
     def __init__(self, handle):
         self._backend = handle
-        super().__init__(handle.database_identity())
+        super().__init__(
+            handle.database_identity(), getattr(handle, "_owns_immutable_schema", None)
+        )
         self._fixed = handle.is_fixed()
         self._instances = {}
         self._live_instances = {}
+        self._fixed_point_instances = {}
         self._migration_runner = None
         self._transaction = None
         self._stale = False
 
     def get_version(self):
         return self._backend.get_version()
+
+    @contextmanager
+    def _fixed_read_scope(self):
+        """Yield whether ordinary reads can reuse data on this fixed view."""
+        entry = _FixedReadEntry()
+        outer = _FIXED_READ_ENTRY.set(entry)
+        try:
+            if (
+                self._fixed
+                and not self._stale
+                and self._transaction is None
+                and not in_migration_callback()
+            ):
+                backend = self._backend
+                begin = getattr(backend, "_begin_fixed_read_scope", None)
+                if begin is not None and (proof := begin()) is not None:
+                    entry.anchor = _FIXED_READ_CONTEXT.set(None)
+                    entry.admission = self, backend, proof
+            yield entry.admission is not None
+        finally:
+            # Copies share the entry. Retire it before restoring our context.
+            entry.admission = None
+            anchor, entry.anchor = entry.anchor, None
+            if anchor is not None:
+                _reset_read_context(_FIXED_READ_CONTEXT, anchor)
+            _reset_read_context(_FIXED_READ_ENTRY, outer)
+
+    def _fixed_read_proof(self):
+        entry = _FIXED_READ_ENTRY.get()
+        if entry is None or (admission := entry.admission) is None:
+            return None
+        owner, backend, proof = admission
+        if (
+            owner is not self
+            or in_migration_callback()
+            or not entry.in_entering_context()
+        ):
+            return None
+        if self._backend is not backend or self._stale or self._transaction is not None:
+            entry.admission = None
+            return None
+        return proof
 
     def _sync_transaction(self):
         active = self._transaction
@@ -220,7 +319,7 @@ class ObjectHandle(_ClassSpace):
             raise NotAllowed("no_transaction")
         transaction._finish(commit=False)
 
-    def _wrap(self, metadata, *, captured=False):
+    def _wrap(self, metadata, *, captured=False, cls=None):
         if not metadata.class_available:
             raise NotAllowed("uncommitted_concept")
         found = self._live_instances.get(metadata.instance_id)
@@ -230,7 +329,8 @@ class ObjectHandle(_ClassSpace):
             if not captured:
                 found._state.accept_schema(found, metadata)
             return found
-        cls = self._class_from_graph(metadata.concept_id, metadata.descriptors)
+        if cls is None:
+            cls = self._class_from_graph(metadata.concept_id, metadata.descriptors)
         key = metadata.instance_id, class_facts(cls).signature
         if key not in self._instances:
             obj = cls(_State(self, class_facts(cls), metadata))
@@ -240,12 +340,33 @@ class ObjectHandle(_ClassSpace):
         return obj
 
     def get(self, identity):
-        metadata = self._read_from_provider(self._backend.describe_instance, identity)
+        proof = (
+            self._fixed_read_proof() if self._fixed and type(identity) is str else None
+        )
+        if proof is not None:
+            found = self._fixed_point_instances.get(identity)
+            if found is not None:
+                proof.check_open()
+                return found
+        backend = self._backend
+        metadata = self._read_from_provider(
+            backend.describe_instance, identity, _fixed_read_backend=backend
+        )
         if metadata.migration_aware:
             self._read_from_provider(self._backend.get_instance, identity)
-        return self._wrap(metadata)
+        found = self._wrap(metadata)
+        # Only a successful point lookup can certify this key. The wrapper
+        # registry also includes instances first observed by queries or links.
+        if (
+            proof is not None
+            and identity == metadata.instance_id
+            and not metadata.migration_aware
+            and not found._state.migration_aware
+        ):
+            self._fixed_point_instances[identity] = found
+        return found
 
-    def _read_from_provider(self, operation, *args, **kwargs):
+    def _read_from_provider(self, operation, *args, _fixed_read_backend=None, **kwargs):
         try:
             result = operation(*args, **kwargs)
         except StagingIOError as error:
@@ -253,7 +374,15 @@ class ObjectHandle(_ClassSpace):
             if transaction is not None:
                 transaction._staging_failed(error)
             raise
-        self._sync_transaction()
+        proof = (
+            self._fixed_read_proof()
+            if self._fixed and _fixed_read_backend is self._backend
+            else None
+        )
+        if proof is None:
+            self._sync_transaction()
+        else:
+            proof.check_open()
         return result
 
     def get_concept(self, name):
@@ -295,8 +424,16 @@ class ObjectHandle(_ClassSpace):
         return transaction
 
     def create(self, concept, **properties):
-        self._writable()
+        transaction = self._writable()
         identity = self._concept(concept)
+        if (
+            identity not in (ROOT_CONCEPT_ID, ROOT_PROPERTY_CONCEPT_ID)
+            and transaction.origin is TransactionOrigin.EXPLICIT_USER
+            and all(_is_builtin_scalar(value) for value in properties.values())
+        ):
+            result = self._try_typed_create(transaction, identity, properties)
+            if result is not None:
+                return result
         cls = self._class_from_graph(identity, self._backend.schema(identity))
         facts = class_facts(cls)
         if any(name not in facts.properties for name in properties):
@@ -304,6 +441,11 @@ class ObjectHandle(_ClassSpace):
         name = properties.get("name", "") if identity == ROOT_CONCEPT_ID else ""
         if identity == ROOT_CONCEPT_ID and (type(name) is not str or not name):
             raise NotAcceptable("invalid_concept_name")
+        return self._build_instance(
+            identity, name, self._encode_initial(facts, properties),
+        )
+
+    def _encode_initial(self, facts, properties):
         # Validate all values before asking the provider for one atomic builder.
         encoded = []
         for attribute, value in properties.items():
@@ -314,7 +456,55 @@ class ObjectHandle(_ClassSpace):
                 for key, payload in values.items()
                 if payload is not _REMOVE
             )
-        return self._build_instance(identity, name, encoded)
+        return encoded
+
+    def _try_typed_create(self, transaction, identity, properties):
+        info = transaction._info
+        retained = transaction._typed_create
+        if retained is None:
+            if info.logical_revision != 0:
+                return None
+            prepare = getattr(self._backend, "_prepare_typed_create", None)
+            if prepare is None or (plan := prepare(identity, info.attempt)) is None:
+                return None
+            cls = self._class_from_graph(identity, plan.descriptors)
+            transaction._typed_create = self._backend, identity, plan, cls
+        else:
+            backend, concept_id, plan, cls = retained
+            if self._backend is not backend or identity != concept_id:
+                return None
+        facts = class_facts(cls)
+        if any(name not in facts.properties for name in properties):
+            return None
+        try:
+            encoded = self._encode_initial(facts, properties)
+        except NotAcceptable:
+            # Resolve the ordinary schema before exposing any validation error.
+            return None
+        try:
+            created = plan.stage(info.logical_revision, encoded)
+        except StagingIOError as error:
+            transaction._staging_failed(error)
+            raise
+        if created is None:
+            transaction._typed_create = None
+            return None
+
+        # Once native creation succeeds, a missing or overtaken receipt still
+        # names the record to finish. Only the pre-create miss can start over.
+        identity, metadata = created
+        if metadata is not None:
+            active = self._sync_transaction()
+            receipt = metadata.query_view
+            if (
+                active is transaction and active.attempt == receipt.transaction_uuid
+                and active._info.base == receipt.version
+                and active._info.logical_revision == receipt.revision
+                and not active._info.rollback_only
+            ):
+                return self._finish_created(identity, metadata=metadata, cls=cls)
+        transaction._typed_create = None
+        return self._finish_created(identity)
 
     def _build_instance(self, identity, name, encoded):
         definition = self._backend.get_instance(identity)
@@ -326,7 +516,10 @@ class ObjectHandle(_ClassSpace):
         except StagingIOError as error:
             self._transaction._staging_failed(error)
             raise
-        result = self.get(created)
+        return self._finish_created(created)
+
+    def _finish_created(self, created, *, metadata=None, cls=None):
+        result = self.get(created) if metadata is None else self._wrap(metadata, cls=cls)
         self._transaction.created.append(result)
         return result
 
@@ -375,20 +568,52 @@ class ObjectHandle(_ClassSpace):
         view._migration_runner = self._migration_runner
         return view
 
-    def create_handle(self, mode, *, parents=(), bplus_node_size=14, radix_node_size=32):
+    def ancestor(self, id=None, *, path=None):
+        view = ObjectHandle(self._backend.ancestor(id, path=path))
+        view._migration_runner = self._migration_runner
+        return view
+
+    def branches(self):
+        return self.get_version().branches()
+
+    def get_parent_ids(self):
+        return self._backend.get_parent_ids()
+
+    def create_handle(self, mode=None, *, links=None, parents=(), bplus_node_size=14,
+                      radix_node_size=32):
         reject_migration_reentry()
-        if not isinstance(parents, (tuple, list)) or any(
-            not isinstance(p, ObjectHandle) for p in parents
-        ):
-            raise NotAcceptable("invalid_parents")
-        child = ObjectHandle(
-            self._backend.create_handle(
-                mode, parents=tuple(p._backend for p in parents),
-                bplus_node_size=bplus_node_size, radix_node_size=radix_node_size,
+        layout = dict(bplus_node_size=bplus_node_size, radix_node_size=radix_node_size)
+        if links is not None:
+            if (mode is not None or parents or not isinstance(links, (tuple, list))
+                    or not links or any(not isinstance(link, (tuple, list)) or len(link) != 2
+                                        or not isinstance(link[0], ObjectHandle) for link in links)):
+                raise NotAcceptable("invalid_parents")
+            backend = self._backend.create_handle(
+                links=tuple((parent._backend, link_mode) for parent, link_mode in links), **layout
             )
-        )
+        else:
+            if not isinstance(parents, (tuple, list)) or any(
+                not isinstance(parent, ObjectHandle) for parent in parents
+            ):
+                raise NotAcceptable("invalid_parents")
+            backend = self._backend.create_handle(
+                mode, parents=tuple(parent._backend for parent in parents), **layout
+            )
+        child = ObjectHandle(backend)
         child._migration_runner = self._migration_runner
         return child
+
+    def merge(self, *, parent=None):
+        reject_migration_reentry()
+        if parent is not None and not isinstance(parent, ObjectHandle):
+            raise NotAcceptable("invalid_merge_parent")
+        return self._backend.merge(parent=None if parent is None else parent._backend)
+
+    def merge_to_parent(self, keys, *, parent=None):
+        reject_migration_reentry()
+        if parent is not None and not isinstance(parent, ObjectHandle):
+            raise NotAcceptable("invalid_merge_parent")
+        return self._backend.merge_to_parent(keys, parent=None if parent is None else parent._backend)
 
     def define(self, declaration, *, name=None):
         """Apply a class declaration in the caller's transaction.
@@ -409,9 +634,7 @@ class ObjectHandle(_ClassSpace):
         except NotThere:
             concept = self.create("concept", name=concept_name)
         for field, annotation in get_type_hints(declaration).items():
-            kind = {str: T.STRING, int: T.BIGINT, float: T.NUMBER, bool: T.BOOLEAN}.get(
-                annotation
-            )
+            kind = _SCALARS.get(annotation)
             if kind is None:
                 raise NotAcceptable("unsupported_annotation", field)
             if field not in concept.properties:
@@ -433,9 +656,11 @@ class _State:
         self.bindings = self._bindings(metadata)
         self.schema_view = metadata.class_schema_view
         self.cache = {}
+        self._fixed_readings = None
         self.working = {}
         self.initial = {}
         self.staged = {}
+        self.map_deletions = {}
         self.invalid = False
         self.collections = {}
 
@@ -458,7 +683,13 @@ class _State:
         if metadata.concept_id != self.facts.concept_id:
             raise SchemaChanged("schema_changed")
         graph = metadata.descriptors
-        if _hierarchy_key(metadata.concept_id, graph) == self.facts.signature:
+        cached = self.owner._cached_class(metadata.concept_id, graph)
+        key = (
+            class_facts(cached).signature
+            if cached is not None
+            else _hierarchy_key(metadata.concept_id, graph)
+        )
+        if key == self.facts.signature:
             return type(obj)
         canonical = (
             self.committed or self.owner._live_instances.get(self.identity) is obj
@@ -485,7 +716,7 @@ class _State:
             facts = class_facts(cls)
             new_fields = {prop.storage_name: prop for prop in facts.properties.values()}
             discarded = []
-            unflushed = {name for name, _, _ in self.changes()}
+            unflushed = {name for name, _, _, _ in self.changes()}
             for name in self.working:
                 prior = old_fields[name]
                 updated = new_fields.get(name)
@@ -503,10 +734,12 @@ class _State:
             object.__setattr__(obj, "__class__", cls)
             self.facts, self.bindings = facts, bindings
             self.cache.clear()
+            self._fixed_readings = None
             for name in discarded:
                 self.working.pop(name)
                 self.initial.pop(name)
                 self.staged.pop(name)
+                self.map_deletions.pop(name, None)
         self.schema_view = metadata.class_schema_view
         self._effective_migration = metadata.migration_aware
         self.migration_aware |= metadata.migration_aware
@@ -525,13 +758,38 @@ class _State:
     def _reading(self, prop):
         if self.invalid:
             raise NotThere("rolled_back_instance")
-        return self.owner._read_from_provider(
-            self.owner._backend.reading,
+        owner, name = self.owner, prop.storage_name
+        cached = self.cache.get(name)
+        if (
+            cached is not None
+            and owner._fixed
+            and prop.shape == "scalar"
+            and not self.committed
+        ):
+            retained = self._fixed_readings
+            if retained is None or retained.get(name) is not cached:
+                # An ordinary native token match could return the supplied
+                # reading. Submit only hints previously retained by this state.
+                cached = None
+            elif (
+                _FIXED_READ_ENTRY.get() is not None
+                and not self.migration_aware
+                and not self.working
+            ):
+                proof = owner._fixed_read_proof()
+                if proof is not None:
+                    reading = proof.cached_reading(cached, self.identity, name)
+                    if reading is not None:
+                        return reading
+        order = {"entry_order": "insertion"} if prop.shape.endswith("map") else {}
+        return owner._read_from_provider(
+            owner._backend.reading,
             self.identity,
-            prop.storage_name,
-            cached=self.cache.get(prop.storage_name),
+            name,
+            cached=cached,
             entries=prop.shape in _MANY,
             committed=self.committed,
+            **order,
         )
 
     def _reference(self, metadata, *, committed):
@@ -688,7 +946,10 @@ class _State:
         try:
             reading = self._reading(prop)
         except (NotAcceptable, NotThere) as error:
-            if error.reason not in {"undefined_property", "unknown_property"}:
+            unavailable = {"undefined_property", "unknown_property"}
+            if prop.shape.endswith("map"):
+                unavailable.update(("not_map_property", "wrong_value_kind"))
+            if error.reason not in unavailable:
                 raise
             selected, _ = self._describe_attribute(obj, attribute, prop)
             if selected == prop:
@@ -708,11 +969,16 @@ class _State:
         self.accept_schema(obj, reading.metadata)
         if selected is None:
             raise AttributeError(attribute)
-        self.cache[selected.storage_name] = reading
+        name = selected.storage_name
+        self.cache[name] = reading
+        if self.owner._fixed and selected.shape == "scalar" and not self.committed:
+            if self._fixed_readings is None:
+                self._fixed_readings = {}
+            self._fixed_readings[name] = reading
         value = self._decode(reading, selected, self.committed)
         if not in_migration_callback() and self._mutable() and selected.shape in _MANY:
-            self._touch(selected.storage_name, selected, reading)
-            self.working[selected.storage_name] = value
+            self._touch(name, selected, reading)
+            self.working[name] = value
         return selected, value
 
     def read_attribute(self, obj, attribute):
@@ -745,6 +1011,10 @@ class _State:
             self.initial[name] = baseline
             self.staged[name] = dict(baseline)
         self.owner._transaction.participants[id(self)] = self
+
+    def map_entry_deleted(self, name, key):
+        if key in self.staged[name]:
+            self.map_deletions.setdefault(name, set()).add(key)
 
     def set_attribute(self, obj, attribute, value):
         reject_migration_reentry()
@@ -804,28 +1074,48 @@ class _State:
             if name == "default":
                 desired_default = values
             previous = self.staged[name]
+            if prop.shape.endswith("map"):
+                result.extend(self._map_changes(name, previous, values))
+                continue
             for key in dict.fromkeys((*previous, *values)):
                 old, new = previous.get(key, _REMOVE), values.get(key, _REMOVE)
                 if old is new or old == new:
                     continue
-                result.append((name, key, new))
+                result.append((name, key, new, False))
 
-        if desired_default and any(name == "property_type" for name, _, _ in result):
+        if desired_default and any(name == "property_type" for name, _, _, _ in result):
             key = QueryKey(None)
             old = self.staged["default"].get(key, _REMOVE)
             new = desired_default.get(key, _REMOVE)
             if old is not _REMOVE and new is not _REMOVE:
                 # A type revision must go between removing and restoring the default.
-                result.append(("default", key, _REMOVE))
+                result.append(("default", key, _REMOVE, False))
                 if old == new:
-                    result.append(("default", key, new))
+                    result.append(("default", key, new, False))
         return result
+
+    def _map_changes(self, name, previous, values):
+        yield from ((name, key, _REMOVE, False) for key in previous if key not in values)
+        positions = {key: index for index, key in enumerate(previous)}
+        reinserted = self.map_deletions.get(name, ())
+        last = -1
+        moving = False
+        for key, value in values.items():
+            position = positions.get(key, -1)
+            moving |= position <= last or key in reinserted
+            if moving:
+                yield name, key, value, position >= 0
+            elif previous[key] != value:
+                yield name, key, value, False
+            last = position
 
     def clear(self):
         self.working.clear()
         self.initial.clear()
         self.staged.clear()
+        self.map_deletions.clear()
         self.cache.clear()
+        self._fixed_readings = None
 
 
 class _CurrentState(_State):
@@ -841,9 +1131,11 @@ class _CurrentState(_State):
         self._effective_migration = state._effective_migration
         self.schema_view = state.schema_view
         self.cache = {}
+        self._fixed_readings = None
         self.working = {}
         self.initial = {}
         self.staged = {}
+        self.map_deletions = {}
 
     @property
     def invalid(self):
@@ -861,6 +1153,7 @@ class Transaction:
         self._rollback_only = None
         self._info = None
         self._adopted = None
+        self._typed_create = None
 
     @property
     def attempt(self):
@@ -893,6 +1186,7 @@ class Transaction:
         if active is None:
             self.participants.clear()
             self.created.clear()
+            self._typed_create = None
         try:
             self.owner._backend.start_transaction()
         except StagingIOError as error:
@@ -920,13 +1214,13 @@ class Transaction:
 
     def _apply_changes(self):
         operations = [
-            (state, name, key, value)
+            (state, name, key, value, move)
             for state in self.participants.values()
-            for name, key, value in state.changes()
+            for name, key, value, move in state.changes()
         ]
 
         def priority(item):
-            _, name, _, value = item
+            _, name, _, value, _ = item
             if name == "default" and value is _REMOVE:
                 return 0
             if name == "property_type":
@@ -937,7 +1231,7 @@ class Transaction:
 
         # A later edit may be refused. Record each successful provider mutation
         # so a retry or reversion starts from the edits the provider has accepted.
-        for state, name, key, value in sorted(operations, key=priority):
+        for state, name, key, value, move in sorted(operations, key=priority):
             instance = self.owner._backend.get_instance(state.identity)
             if value is _REMOVE:
                 if key.value is None:
@@ -946,8 +1240,14 @@ class Transaction:
                     instance.remove_keyed_property(name, key)
                 state.staged[name].pop(key, None)
             else:
-                instance.set_keyed_property(name, key, value)
+                if move:
+                    instance.move_map_entry_to_end(name, key, value)
+                    state.staged[name].pop(key, None)
+                else:
+                    instance.set_keyed_property(name, key, value)
                 state.staged[name][key] = value
+            if name in state.map_deletions:
+                state.map_deletions[name].discard(key)
 
     def __exit__(self, exc_type, exc, traceback):
         reject_migration_reentry()
@@ -1004,6 +1304,7 @@ class Transaction:
     def _staging_failed(self, error):
         if self.failure is None:
             self.failure = error
+            self._typed_create = None
             # Include cold/non-participating objects: their cached readings may
             # refer to an earlier query flush from this same transaction.
             for obj in self.owner._instances.values():
@@ -1027,6 +1328,7 @@ class Transaction:
         raise self.failure
 
     def _clear(self):
+        self._typed_create = None
         for state in self.participants.values():
             state.clear()
 

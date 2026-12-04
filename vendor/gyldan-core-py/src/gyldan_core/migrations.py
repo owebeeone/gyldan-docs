@@ -5,7 +5,7 @@ import struct
 from collections.abc import Iterable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from hashlib import sha256
 from threading import local
@@ -13,13 +13,13 @@ from typing import Protocol
 
 from .errors import NotAcceptable, NotAllowed
 from .interfaces import ConceptDescriptor, PropertyDescriptor, QueryView
+from .version import Version
 from .values import (
     Key,
     PropertyKey,
     PropertyType,
     PropertyValue,
     QueryKey,
-    Version,
     _uuid,
 )
 
@@ -36,6 +36,8 @@ class MigrationMode(StrEnum):
 
 
 class ValidatorRetention(StrEnum):
+    """Validation policy for stored values. RETAIN_EXISTING is a deprecated opt-in."""
+
     RETAIN_EXISTING = "retain_existing"
     REQUIRE_REPAIR = "require_repair"
 
@@ -87,7 +89,7 @@ class MigrationProposal:
     depends_on: tuple[str, ...] = ()
     input_definitions: tuple[str, ...] = ()
     output_definitions: tuple[str, ...] = ()
-    validator_policy: ValidatorRetention = ValidatorRetention.RETAIN_EXISTING
+    validator_policy: ValidatorRetention = ValidatorRetention.REQUIRE_REPAIR
 
 
 @dataclass(frozen=True)
@@ -102,6 +104,8 @@ class MigrationReadEvidence:
     step: str
     side: str
     digest: bytes
+    _private_ordered_keys: frozenset = field(default=frozenset(), repr=False, compare=False)
+    _detached_ordered_binding: bool = field(default=False, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -193,12 +197,14 @@ class MigrationOld(Protocol):
     def schema(self) -> MigrationSchemaSnapshot: ...
     def get(self, property: str, key: Key = None) -> PropertyValue | None: ...
     def keys(self, property: str) -> tuple[QueryKey, ...]: ...
+    def ordered_map_keys(self, property: str) -> tuple[QueryKey, ...]: ...
     def reference(self, target_uuid: str) -> "MigrationOld": ...
 
 
 class MigrationNew(MigrationOld, Protocol):
     def set(self, property: str, value: PropertyValue, key: Key = None) -> None: ...
     def remove(self, property: str, key: Key = None) -> None: ...
+    def set_map_replacement_member(self, property: str, value: PropertyValue, key: Key) -> None: ...
 
 
 class MigrationRunner(Protocol):
@@ -324,10 +330,8 @@ def _optional_uuid(value: str | None) -> str | None:
     return None if value is None else _uuid(value)
 
 
-def encode_version(version: Version) -> list:
-    return [
-        [layer.handle_uuid, _decimal(layer.change_number)] for layer in version.layers
-    ]
+def encode_version(version: Version) -> str:
+    return version.to_text()
 
 
 def encode_key(key: Key) -> list:
@@ -352,6 +356,8 @@ def encode_value(value: PropertyValue | None) -> list | None:
         return ["real", _binary64(payload)]
     if kind is PropertyType.BIGINT:
         return ["bigint", _decimal(payload)]
+    if kind is PropertyType.BYTES:
+        return ["bytes", payload.hex()]
     if kind is PropertyType.NULL:
         return ["null"]
     return [
@@ -425,22 +431,16 @@ def encode_graph(
     ]
 
 
-def encode_topology(rows: Iterable[tuple[str, str | None, str, bool, Version]]) -> list:
-    return [
-        {
-            "handle": handle,
-            "parent": _optional_uuid(parent),
-            "mode": mode,
-            "closed": closed,
-            "version": encode_version(version),
-        }
-        for handle, (parent, mode, closed, version) in sorted(
-            _unique(
-                (_uuid(handle), (parent, mode, closed, version))
-                for handle, parent, mode, closed, version in rows
-            )
-        )
-    ]
+def encode_topology(rows: Iterable[tuple[str, bool, Version]]) -> list:
+    pins = []
+    for handle, (closed, version) in sorted(_unique(
+        (_uuid(handle), (closed, version)) for handle, closed, version in rows
+    )):
+        if (type(closed) is not bool or not isinstance(version, Version)
+                or version.layers[0].handle_uuid != handle):
+            raise NotAcceptable("invalid_migration", "Invalid topology pin")
+        pins.append({"closed": closed, "handle": handle, "version": version.to_text()})
+    return ["gyldan.migration.topology.v2", pins]
 
 
 def _ids(values: Iterable[str]) -> list[str]:
@@ -475,7 +475,8 @@ def proposal_digest(proposal: MigrationProposal) -> bytes:
 
 
 def read_digest(kind: str, payload) -> bytes:
-    return canonical_digest(["gyldan.migration.read.v1", kind, payload])
+    domain = "gyldan.migration.ordered_keys.v1" if kind == "ordered_keys" else "gyldan.migration.read.v1"
+    return canonical_digest([domain, kind, payload])
 
 
 def encode_read(row: MigrationReadEvidence) -> dict:
@@ -496,7 +497,7 @@ def encode_read(row: MigrationReadEvidence) -> dict:
 def read_set_digest(rows: Iterable[MigrationReadEvidence]) -> bytes:
     encoded = sorted({canonical_json(encode_read(row)) for row in rows})
     return sha256(
-        b'["gyldan.migration.read_set.v1",[' + b",".join(encoded) + b"]]"
+        b'["gyldan.migration.read_set.v2",[' + b",".join(encoded) + b"]]"
     ).digest()
 
 
@@ -523,7 +524,7 @@ def scan_digest(
 ) -> bytes:
     return canonical_digest(
         [
-            "gyldan.migration.scan.v1",
+            "gyldan.migration.scan.v2",
             _uuid(handle),
             encode_version(version),
             _hex(source_graph_digest),

@@ -11,6 +11,7 @@ struct Options {
     Fidelity fidelity = Fidelity::safe;
     std::vector<std::string> excludes;
     bool allow_streams = false, omit_streams = false, omit_reparse = false, trusted_links = false;
+    bool apfs_seed = false;
 };
 
 // Match one byte-oriented bracket expression, including ranges and negation.
@@ -95,16 +96,18 @@ template <class IO, class Function>
 void staged(const Node &dest, const std::string &name, Function fn) {
     IO::validate_name(name, IO::platform(), false);
     auto scratch = random_name();
-    auto wrapper = IO::create(dest, scratch, Kind::directory);
+    auto wrapper = IO::create_staging(dest, scratch);
     try {
         fn(wrapper);
         IO::sync(wrapper);
         IO::publish(wrapper, "result", dest, name);
     } catch (const std::exception &ex) {
         auto error = std::string(ex.what());
-        wrapper.state.reset();
         try {
-            erase_private<IO>(dest, scratch);
+            for (const auto &child : IO::names(wrapper)) {
+                erase_private<IO>(wrapper, child);
+            }
+            IO::remove_staging(wrapper);
         } catch (const std::exception &cleanup) {
             throw std::runtime_error(error + "; private cleanup failed: " + cleanup.what());
         }
@@ -112,8 +115,8 @@ void staged(const Node &dest, const std::string &name, Function fn) {
     }
     try {
         IO::sync(wrapper);
+        IO::remove_staging(wrapper);
         wrapper.state.reset();
-        IO::remove(dest, scratch, Kind::directory);
         IO::sync(dest);
     } catch (const std::exception &ex) {
         throw std::runtime_error(
@@ -160,6 +163,8 @@ template <class IO> struct Reader {
     Node archive;
     ByteCount page;
     Manifest manifest;
+    ByteCount payload_base = ByteCount::zero();
+    ByteOffset manifest_at = ByteOffset::zero();
 
     static Reader open(const Node &file) {
         require(file.kind == Kind::regular, "archive must be a regular seekable file");
@@ -184,7 +189,8 @@ template <class IO> struct Reader {
         auto pad =
             IO::read(file, ByteOffset::at(32), ByteCount::bytes(NumberAccess::raw(start) - 32));
         require(std::ranges::all_of(pad, [](auto c) { return c == 0; }), "invalid header padding");
-        return {file, p, wire::decode(bytes, p, at, ByteOffset::at(NumberAccess::raw(start)))};
+        return {file, p, wire::decode(bytes, p, at, ByteOffset::at(NumberAccess::raw(start))),
+                start, at};
     }
 
     Bytes checked(const Unit &u) const {
@@ -202,6 +208,21 @@ template <class IO> struct Reader {
 };
 
 template <class IO, class Traits = StandardTraits> class Writer {
+    static constexpr auto seed_name = "seed";
+    static constexpr std::size_t seed_search_limit = 4096, seed_candidate_limit = 8;
+
+    struct Candidate {
+        Node parent, file;
+        std::string name, path;
+        ByteCount size;
+    };
+
+    struct Seed {
+        std::string identity, path;
+        Stream stream;
+        bool found = false;
+    };
+
     Node file_, tails_;
     ByteCount page_;
     Manifest m_{IO::platform()};
@@ -214,12 +235,178 @@ template <class IO, class Traits = StandardTraits> class Writer {
     std::size_t maps_ = 0;
     const Options &opt_;
     const Node &wrapper_;
+    std::optional<Seed> seed_;
+
+    void find_candidates(const Node &dir, const std::string &path, std::size_t &remaining,
+                         std::size_t depth, ByteCount minimum, std::vector<Candidate> &result) {
+        require(dir.identity != wrapper_.identity, "archive staging intersects source tree");
+        if (depth >= max_depth) {
+            return;
+        }
+        for (const auto &name : IO::names(dir)) {
+            if (!remaining) {
+                break;
+            }
+            --remaining;
+            auto relative = path.empty() ? name : path + "/" + name;
+            if (excluded(opt_, relative, name) || relative.size() > max_path) {
+                continue;
+            }
+            auto node = IO::child(dir, name);
+            if (node.kind == Kind::directory) {
+                find_candidates(node, relative, remaining, depth + 1, minimum, result);
+            } else if (node.kind == Kind::regular) {
+                const auto size = IO::length(node);
+                if (size < minimum || size > max_logical ||
+                    NumberAccess::raw(size) % NumberAccess::raw(page_) != 0 ||
+                    NumberAccess::raw(size) / NumberAccess::raw(page_) > max_records ||
+                    std::ranges::any_of(result, [&](const auto &known) {
+                        return known.file.identity == node.identity;
+                    })) {
+                    continue;
+                }
+                result.push_back({dir, std::move(node), name, std::move(relative), size});
+                std::ranges::stable_sort(result, std::greater{}, &Candidate::size);
+                if (result.size() > seed_candidate_limit) {
+                    result.pop_back();
+                }
+            }
+        }
+    }
+
+    bool try_seed(const Candidate &candidate, ByteCount prefix, CaptureLocks<IO> &locks) {
+        const auto &source = candidate.file;
+        const auto end = ByteOffset::zero() + candidate.size;
+        auto names = IO::names(candidate.parent);
+        auto members = locks.discover(candidate.parent, names,
+                                      [&](const std::string &n) { return n == candidate.name; });
+        require(IO::child(candidate.parent, candidate.name).identity == source.identity,
+                "seed candidate replaced");
+        locks.check(members, candidate.name, source);
+        if (IO::length(source) != candidate.size ||
+            IO::allocation_coverage(source, ByteOffset::zero(), end) !=
+                AllocationCoverage::complete) {
+            return false;
+        }
+        Bytes saved;
+        saved.reserve(NumberAccess::raw(prefix));
+        std::vector<Unit> units;
+        std::map<Digest, std::vector<UnitId>> buckets;
+        Stream stream{"", candidate.size};
+        auto placement = [&](ByteOffset at) {
+            return at < ByteOffset::zero() + prefix ? end + distance(ByteOffset::zero(), at) : at;
+        };
+        for (auto at = ByteOffset::zero(); at < end; at = at + page_) {
+            auto data = IO::read(source, at, page_);
+            if (std::ranges::all_of(data, [](auto byte) { return byte == 0; })) {
+                return false;
+            }
+            auto &bucket = buckets[Traits::bucket(data)];
+            for (auto id : bucket) {
+                if (IO::read(source, stream.pages[id.value].logical, page_) == data) {
+                    return false;
+                }
+            }
+            UnitId id{static_cast<std::uint32_t>(units.size())};
+            bucket.push_back(id);
+            units.push_back({placement(at), page_, Traits::digest::of(data)});
+            stream.pages.push_back({at, id});
+            if (at < ByteOffset::zero() + prefix) {
+                saved.insert(saved.end(), data.begin(), data.end());
+            }
+        }
+        auto candidate_clone = IO::whole_clone(source, wrapper_, seed_name);
+        if (!candidate_clone) {
+            return false;
+        }
+        auto clone = std::move(*candidate_clone);
+        require(IO::length(clone) == candidate.size, "cloned seed length changed");
+        for (const auto &ref : stream.pages) {
+            require(Traits::digest::of(IO::read(clone, ref.logical, page_)) ==
+                        units[ref.unit.value].hash,
+                    "cloned seed differs from scanned bytes");
+        }
+        auto eligible = [&] {
+            if (IO::allocation_coverage(clone, ByteOffset::zero(), end) !=
+                AllocationCoverage::complete) {
+                return false;
+            }
+            // Source reads during discovery may have raced even if the clone
+            // matches the observed digests. Recheck equality on the private clone.
+            for (const auto &[digest, ids] : buckets) {
+                for (auto here = ids.begin(); here != ids.end(); ++here) {
+                    auto offset = stream.pages[here->value].logical;
+                    for (auto prior = ids.begin(); prior != here; ++prior) {
+                        if (IO::read(clone, offset, page_) ==
+                            IO::read(clone, stream.pages[prior->value].logical, page_)) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        };
+        if (!eligible()) {
+            clone.state.reset();
+            IO::remove(wrapper_, seed_name, Kind::regular);
+            return false;
+        }
+        locks.check(members, candidate.name, source);
+        require(IO::child(candidate.parent, candidate.name).identity == source.identity,
+                "source seed replaced");
+        const auto header = wire::header(page_, prefix);
+        Bytes envelope(NumberAccess::raw(prefix));
+        std::ranges::copy(header, envelope.begin());
+        IO::write(clone, end, saved);
+        IO::write(clone, ByteOffset::zero(), envelope);
+        file_ = std::move(clone);
+        next_ = end + prefix;
+        const auto retained = distance(ByteOffset::zero() + prefix, end);
+        stats_.seeded = stats_.seeded + retained;
+        stats_.cloned = stats_.cloned + retained;
+        stats_.copied = stats_.copied + prefix;
+        m_.units = std::move(units);
+        buckets_ = std::move(buckets);
+        seed_.emplace(Seed{source.identity, candidate.path, std::move(stream)});
+        return true;
+    }
+
+    void plan_seed(const Node &root, ByteCount prefix, CaptureLocks<IO> &locks) {
+        if (!opt_.apfs_seed || root.kind != Kind::directory) {
+            return;
+        }
+        auto granule = IO::whole_clone_granularity(wrapper_);
+        if (!granule) {
+            return;
+        }
+        std::vector<Candidate> candidates;
+        auto remaining = seed_search_limit;
+        auto minimum = prefix + std::max(prefix, *granule) + *granule;
+        find_candidates(root, "", remaining, 1, minimum, candidates);
+        for (const auto &candidate : candidates) {
+            if (try_seed(candidate, prefix, locks)) {
+                return;
+            }
+        }
+    }
 
     void scan_stream(const Node &src, Stream &stream) {
         auto length = IO::length(src);
         logical_ = logical_ + length;
         require(logical_ <= max_logical, "logical input limit exceeded");
         stream.size = length;
+        if (seed_ && src.identity == seed_->identity && stream.name.empty()) {
+            require(length == seed_->stream.size, "source seed length changed");
+            for (const auto &ref : seed_->stream.pages) {
+                const auto &unit = m_.units[ref.unit.value];
+                require(IO::read(src, ref.logical, page_) == IO::read(file_, unit.offset, page_),
+                        "source seed changed during capture");
+            }
+            require(seed_->stream.pages.size() <= max_records - maps_, "too many mapped pages");
+            maps_ += seed_->stream.pages.size();
+            stream.pages = seed_->stream.pages;
+            return;
+        }
         Bytes pending;
         ByteOffset source_at = ByteOffset::zero(), dest_at = ByteOffset::zero();
         auto flush = [&] {
@@ -304,6 +491,10 @@ template <class IO, class Traits = StandardTraits> class Writer {
         require(depth <= max_depth && path.size() <= max_path, "input path limit exceeded");
         require(n.identity != wrapper_.identity, "archive staging intersects source tree");
         require(n.kind != Kind::unsupported, "unsupported source entry: " + display(path));
+        if (seed_ && path == seed_->path) {
+            require(n.identity == seed_->identity, "source seed replaced during traversal");
+            seed_->found = true;
+        }
         if (n.kind == Kind::regular) {
             if (auto it = links_.find(n.identity); it != links_.end()) {
                 return it->second.first;
@@ -419,10 +610,14 @@ template <class IO, class Traits = StandardTraits> class Writer {
                 : page_;
         next_ = ByteOffset::at(NumberAccess::raw(payload_base));
         auto h = wire::header(page_, payload_base);
-        IO::resize(file_, payload_base);
-        IO::write(file_, ByteOffset::zero(), h);
         CaptureLocks<IO> locks;
+        plan_seed(root, payload_base, locks);
+        if (!seed_) {
+            IO::resize(file_, payload_base);
+            IO::write(file_, ByteOffset::zero(), h);
+        }
         visit(root, "", 1, locks);
+        require(!seed_ || seed_->found, "source seed disappeared during capture");
         auto tail_start = next_;
         for (auto &u : m_.units) {
             if (u.size != page_) {
@@ -442,6 +637,11 @@ template <class IO, class Traits = StandardTraits> class Writer {
         Reader<IO>::open(file_).verify();
         IO::sync(file_);
         locks.verify();
+        if (seed_) {
+            file_.state.reset();
+            IO::remove(wrapper_, "result", Kind::regular);
+            IO::publish(wrapper_, seed_name, wrapper_, "result");
+        }
         return std::move(m_);
     }
 };

@@ -19,6 +19,7 @@ class TestKind(Enum):
     EQUAL = "equals"
     IN = "one_of"
     RANGE = "in_range"
+    SUBSTRING = "substring"
 
 
 class ConditionKind(Enum):
@@ -119,11 +120,16 @@ class Test:
         ):
             raise NotAcceptable("invalid_test")
         if (
-            (self.kind is TestKind.EQUAL and len(self.values) != 1)
+            (self.kind in (TestKind.EQUAL, TestKind.SUBSTRING) and len(self.values) != 1)
             or (self.kind in (TestKind.EXISTS, TestKind.RANGE) and self.values)
             or (self.kind is not TestKind.RANGE and (self.lower or self.upper))
         ):
             raise NotAcceptable("invalid_test")
+        if (
+            self.kind is TestKind.SUBSTRING
+            and self.values[0].property_type not in (PropertyType.STRING, PropertyType.BYTES)
+        ):
+            raise NotAcceptable("wrong_value_kind")
         bounds = [b.value for b in (self.lower, self.upper) if b is not None]
         if any(
             type(v.value) is float and math.isnan(v.value)
@@ -144,6 +150,10 @@ class Test:
     @classmethod
     def one_of(cls, values):
         return cls(TestKind.IN, tuple(values))
+
+    @classmethod
+    def substring(cls, value):
+        return cls(TestKind.SUBSTRING, (value,))
 
     @classmethod
     def in_range(cls, lower=None, upper=None):

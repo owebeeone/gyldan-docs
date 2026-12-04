@@ -22,8 +22,6 @@ enum class ProblemKind {
     foreign_parent_handle,
     parent_list_conflict,
     repeated_parent,
-    noncanonical_parent_order,
-    unsupported_parent_count,
     self_parent,
     parent_cycle,
     missing_root_journal,
@@ -162,7 +160,7 @@ class DatabaseFiles {
             if (file.header.unit == unit) {
                 result.lists.push_back(file.header.parents);
                 result.supporting_files.push_back(file.header.file);
-                const auto parents = detail::normalized(file.header.parents);
+                const auto &parents = file.header.parents;
                 if (!agreed) {
                     agreed = parents;
                     result.state = ParentState::agreed;
@@ -442,16 +440,10 @@ struct InventoryBuilder {
                 diagnostic.kind_detail = file.metadata.problem;
                 problems.push_back(std::move(diagnostic));
             }
-            if (file.header.parents.size() > 1) {
-                report(ProblemKind::unsupported_parent_count, {&file});
-            }
             auto ordered = file.header.parents;
             std::ranges::sort(ordered);
             if (std::adjacent_find(ordered.begin(), ordered.end()) != ordered.end()) {
                 report(ProblemKind::repeated_parent, {&file});
-            }
-            if (!std::ranges::is_sorted(file.header.parents)) {
-                report(ProblemKind::noncanonical_parent_order, {&file});
             }
         }
         for (const auto &[id, items] : ids) {
@@ -483,7 +475,7 @@ struct InventoryBuilder {
         for (const auto &[unit, items] : units) {
             std::map<WorkingSetId, std::vector<const KnownFile *>> roots;
             std::vector<const KnownFile *> journals;
-            const auto parents = normalized(items.front()->header.parents);
+            const auto &parents = items.front()->header.parents;
             bool disagreement = false;
             for (const auto *file : items) {
                 if (file->header.role == FileRole::unit_root) {
@@ -493,7 +485,7 @@ struct InventoryBuilder {
                     file->header.role == FileRole::root_journal) {
                     journals.push_back(file);
                 }
-                if (normalized(file->header.parents) != parents) {
+                if (file->header.parents != parents) {
                     disagreement = true;
                 }
                 const bool is_root_unit =

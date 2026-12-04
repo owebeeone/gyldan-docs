@@ -33,8 +33,28 @@ the values already stored for the field. Supply a validator with
 Subclass a decorated class to express inheritance and install the parent
 first. `@concept(parents=("FolderEntry",))` can refer to a concept already visible
 to the handle. Annotate a property with a declared class for a reference to
-that concept. Set `required=True` when declaring a new field. Create data objects
+that concept. Use `list[str]` for an ordered list of strings or `list[Note]`
+for an ordered list of references to a declared `Note` concept. Use
+`dict[QueryKey, int]` or `dict[QueryKey, Note]` for a map of values or
+references. Import `QueryKey` from `gyldan`. Map reads and writes accept raw
+boolean, integer, real and string keys, and iteration yields tagged `QueryKey`
+objects. Dictionary annotations take `QueryKey` as their key type.
+An existing field must retain its list, map or single-value shape when
+reconciled. Set `required=True` when declaring a new field. Create data objects
 through the handle after committing the schema.
+
+Use `payload: bytes`, `list[bytes]`, or `dict[QueryKey, bytes]` for immutable
+binary values. A scalar or selected entry supports substring queries such as
+`q.payload.contains(b"\x00\xff")`. A whole collection's `contains` searches
+for an entry equal to the supplied value. Byte order follows unsigned
+lexicographic comparison, with shorter equal prefixes first.
+
+Use `order_by(q.path.asc())` or `order_by(q.path.desc())` to order results by
+a list of numbers, big integers, strings, bytes or booleans. Lists compare element
+by element in index order, with a shorter equal prefix first in ascending
+order. For example, `[1, 2]` precedes `[1, 10]`. A list with no entries or
+with a NaN value uses the sort term's missing-value placement. Multiple sort
+terms are applied in the given order, with the instance ID breaking final ties.
 
 The distribution supplies the pure object layer. The `gyldan-shared-py` plugin
 supplies native Core handles, file-backed catalogs and logging controls.

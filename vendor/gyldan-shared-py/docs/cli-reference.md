@@ -17,7 +17,18 @@ Help does not open storage or load the native extension.
 | `--database NAME` | Unset | Select a database by name; omission requires an unambiguous catalog. Not used by `create` or `databases`. |
 | `--handle NAME_OR_UUID` | `main` | Root label or existing child UUID for model operations. |
 | `--log-level LEVEL` | Environment policy | `off`, `trace`, `debug`, `info`, `warning`, `error` or `critical`. Explicit settings override `GYLDAN_ENABLE_LOGS`. |
+| `--max-decode-items N` | 500,000 | Journal reader item budget per logical record or commit, including recovery in writable sessions. |
+| `--max-decode-record-bytes N` | 16 MiB | Encoded size limit per logical record or commit. |
+| `--max-decode-string-bytes N` | 8 MiB | Byte-string payload limit within a logical record or commit. |
+| `--max-pending-transactions N` | 1,000,000 | Maximum number of pending transactions in each journal reader or writer. |
+| `--max-pending-record-bytes N` | 2,147,483,648 (2 GiB) | Combined charged record bytes for pending transactions in each journal reader or writer. |
 | `-h`, `--help` | — | Display help and exit. |
+
+The pending limits take positive integers. Charge is encoded record length
+plus 64 bytes per record. A commit or rollback releases its pending charge.
+These settings apply for the session. In Python, pass `max_pending_transactions`
+and `max_pending_record_bytes` to `Catalog.create`, `Catalog.open`, or
+`Catalog.open_changes`.
 
 ## Commands
 
@@ -63,8 +74,11 @@ to that particular record and does not cross into another handle's transaction
 sequence. Early versions may precede a concept or record's creation.
 
 `--at` produces a read-only historical view. It never restores, deletes or
-overwrites the current database. Complete ancestry coordinates are available
-in `info`'s `version`, an array of `[handle_uuid, change_number]` pairs.
+overwrites the current database. The `version` field in `info` is a canonical
+captured-graph text token. In Python, decode it with
+`gyldan_core.Version.from_text(info["version"])`. The resulting Version
+retains each occurrence's captured ancestry and cutoff. Its `layers`
+property gives the derived precedence coordinates.
 
 ### Schema and values
 
@@ -78,7 +92,7 @@ Property definitions can be type-name strings or metadata objects:
 }
 ```
 
-Type names are `string`, `number`, `bigint`, `boolean`, `null`,
+Type names are `string`, `bytes`, `number`, `bigint`, `boolean`, `null`,
 `concept_instance` and `unknown`. Shorthand properties are optional. Metadata
 also accepts `default`, `shape`, `element_type` and `value_type`; native Engine
 validation remains authoritative. Reference targets name visible concepts.
@@ -90,18 +104,33 @@ Record values support JSON scalars and explicit tagged values:
 | `"Dune"` | Text |
 | `412` | Signed 64-bit integer number |
 | `1.5` | Floating-point number |
+| `{"$real":"7ff0000000000000"}` | Nonfinite floating-point number (here, positive infinity) |
 | `true`, `false` | Boolean |
 | `null` | Explicit null |
 | `{"$bigint":"1267650600228229401496703205376"}` | Arbitrary-size integer |
+| `{"$bytes":"AP8="}` | Two bytes with values 0 and 255 |
 | `{"$ref":"target-uuid"}` | Reference |
 | `{"$ref":null}` | Targetless reference, distinct from null |
 
 For an arbitrary-size integer, use the bigint tag rather than a bare JSON
-integer. Duplicate JSON field names and nonstandard NaN/Infinity values in
-schema/record input are refused. Arbitrary nested JSON documents are not
-implicitly stored as text or converted into database objects.
+integer. The CLI rejects duplicate JSON field names, bare NaN or Infinity
+constants, and JSON numbers that overflow to infinity.
 
-`remove-property --key` takes a JSON scalar key. For example, in a POSIX shell:
+The `$bytes` tag uses canonical padded base64. Use `{"$bytes":""}` for an
+empty bytes value. The tag can appear in `add` and `set` values and in a
+property default in `define`.
+
+The `$real` tag carries the exact nonfinite IEEE 754 binary64 bits as 16
+hexadecimal digits, most significant byte first. For example,
+`{"$real":"fff0000000000000"}` is negative infinity. This representation
+preserves the sign and payload of stored NaNs. It can be read back into an
+`add` or `set` value or used as a property default in `define`. Finite
+floating-point values use ordinary JSON numbers.
+
+Arbitrary nested JSON documents are not implicitly stored as text or
+converted into database objects. `remove-property --key` accepts JSON scalar
+keys and tagged infinities. NaN is unsupported as a key.
+For example, in a POSIX shell:
 
 ```sh
 gyldan-shared --catalog ./data --database library remove-property FOLDER_UUID entries --key '"ENTRY_UUID"'
@@ -150,3 +179,123 @@ creation/merge commands and destructive version restoration are not exposed.
 
 See [worked examples](cli-examples.md), the [CLI guide](cli.md), and
 [folder semantics](folders.md).
+
+## Upgrade a journal format
+
+```text
+gyldan-journal-upgrade SOURCE DESTINATION [--database NAME] [--rebuild-segments] [--offline-copy]
+    [--max-decode-items N] [--max-decode-record-bytes N] [--max-decode-string-bytes N]
+    [--max-pending-transactions N] [--max-pending-record-bytes N]
+    [--segment-size BYTES] [--bplus-node-size N] [--radix-node-size N]
+```
+
+Run this command when opening a catalog reports `journal_upgrade_required`
+or prints “Journal record format requires an upgrade. Run
+gyldan-journal-upgrade.” Close the source database before running the command.
+Pass the catalog directory that contains `.gyldan` as `SOURCE`, and choose a
+new directory outside the source catalog under an existing parent for
+`DESTINATION`. The command processes
+every database in that directory by default. Use `--database NAME` to select
+one database. The destination becomes available after every selected database's
+journals have been written.
+
+The upgrader attempts to sync destination directories on every filesystem.
+When directory sync is unavailable, it uses best-effort publication and still
+flushes the journal files. Keep the source until you verify the new catalog.
+
+```text
+gyldan-journal-upgrade ./old-data ./upgraded-data --database library
+```
+
+The converter uses an exclusive database-open lock for each ordinary source.
+Use `--offline-copy` for a complete journal copy that stays unchanged
+throughout conversion and may lack lock files. The converter still checks
+existing locks in this mode and creates no source lock files. It writes
+converted journals into the separate destination. The source
+catalog remains available to its original Gyldan release. For each database,
+the first writable open of the new catalog rebuilds the root handle from the
+converted journals. Child handles rebuild when first accessed in a writable
+session. Pass `--rebuild-segments` to rebuild every handle in every selected
+database before the command returns. A database that has never had a handle
+keeps its empty journal until the first handle access. If eager recovery
+fails, the destination still has the converted journals.
+Retry recovery by opening the destination for writing. If journal conversion
+itself is interrupted, use a new destination when retrying conversion.
+
+The converter and journal recovery default to 500,000 decoded items per
+logical record or commit, 16 MiB for the encoded document, and 8 MiB per
+byte-string payload. Older alpha journals can exceed these budgets. If conversion
+or recovery reports a decode limit, retry with the reader flag named in the
+error. These flags apply during `--rebuild-segments`. For later recovery,
+pass the same settings to `gyldan-shared` or the corresponding keywords
+`max_decode_items`, `max_decode_record_bytes`, and `max_decode_string_bytes`
+on `Catalog.open()`. For values that require larger segments, use
+`--rebuild-segments --segment-size BYTES` during conversion. To rebuild a
+journal-only destination later, pass `segment_size=BYTES` to `Catalog.open()`
+along with the required read settings.
+
+The reader options do not raise the native frame or nesting limits. New
+Shared journal writes must fit the default replay budgets, regardless of the
+read options used to open the database.
+
+The converter also accepts `--max-pending-transactions N` and
+`--max-pending-record-bytes N`, with the same defaults as `gyldan-shared`.
+These limits apply to reading the old journals, writing translated records,
+and recovering segments with `--rebuild-segments`. If a pending limit is
+exceeded, retry with a higher value for the flag named in the error. Use the
+same settings when opening the upgraded catalog for later recovery.
+
+`--segment-size`, `--bplus-node-size`, and `--radix-node-size` set the
+converter's temporary model layout and the layout of every handle rebuilt
+with `--rebuild-segments`. They default to 4 MiB, 14, and 32. Segment size
+is a supported multiple of 65,536 bytes. Both node sizes must be integers
+of at least 2 and fit the segment. A journals-only destination can use those
+settings again when you recover it.
+
+```python
+from gyldan_shared import Catalog
+
+with Catalog("./upgraded-data").open(name="library") as database:
+    for handle in database.get_handle().iterator():
+        print(handle.get_id())
+```
+
+To select the layout for a later writable recovery, pass the capacity and
+default layout on open.
+
+```python
+from gyldan_shared import Catalog, TreeLayout
+
+with Catalog("./upgraded-data").open(
+    name="library",
+    segment_size=524288,
+    default_tree_layout=TreeLayout(bplus_node_size=9, radix_node_size=48),
+) as database:
+    for handle in database.get_handle().iterator():
+        print(handle.get_id())
+```
+
+| Source journal framing | Source logical records | Result |
+| --- | --- | --- |
+| 1 | 1 | Converted to framing 1, records 4, with positions assigned to legacy map keys. |
+| 1 | 2 | Converted to framing 1, records 4, preserving recorded map positions. |
+| 1 | 3 | Converted to framing 1, records 4, preserving byte strings, captured chains and migration attestations. |
+| 1 | 4 | Current format. Copied unchanged during a catalog upgrade. |
+| Unrecognized framing or records | Any unrecognized version | The converter reports the unsupported format. |
+
+Conversion preserves committed history and identities, including retained
+versions, handles, selected merges, list positions, and map keys and values.
+Format 1 did not store map insertion positions. The converter assigns a stable
+position to each legacy key using the order in which it first encounters that
+key while scanning the source journals in handle ID order. The upgraded maps
+then follow the current insertion-order rules for subsequent edits.
+
+
+The converter marks earlier merges as supplying no source ordering evidence.
+Their source captures still identify revisions required by replay. Historical
+lookup and effective history retain their recorded winners. A merge published
+after conversion uses both captures for ordering.
+
+After rebuilding the destination segments, `gyldan-shared --catalog PATH --database NAME audit-structure`
+audits the readable captures. The report includes its scope, the captures
+checked, conflicts and completeness.

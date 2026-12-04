@@ -4,6 +4,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <iterator>
 #include <memory>
@@ -16,9 +17,11 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 #include <gyldan/core/graph.h>
 #include <gyldan/core/migration.h>
+#include <gyldan/engine/migration.h>
 #include <gyldan/engine/schema.h>
 #include <gyldan/fsmon/directory_watch.h>
 #include <gyldan/shared/shared.h>
@@ -126,7 +129,7 @@ l::Level level_of(const char *name) {
     throw std::invalid_argument("unknown logging level");
 }
 
-void reason_error(const char *kind, const char *reason) noexcept {
+void reason_error(const char *kind, const char *reason, const char *message = nullptr) noexcept {
     PyObject *package = PyImport_ImportModule("gyldan_core");
     if (!package) {
         return;
@@ -136,7 +139,14 @@ void reason_error(const char *kind, const char *reason) noexcept {
     if (!type) {
         return;
     }
-    PyErr_SetString(type, reason);
+    if (message) {
+        PyOwner error(PyObject_CallFunction(type, "ss", reason, message));
+        if (error.get()) {
+            PyErr_SetObject(type, error.get());
+        }
+    } else {
+        PyErr_SetString(type, reason);
+    }
     Py_DECREF(type);
 }
 
@@ -172,6 +182,10 @@ const char *refusal_name(s::Refusal reason) noexcept {
         return "lineage_mismatch";
     case s::Refusal::lineage_cycle:
         return "lineage_cycle";
+    case s::Refusal::journal_upgrade_required:
+        return "journal_upgrade_required";
+    case s::Refusal::journal_decode_limit:
+        return "journal_decode_limit";
     case s::Refusal::unsupported_format:
         return "unsupported_format";
     case s::Refusal::boot_unknown:
@@ -406,6 +420,12 @@ void translate() noexcept {
             reason = "unknown_property";
             break;
         }
+        case gyldan::core::KeyFault::unknown_branch:
+            reason = "unknown_branch";
+            break;
+        case gyldan::core::KeyFault::ambiguous_branch:
+            reason = "ambiguous_branch";
+            break;
         case gyldan::core::KeyFault::unknown_change: {
             reason = "unknown_change";
             break;
@@ -415,6 +435,8 @@ void translate() noexcept {
         }
         }
         reason_error("NotThere", reason);
+    } catch (const gyldan::core::WriterBusy &error) {
+        reason_error("WriterBusy", "writer_busy", error.unit().text().c_str());
     } catch (const gyldan::core::StateError &error) {
         std::string reason(error.what());
         std::replace(reason.begin(), reason.end(), ' ', '_');
@@ -508,6 +530,10 @@ void translate() noexcept {
             reason = "invalid_version";
             break;
         }
+        case gyldan::core::ValueFault::inheritance_cycle: {
+            reason = "concept_cycle";
+            break;
+        }
         case gyldan::core::ValueFault::no_entry_key: {
             reason = "no_entry_key";
             break;
@@ -549,8 +575,12 @@ void translate() noexcept {
             break;
         }
         case gyldan::core::ValueFault::migration_conflict: {
-            reason = "migration_conflict";
-            break;
+            const char *message = error.what();
+            reason_error("NotAcceptable", "migration_conflict",
+                         std::string_view(message) == gyldan::core::detail::describe(error.reason())
+                             ? nullptr
+                             : message);
+            return;
         }
         default: {
             break;
@@ -558,7 +588,9 @@ void translate() noexcept {
         }
         reason_error("NotAcceptable", reason.c_str());
     } catch (const s::DatabaseRefused &error) {
-        reason_error("DatabaseRefused", refusal_name(error.reason()));
+        const bool explain = error.reason() == s::Refusal::journal_upgrade_required ||
+                             error.reason() == s::Refusal::journal_decode_limit;
+        reason_error("DatabaseRefused", refusal_name(error.reason()), explain ? error.what() : nullptr);
     } catch (const std::invalid_argument &error) {
         PyErr_SetString(PyExc_ValueError, error.what());
     } catch (const std::bad_alloc &) {
@@ -635,7 +667,9 @@ struct Connection {
     const std::uint64_t identity;
     std::mutex mutex;
     std::condition_variable storage_released;
+    std::condition_variable committed_reads_drained;
     bool releasing_storage = false;
+    std::size_t committed_reads = 0;
     std::vector<std::weak_ptr<NativeResource>> resources;
 
     explicit Connection(s::OpenedDatabase opened, bool read_only_access = false)
@@ -655,12 +689,13 @@ struct Connection {
         std::vector<std::weak_ptr<NativeResource>> retiring_resources;
         {
             std::unique_lock held(mutex);
-            if (!storage) {
+            if (!storage || releasing_storage) {
                 storage_released.wait(held, [&] { return !releasing_storage; });
                 return;
             }
             control->shutdown();
             releasing_storage = true;
+            committed_reads_drained.wait(held, [&] { return committed_reads == 0; });
             retiring_storage = std::move(storage);
             retiring_resources.swap(resources);
         }
@@ -746,6 +781,46 @@ std::optional<gyldan::base::TreeLayout> read_tree_layout(PyObject *object) {
     return gyldan::base::TreeLayout{.bplus_node_size = bplus_size, .radix_node_size = radix_size};
 }
 
+bool read_pending_limit(PyObject *object, const char *name, std::size_t &limit) {
+    if (object == Py_None) {
+        return true;
+    }
+    if (!PyLong_Check(object) || PyBool_Check(object)) {
+        PyErr_Format(PyExc_TypeError, "%s must be a positive integer", name);
+        return false;
+    }
+    const auto count = PyLong_AsSize_t(object);
+    if (PyErr_Occurred()) {
+        return false;
+    }
+    if (!count) {
+        PyErr_Format(PyExc_ValueError, "%s must be a positive integer", name);
+        return false;
+    }
+    limit = count;
+    return true;
+}
+
+bool read_decode_limit(PyObject *object, const char *name, std::uint64_t &limit) {
+    if (object == Py_None) {
+        return true;
+    }
+    if (!PyLong_Check(object) || PyBool_Check(object)) {
+        PyErr_Format(PyExc_TypeError, "%s must be a positive integer", name);
+        return false;
+    }
+    const auto count = PyLong_AsUnsignedLongLong(object);
+    if (PyErr_Occurred()) {
+        return false;
+    }
+    if (!count) {
+        PyErr_Format(PyExc_ValueError, "%s must be a positive integer", name);
+        return false;
+    }
+    limit = count;
+    return true;
+}
+
 PyObject *open_database(PyObject *, PyObject *args) {
     const char *path = nullptr;
     const char *database_id = nullptr;
@@ -757,9 +832,17 @@ PyObject *open_database(PyObject *, PyObject *args) {
     int in_callback = 0;
     PyObject *default_layout = nullptr;
     PyObject *layouts = nullptr;
-    if (!PyArg_ParseTuple(args, "szzzpzzpOO!", &path, &database_id, &name, &journal, &read_only,
-                          &level, &directory, &in_callback, &default_layout, &PyDict_Type,
-                          &layouts)) {
+    PyObject *decode_items = Py_None;
+    PyObject *segment_size = Py_None;
+    PyObject *pending_transactions = Py_None;
+    PyObject *pending_record_bytes = Py_None;
+    PyObject *decode_record_bytes = Py_None;
+    PyObject *decode_string_bytes = Py_None;
+    if (!PyArg_ParseTuple(args, "szzzpzzpOO!|OOOOOO", &path, &database_id, &name, &journal,
+                          &read_only, &level, &directory, &in_callback, &default_layout,
+                          &PyDict_Type, &layouts, &decode_items, &segment_size,
+                          &pending_transactions, &pending_record_bytes, &decode_record_bytes,
+                          &decode_string_bytes)) {
         return nullptr;
     }
     try {
@@ -771,6 +854,39 @@ PyObject *open_database(PyObject *, PyObject *args) {
             gyldan::core::require_outside_migration_callback();
         }
         s::Options options{};
+        if (!read_pending_limit(pending_transactions, "max_pending_transactions",
+                                options.journal_pending_limits.transactions) ||
+            !read_pending_limit(pending_record_bytes, "max_pending_record_bytes",
+                                options.journal_pending_limits.record_bytes)) {
+            return nullptr;
+        }
+        if (segment_size != Py_None) {
+            if (!PyLong_Check(segment_size) || PyBool_Check(segment_size)) {
+                PyErr_SetString(PyExc_ValueError, "segment_size must be a positive byte count");
+                return nullptr;
+            }
+            const auto count = PyLong_AsUnsignedLongLong(segment_size);
+            if (PyErr_Occurred()) {
+                return nullptr;
+            }
+            if (!count || read_only) {
+                throw gyldan::core::ValueError(gyldan::core::ValueFault::invalid_segment_size);
+            }
+            options.segment_size = s::ByteCount::bytes(count);
+        }
+        auto &decode_limits = options.replay_decode_limits;
+        auto items = gyldan::core::NumericCodec::to_external(decode_limits.elements);
+        auto record_bytes = gyldan::base::NumberAccess::raw(decode_limits.record_bytes);
+        auto string_bytes = gyldan::base::NumberAccess::raw(decode_limits.string_bytes);
+        if (!read_decode_limit(decode_items, "max_decode_items", items) ||
+            !read_decode_limit(decode_record_bytes, "max_decode_record_bytes", record_bytes) ||
+            !read_decode_limit(decode_string_bytes, "max_decode_string_bytes", string_bytes)) {
+            return nullptr;
+        }
+        decode_limits.elements =
+            gyldan::core::NumericCodec::from_external<gyldan::core::ElementLimit>(items);
+        decode_limits.record_bytes = s::ByteCount::bytes(record_bytes);
+        decode_limits.string_bytes = s::ByteCount::bytes(string_bytes);
         if (default_layout != Py_None) {
             options.default_tree_layout = read_tree_layout(default_layout);
             if (!options.default_tree_layout) {
@@ -781,7 +897,7 @@ PyObject *open_database(PyObject *, PyObject *args) {
         PyObject *key = nullptr;
         PyObject *layout = nullptr;
         while (PyDict_Next(layouts, &position, &key, &layout)) {
-            const auto *unit = PyUnicode_AsUTF8(key);
+            const auto *unit = PyUnicode_AsUTF8AndSize(key, nullptr);
             if (!unit) {
                 return nullptr;
             }
@@ -842,12 +958,22 @@ PyObject *create_database(PyObject *, PyObject *args) {
     unsigned long long bplus_node_size = 0;
     unsigned long long radix_node_size = 0;
     int best_effort = 0;
-    if (!PyArg_ParseTuple(args, "sszzKpKK", &path, &stem, &level, &directory, &capacity,
-                          &best_effort, &bplus_node_size, &radix_node_size)) {
+    PyObject *pending_transactions = Py_None;
+    PyObject *pending_record_bytes = Py_None;
+    if (!PyArg_ParseTuple(args, "sszzKpKK|OO", &path, &stem, &level, &directory, &capacity,
+                          &best_effort, &bplus_node_size, &radix_node_size, &pending_transactions,
+                          &pending_record_bytes)) {
         return nullptr;
     }
     try {
         gyldan::core::require_outside_migration_callback();
+        s::Options options{};
+        if (!read_pending_limit(pending_transactions, "max_pending_transactions",
+                                options.journal_pending_limits.transactions) ||
+            !read_pending_limit(pending_record_bytes, "max_pending_record_bytes",
+                                options.journal_pending_limits.record_bytes)) {
+            return nullptr;
+        }
         std::unique_ptr<Connection> result;
         {
             ReleasedGil released;
@@ -858,7 +984,6 @@ PyObject *create_database(PyObject *, PyObject *args) {
                     sources.logging->directory = f::FolderPath::from_native(path_of(directory));
                 }
             }
-            s::Options options{};
             options.tree_layout = {bplus_node_size, radix_node_size};
             if (best_effort) {
                 options.directory_durability = s::DirectoryCreationPolicy::allow_best_effort;
@@ -910,10 +1035,6 @@ const char *problem_name(gyldan::catalog::ProblemKind kind) noexcept {
         return "parent_list_conflict";
     case gyldan::catalog::ProblemKind::repeated_parent:
         return "repeated_parent";
-    case gyldan::catalog::ProblemKind::noncanonical_parent_order:
-        return "noncanonical_parent_order";
-    case gyldan::catalog::ProblemKind::unsupported_parent_count:
-        return "unsupported_parent_count";
     case gyldan::catalog::ProblemKind::self_parent:
         return "self_parent";
     case gyldan::catalog::ProblemKind::parent_cycle:
@@ -937,7 +1058,7 @@ const char *problem_name(gyldan::catalog::ProblemKind kind) noexcept {
 }
 
 PyObject *databases(PyObject *, PyObject *path_arg) {
-    const char *path = PyUnicode_AsUTF8(path_arg);
+    const char *path = PyUnicode_AsUTF8AndSize(path_arg, nullptr);
     if (!path) {
         return nullptr;
     }
@@ -1047,7 +1168,10 @@ PyObject *creation_warnings(PyObject *, PyObject *capsule) {
             Py_DECREF(result);
             return nullptr;
         }
-        PyTuple_SET_ITEM(result, static_cast<Py_ssize_t>(i), entry);
+        if (PyTuple_SetItem(result, static_cast<Py_ssize_t>(i), entry) < 0) {
+            Py_DECREF(result);
+            return nullptr;
+        }
     }
     return result;
 }

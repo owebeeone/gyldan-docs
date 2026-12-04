@@ -75,7 +75,7 @@ struct Assembly {
     std::uint32_t count = 0;
     bool prior = false;
     base::ByteOffset first = base::ByteOffset::zero();
-    FrameNumber frame = FrameNumber::of(0);
+    std::size_t record_charge = 0;
     std::vector<base::Bytes> records;
 };
 
@@ -86,7 +86,7 @@ struct ScanResult {
     std::optional<TransactionId> last_id;
     std::map<TransactionId, ChunkIndex> unfinished{};
 };
-enum class ScanMode { retain_records, discard_records };
+enum class ScanMode { retain_payloads, discard_payloads };
 
 struct DiscardOutcomes {
     void insert_or_assign(TransactionId, Outcome) {}
@@ -94,21 +94,27 @@ struct DiscardOutcomes {
     void erase(TransactionId) {}
 };
 
-inline bool matches_commit(const Chunk &chunk, const Assembly &assembly) {
+inline bool matches_commit(const ChunkView &chunk, const Assembly &assembly) {
     return raw(chunk.index) == assembly.next && raw(chunk.records_chunks) == assembly.count;
 }
 
 template <files::File File>
 bool justified_commit_follows(const File &file, base::ByteOffset bad, base::ByteOffset limit,
-                              const std::map<TransactionId, Assembly> &active) {
+                              const std::map<TransactionId, Assembly> &active,
+                              const PendingLimits &limits, std::size_t pending_record_charge) {
     std::map<TransactionId, Assembly> possible;
     for (const auto &[id, state] : active) {
         Assembly statistics;
         statistics.next = state.next;
         statistics.count = state.count;
         statistics.prior = state.prior;
+        statistics.record_charge = state.record_charge;
         possible.emplace(id, std::move(statistics));
     }
+    auto forget = [&](auto entry) {
+        pending_record_charge -= entry->second.record_charge;
+        possible.erase(entry);
+    };
     auto at = bad + base::ByteCount::bytes(8);
     while (at < limit) {
         auto frame = read_frame(file, at, limit);
@@ -116,29 +122,39 @@ bool justified_commit_follows(const File &file, base::ByteOffset bad, base::Byte
             at = at + base::ByteCount::bytes(8);
             continue;
         }
-        auto chunk = decode_chunk(frame.payload);
+        auto chunk = decode_chunk_view(frame.payload);
         if (!chunk) {
             return true;
         } // Intrinsically malformed, checksummed data is not a torn write.
         auto found = possible.find(chunk->transaction);
         if (found == possible.end() && raw(chunk->index) == 0) {
-            found = possible.emplace(chunk->transaction, Assembly{}).first;
+            if (chunk->kind == ChunkKind::commit && raw(chunk->records_chunks) == 0) {
+                return true;
+            }
+            if (chunk->kind == ChunkKind::records) {
+                check_pending_transactions(possible.size(), limits);
+                found = possible.emplace(chunk->transaction, Assembly{}).first;
+            }
         }
         if (found != possible.end()) {
             auto &state = found->second;
             if (state.prior || raw(chunk->index) != state.next) {
-                possible.erase(found);
+                forget(found);
             } else if (chunk->kind == ChunkKind::commit) {
                 if (matches_commit(*chunk, state)) {
                     return true;
                 }
-                possible.erase(found);
+                forget(found);
             } else if (chunk->kind == ChunkKind::abort) {
-                possible.erase(found);
+                forget(found);
             } else if (state.next == std::numeric_limits<std::uint32_t>::max() ||
                        state.count == std::numeric_limits<std::uint32_t>::max()) {
-                possible.erase(found);
+                forget(found);
             } else {
+                const auto added = chunk->pending_record_charge();
+                pending_record_charge =
+                    charge_pending_records(pending_record_charge, added, limits);
+                state.record_charge += added;
                 ++state.next;
                 ++state.count;
             }
@@ -151,7 +167,8 @@ bool justified_commit_follows(const File &file, base::ByteOffset bad, base::Byte
 template <files::File File, class Outcomes, class Visit>
 ScanResult scan(const File &file, const Headers &headers, const Checkpoints &checkpoints,
                 base::ByteOffset limit, const std::optional<JournalPosition> &kept,
-                Outcomes &outcomes, Visit &&visit, ScanMode mode = ScanMode::retain_records) {
+                Outcomes &outcomes, Visit &&visit, const PendingLimits &limits,
+                ScanMode mode = ScanMode::retain_payloads) {
     auto at = kept ? PositionAccess::resume(*kept) : headers.data;
     auto expected = kept ? PositionAccess::resume_frame(*kept) : headers.journal.first_frame;
     const auto cutoff = kept ? PositionAccess::end(*kept) : headers.data;
@@ -164,16 +181,22 @@ ScanResult scan(const File &file, const Headers &headers, const Checkpoints &che
         return result;
     }
     std::map<TransactionId, Assembly> active;
-    auto position = [&](base::ByteOffset end, FrameNumber next, base::ByteOffset commit) {
-        auto resume = end;
-        auto resume_frame = next;
-        for (const auto &[id, state] : active) {
-            static_cast<void>(id);
-            if (!state.prior && state.first < resume) {
-                resume = state.first;
-                resume_frame = state.frame;
-            }
+    // The earliest surviving first frame defines the saved resume point.
+    std::map<base::ByteOffset, FrameNumber> active_starts;
+    std::size_t pending_record_charge = 0;
+    auto finish = [&](auto entry) {
+        const auto &state = entry->second;
+        pending_record_charge -= state.record_charge;
+        if (!state.prior) {
+            active_starts.erase(state.first);
         }
+        active.erase(entry);
+    };
+    auto position = [&](base::ByteOffset end, FrameNumber next, base::ByteOffset commit) {
+        if (active_starts.empty()) {
+            return PositionAccess::make(headers.common.file, end, next, end, next, commit);
+        }
+        const auto &[resume, resume_frame] = *active_starts.begin();
         return PositionAccess::make(headers.common.file, end, next, resume, resume_frame, commit);
     };
     auto stop = [&](Found found, JournalEnd end = JournalEnd::damaged) {
@@ -187,15 +210,16 @@ ScanResult scan(const File &file, const Headers &headers, const Checkpoints &che
     while (at < limit) {
         auto frame = read_frame(file, at, limit);
         if (!frame.number) {
-            const auto torn = checkpoints.trusted && at >= protected_end &&
-                              !justified_commit_follows(file, at, limit, active);
+            const auto torn =
+                checkpoints.trusted && at >= protected_end &&
+                !justified_commit_follows(file, at, limit, active, limits, pending_record_charge);
             return stop(frame.found, torn ? JournalEnd::torn : JournalEnd::damaged);
         }
         if (*frame.number != expected ||
             raw(expected) == std::numeric_limits<std::uint64_t>::max()) {
             return stop(Found::frame_out_of_sequence);
         }
-        auto chunk = decode_chunk(frame.payload);
+        const auto chunk = decode_chunk_view(frame.payload);
         if (!chunk) {
             return stop(Found::not_a_chunk);
         }
@@ -203,13 +227,18 @@ ScanResult scan(const File &file, const Headers &headers, const Checkpoints &che
         if (found == active.end()) {
             Assembly state;
             state.first = at;
-            state.frame = expected;
             if (raw(chunk->index) != 0) {
                 if (frame.next > cutoff) {
                     return stop(Found::chunk_out_of_place);
                 }
                 state.prior = true;
                 state.next = raw(chunk->index);
+            }
+            if (chunk->kind == ChunkKind::records) {
+                check_pending_transactions(active.size(), limits);
+                if (!state.prior) {
+                    active_starts.emplace(at, expected);
+                }
             }
             found = active.emplace(chunk->transaction, std::move(state)).first;
         }
@@ -225,18 +254,20 @@ ScanResult scan(const File &file, const Headers &headers, const Checkpoints &che
                 state.count == std::numeric_limits<std::uint32_t>::max()) {
                 return stop(Found::chunk_out_of_place);
             }
-            ++state.next;
-            ++state.count;
-            if (!state.prior && mode == ScanMode::retain_records) {
-                for (auto &record : chunk->records) {
-                    state.records.push_back(std::move(record));
-                }
-            }
             if (!state.prior) {
+                const auto added = chunk->pending_record_charge();
+                pending_record_charge =
+                    charge_pending_records(pending_record_charge, added, limits);
+                state.record_charge += added;
+                if (mode == ScanMode::retain_payloads) {
+                    chunk->append_records(state.records);
+                }
                 outcomes.insert_or_assign(chunk->transaction, Outcome::unfinished);
             }
+            ++state.next;
+            ++state.count;
         } else if (chunk->kind == ChunkKind::abort) {
-            active.erase(found);
+            finish(found);
             if (frame.next > cutoff) {
                 outcomes.insert_or_assign(chunk->transaction, Outcome::aborted);
             } else {
@@ -247,14 +278,18 @@ ScanResult scan(const File &file, const Headers &headers, const Checkpoints &che
                 return stop(Found::commit_mismatch);
             }
             auto records = std::move(state.records);
-            active.erase(found);
+            finish(found);
             if (frame.next > cutoff) {
                 const auto end = position(frame.next, next(expected), at);
                 outcomes.insert_or_assign(chunk->transaction, Outcome::committed);
                 result.last_commit = end;
                 result.last_id = chunk->transaction;
+                base::Bytes body;
+                if (mode == ScanMode::retain_payloads) {
+                    body.assign(chunk->body.begin(), chunk->body.end());
+                }
                 std::invoke(visit, CommittedTransaction{chunk->transaction, std::move(records),
-                                                        std::move(chunk->commit_body), end});
+                                                        std::move(body), end});
             } else {
                 outcomes.erase(chunk->transaction);
             }
@@ -280,26 +315,28 @@ template <files::File File> class JournalReader {
     detail::Checkpoints checkpoints_;
     base::ByteOffset limit_;
     std::optional<JournalPosition> kept_;
+    PendingLimits pending_limits_;
     std::map<TransactionId, Outcome> outcomes_;
 
     JournalReader(File file, detail::Headers headers, detail::Checkpoints checkpoints,
-                  base::ByteOffset limit, std::optional<JournalPosition> kept)
+                  base::ByteOffset limit, PendingLimits pending_limits)
         : file_(std::move(file)), headers_(std::move(headers)),
-          checkpoints_(std::move(checkpoints)), limit_(limit), kept_(std::move(kept)) {}
+          checkpoints_(std::move(checkpoints)), limit_(limit), pending_limits_(pending_limits) {}
 
   public:
-    static JournalReader open(File file) {
+    static JournalReader open(File file, PendingLimits pending_limits = {}) {
         auto headers = detail::read_headers(file);
         auto checkpoints = detail::read_checkpoints(file, headers);
         const auto limit = base::ByteOffset::at(detail::raw(file.length()));
         if (limit < headers.data) {
             throw JournalRefused(HeaderFault::cut_short);
         }
-        return {std::move(file), std::move(headers), std::move(checkpoints), limit, {}};
+        return {std::move(file), std::move(headers), std::move(checkpoints), limit, pending_limits};
     }
 
-    static JournalReader open_from(File file, JournalPosition kept) {
-        auto reader = open(std::move(file));
+    static JournalReader open_from(File file, JournalPosition kept,
+                                   PendingLimits pending_limits = {}) {
+        auto reader = open(std::move(file), pending_limits);
         detail::validate_position(reader.headers_, kept);
         if (detail::PositionAccess::end(kept) > reader.limit_) {
             throw InvalidPosition(PositionFault::outside_file);
@@ -395,7 +432,7 @@ template <files::File File> class JournalReader {
                     first_end = transaction.end;
                 }
             },
-            detail::ScanMode::discard_records);
+            pending_limits_, detail::ScanMode::discard_payloads);
         if (result.ended.end != JournalEnd::clean) {
             throw JournalDamaged(result.ended.found, result.ended.good_end);
         }
@@ -444,13 +481,14 @@ template <files::File File> class JournalReader {
         detail::Checkpoint older{SlotSequence::of(0), detail::initial_position(headers_), {}};
         auto latest = older;
         detail::DiscardOutcomes discarded;
-        const auto result =
-            detail::scan(file_, headers_, checkpoints_, limit_, {}, discarded,
-                         [&](const CommittedTransaction &transaction) {
-                             std::invoke(visit, transaction);
-                             older = latest;
-                             latest = {SlotSequence::of(1), transaction.end, transaction.id};
-                         });
+        const auto result = detail::scan(
+            file_, headers_, checkpoints_, limit_, {}, discarded,
+            [&](const CommittedTransaction &transaction) {
+                std::invoke(visit, transaction);
+                older = latest;
+                latest = {SlotSequence::of(1), transaction.end, transaction.id};
+            },
+            pending_limits_);
         if (result.ended.end != JournalEnd::clean) {
             throw JournalDamaged(result.ended.found, result.ended.good_end);
         }
@@ -512,13 +550,14 @@ template <files::File File> class JournalReader {
         detail::Checkpoint older{SlotSequence::of(0), detail::initial_position(headers_), {}};
         detail::Checkpoint latest{SlotSequence::of(preceding ? 1 : 0), seed, preceding};
         detail::DiscardOutcomes discarded;
-        const auto scanned =
-            detail::scan(file_, headers_, checkpoints_, limit_, seed, discarded,
-                         [&](const CommittedTransaction &transaction) {
-                             std::invoke(visit, transaction);
-                             older = latest;
-                             latest = {SlotSequence::of(1), transaction.end, transaction.id};
-                         });
+        const auto scanned = detail::scan(
+            file_, headers_, checkpoints_, limit_, seed, discarded,
+            [&](const CommittedTransaction &transaction) {
+                std::invoke(visit, transaction);
+                older = latest;
+                latest = {SlotSequence::of(1), transaction.end, transaction.id};
+            },
+            pending_limits_);
         if (scanned.ended.end != JournalEnd::clean) {
             throw JournalDamaged(scanned.ended.found, scanned.ended.good_end);
         }
@@ -552,11 +591,11 @@ template <files::File File> class JournalReader {
         if (retention == OutcomeRetention::discard) {
             detail::DiscardOutcomes discarded;
             return detail::scan(file_, headers_, checkpoints_, limit_, kept_, discarded,
-                                std::forward<Visit>(visit))
+                                std::forward<Visit>(visit), pending_limits_)
                 .ended;
         }
         return detail::scan(file_, headers_, checkpoints_, limit_, kept_, outcomes_,
-                            std::forward<Visit>(visit))
+                            std::forward<Visit>(visit), pending_limits_)
             .ended;
     }
 
@@ -569,7 +608,7 @@ template <files::File File> class JournalReader {
         detail::DiscardOutcomes discarded;
         const detail::Checkpoints historical{{}, false};
         return detail::scan(file_, headers_, historical, limit_, kept_, discarded,
-                            std::forward<Visit>(visit))
+                            std::forward<Visit>(visit), pending_limits_)
             .ended;
     }
 

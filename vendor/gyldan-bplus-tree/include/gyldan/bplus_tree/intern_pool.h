@@ -41,6 +41,17 @@ template <class B, class Capacity = StandardCapacity> class InternPool {
         }
     }
 
+    // The caller supplies uniqueness and retains the key in an adopting tree.
+    static Handle prepare_unpooled(typename B::Mutation &operation, KeyView bytes) {
+        try {
+            const auto ref = DirectByteKeys<B>::prepare(operation, bytes);
+            return Handle(ref, operation.identity(), operation.admission());
+        } catch (...) {
+            operation.fail();
+            throw;
+        }
+    }
+
     static Handle intern(typename B::Writer &writer, TreeId owner, Root &root, KeyView bytes) {
         typename B::Mutation operation(writer);
         auto result = prepare(operation, owner, root, bytes);

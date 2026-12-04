@@ -23,6 +23,11 @@ gyldan-shared [GLOBAL OPTIONS] COMMAND [COMMAND OPTIONS]
 | `--database` | unset | database name (required when the catalog has several databases) |
 | `--handle` | 'main' | logical root label, or an existing child UUID |
 | `--log-level` | unset |  Choices: off, trace, debug, info, warning, error, critical. |
+| `--max-decode-items` | unset | journal reader item budget per document (default: 500,000) |
+| `--max-decode-record-bytes` | unset | journal reader document size limit in bytes (default: 16 MiB) |
+| `--max-decode-string-bytes` | unset | journal reader string size limit in bytes (default: 8 MiB) |
+| `--max-pending-transactions` | unset | maximum pending journal transactions (default 1,000,000) |
+| `--max-pending-record-bytes` | unset | pending journal record budget in bytes (default 2 GiB) |
 
 ## Commands
 
@@ -54,6 +59,15 @@ show database identity and current handle version.
 | Argument or option | Default / requirement | Meaning |
 | --- | --- | --- |
 | `-h, --help` | — | show this help message and exit |
+
+### `audit-structure`
+
+check live structural bindings in readable captures.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `--scope` | [] | limit evidence to these handle IDs (repeatable) Repeat this option for each value. |
 
 ### `versions`
 
@@ -145,7 +159,7 @@ remove one scalar or keyed value (not an instance).
 | `-h, --help` | — | show this help message and exit |
 | `ID` | required |  |
 | `PROPERTY` | required |  |
-| `--key` | unset | JSON key, e.g. a quoted UUID string |
+| `--key` | unset | JSON scalar or tagged real key, e.g. a quoted UUID string |
 
 ### `folders-install`
 

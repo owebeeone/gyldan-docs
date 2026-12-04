@@ -54,7 +54,12 @@ Owner source: [src/gyldan/objects.py](https://github.com/owebeeone/gyldan-python
 | `create(concept, **properties)` | See the owner contract for provider obligations and errors. |
 | `transaction()` | See the owner contract for provider obligations and errors. |
 | `at(version)` | See the owner contract for provider obligations and errors. |
-| `create_handle(mode, *, parents=(), bplus_node_size=14, radix_node_size=32)` | See the owner contract for provider obligations and errors. |
+| `ancestor(id=None, *, path=None)` | See the owner contract for provider obligations and errors. |
+| `branches()` | See the owner contract for provider obligations and errors. |
+| `get_parent_ids()` | See the owner contract for provider obligations and errors. |
+| `create_handle(mode=None, *, links=None, parents=(), bplus_node_size=14, radix_node_size=32)` | See the owner contract for provider obligations and errors. |
+| `merge(*, parent=None)` | See the owner contract for provider obligations and errors. |
+| `merge_to_parent(keys, *, parent=None)` | See the owner contract for provider obligations and errors. |
 | `define(declaration, *, name=None)` | Apply a class declaration in the caller's transaction. |
 
 Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gyldan-core-py/blob/main/src/gyldan_core/interfaces.py).
@@ -81,6 +86,7 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 | `get_keyed_property(property_name: str, property_instance_id: Key)` | See the owner contract for provider obligations and errors. |
 | `set_property(property_name: str, value: PropertyValue)` | See the owner contract for provider obligations and errors. |
 | `set_keyed_property(property_name: str, property_instance_id: Key, value: PropertyValue)` | See the owner contract for provider obligations and errors. |
+| `move_map_entry_to_end(property_name: str, key: Key, value: PropertyValue)` | See the owner contract for provider obligations and errors. |
 | `remove_property(property_name: str)` | See the owner contract for provider obligations and errors. |
 
 ### `Handle`
@@ -103,7 +109,7 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 | `snapshot(*, committed: bool=False)` | See the owner contract for provider obligations and errors. |
 | `describe_instance(instance_id: str)` | See the owner contract for provider obligations and errors. |
 | `schema(concept_id: str)` | See the owner contract for provider obligations and errors. |
-| `reading(instance_id: str, property_name: str, key: Key=None, *, cached: PropertyReading \| None=None, entries: bool=False, committed: bool=False)` | See the owner contract for provider obligations and errors. |
+| `reading(instance_id: str, property_name: str, key: Key=None, *, cached: PropertyReading \| None=None, entries: bool=False, entry_order: str='canonical', committed: bool=False)` | See the owner contract for provider obligations and errors. |
 | `get_id()` | See the owner contract for provider obligations and errors. |
 | `get_version()` | See the owner contract for provider obligations and errors. |
 | `close()` | See the owner contract for provider obligations and errors. |
@@ -120,17 +126,19 @@ Owner source: [src/gyldan_core/interfaces.py](https://github.com/owebeeone/gylda
 | `commit()` | See the owner contract for provider obligations and errors. |
 | `rollback()` | See the owner contract for provider obligations and errors. |
 | `at(version: Version \| int)` | See the owner contract for provider obligations and errors. |
+| `ancestor(id: str \| None=None, *, path: tuple[str, ...] \| None=None)` | See the owner contract for provider obligations and errors. |
+| `branches()` | See the owner contract for provider obligations and errors. |
 | `record_at(instance_id: str, version: Version \| int)` | See the owner contract for provider obligations and errors. |
-| `previous(instance_id: str, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
-| `last_change_number(instance_id: str, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
-| `history(instance_id: str, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
+| `previous(instance_id: str, *, layer_uuid: str \| None=None, path: tuple[str, ...] \| None=None)` | See the owner contract for provider obligations and errors. |
+| `last_change_number(instance_id: str, *, layer_uuid: str \| None=None, path: tuple[str, ...] \| None=None)` | See the owner contract for provider obligations and errors. |
+| `history(instance_id: str, *, layer_uuid: str \| None=None, path: tuple[str, ...] \| None=None)` | See the owner contract for provider obligations and errors. |
 | `changed_properties(change: LayerChange)` | See the owner contract for provider obligations and errors. |
 | `created_instances(change: LayerChange)` | Instances created by one change, sorted, including any with no slot set. |
-| `last_property_change(property: PropertyKey, *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
+| `last_property_change(property: PropertyKey, *, layer_uuid: str \| None=None, path: tuple[str, ...] \| None=None)` | See the owner contract for provider obligations and errors. |
 | `get_parent_ids()` | See the owner contract for provider obligations and errors. |
 | `iterator()` | See the owner contract for provider obligations and errors. |
-| `iterator_for(properties: set[PropertyKey], *, layer_uuid: str \| None=None)` | See the owner contract for provider obligations and errors. |
-| `create_handle(mode: HandleEnum, *, parents: tuple['Handle', ...]=(), bplus_node_size: int=14, radix_node_size: int=32)` | See the owner contract for provider obligations and errors. |
+| `iterator_for(properties: set[PropertyKey], *, layer_uuid: str \| None=None, path: tuple[str, ...] \| None=None)` | See the owner contract for provider obligations and errors. |
+| `create_handle(mode: HandleEnum \| None=None, *, parents: tuple['Handle', ...]=(), links: tuple[tuple['Handle', HandleEnum], ...] \| None=None, bplus_node_size: int=14, radix_node_size: int=32)` | See the owner contract for provider obligations and errors. |
 | `merge(*, parent: 'Handle \| None'=None)` | See the owner contract for provider obligations and errors. |
 | `merge_to_parent(keys: set[PropertyKey] \| AllKeysEnum, *, parent: 'Handle \| None'=None)` | See the owner contract for provider obligations and errors. |
 
@@ -193,7 +201,7 @@ See [rebuild with another layout](../operations/recovery-and-backups.md#rebuild-
 | `is_closed()` | Delegates to the native session/provider; native errors propagate. |
 | `close()` | Delegates to the native session/provider; native errors propagate. |
 
-### `open_database(path, *, database_id=None, name=None, root_journal=None, read_only=False, log_level=None, log_directory=None, default_tree_layout=None, replay_tree_layouts=None)`
+### `open_database(path, *, database_id=None, name=None, root_journal=None, read_only=False, log_level=None, log_directory=None, default_tree_layout=None, replay_tree_layouts=None, max_decode_items=None, segment_size=None, max_pending_transactions=None, max_pending_record_bytes=None, max_decode_record_bytes=None, max_decode_string_bytes=None)`
 
 Open real Shared storage; environment logging is applied before recovery.
 
@@ -202,12 +210,21 @@ value (disabled). An explicit log_level overrides the environment.
 
 For a fresh journal rebuild, default_tree_layout supplies a TreeLayout
 for all handles. The optional replay_tree_layouts mapping overrides it for
-individual handle UUIDs. Ordinary open and activation of a prepared
-working copy use the sizes recorded in its root header.
+individual handle UUIDs. segment_size supplies the capacity in bytes for
+a rebuild from journals alone. Working copies retain their recorded sizes.
 
-### `create_database(path, name, *, log_level=None, log_directory=None, segment_size=None, bplus_node_size=14, radix_node_size=32, directory_durability='required')`
+max_decode_items, max_decode_record_bytes, and max_decode_string_bytes
+override the journal reader's per-document item and byte budgets during
+open and recovery. Shared admits new writes under the default replay
+budgets, regardless of these read settings.
 
-Create with required directory sync or explicitly allow best effort on local ReFS.
+max_pending_transactions and max_pending_record_bytes control journal
+assembly limits for this session's reads and writes. The defaults are
+1,000,000 pending transactions and 2 GiB of charged records.
+
+### `create_database(path, name, *, log_level=None, log_directory=None, segment_size=None, bplus_node_size=14, radix_node_size=32, directory_durability='required', max_pending_transactions=None, max_pending_record_bytes=None)`
+
+Create a database and apply the journal assembly limits to the new session.
 
 ## `Catalog`
 
@@ -217,7 +234,7 @@ Create with required directory sync or explicitly allow best effort on local ReF
 | `databases()` | Delegates to the native session/provider; native errors propagate. |
 | `create(name, *, directory_durability='required', **options)` | Delegates to the native session/provider; native errors propagate. |
 | `open(database_id=None, **options)` | Delegates to the native session/provider; native errors propagate. |
-| `open_changes(database_id, *, handle='main', include_initial=False, interval=1.0, notify=True)` | A change handle that wakes when `handle`'s committed view advances. |
+| `open_changes(database_id, *, handle='main', include_initial=False, interval=1.0, notify=True, max_pending_transactions=None, max_pending_record_bytes=None)` | A change handle that wakes when `handle`'s committed view advances. |
 
 ## `CoreHandle`
 
@@ -251,26 +268,30 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `get_concept_instance(concept_name, instance_id, *, include_derived=False)` | Delegates to the native session/provider; native errors propagate. |
 | `instances_of(concept_id)` | Delegates to the native session/provider; native errors propagate. |
 | `find(concept_id, condition, *, order=())` | Delegates to the native session/provider; native errors propagate. |
+| `read_committed_page(concept_id, condition, *, order, fields, after=None, limit=50, descending_identity=False)` | Read a scalar page from an already-authorized fixed committed snapshot. |
 | `describe_instance(instance_id)` | Delegates to the native session/provider; native errors propagate. |
 | `schema(concept_id)` | Delegates to the native session/provider; native errors propagate. |
-| `reading(instance_id, property_name, key=None, *, cached=None, entries=False, committed=False)` | Delegates to the native session/provider; native errors propagate. |
+| `reading(instance_id, property_name, key=None, *, cached=None, entries=False, entry_order='canonical', committed=False)` | Delegates to the native session/provider; native errors propagate. |
 | `get_store_property(property_name)` | Delegates to the native session/provider; native errors propagate. |
 | `get_keyed_property(property_name, property_instance_id)` | Delegates to the native session/provider; native errors propagate. |
 | `set_store_property(property_name, value)` | Delegates to the native session/provider; native errors propagate. |
 | `set_keyed_store_property(property_name, key, value)` | Delegates to the native session/provider; native errors propagate. |
 | `get_parent_ids()` | Delegates to the native session/provider; native errors propagate. |
 | `iterator()` | Delegates to the native session/provider; native errors propagate. |
-| `create_handle(mode, *, parents=(), bplus_node_size=14, radix_node_size=32)` | Delegates to the native session/provider; native errors propagate. |
+| `create_handle(mode=None, *, links=None, parents=(), bplus_node_size=14, radix_node_size=32)` | Delegates to the native session/provider; native errors propagate. |
+| `audit_structure(scope=())` | Check structural bindings across the selected committed receivers. |
+| `branches()` | Delegates to the native session/provider; native errors propagate. |
+| `ancestor(id=None, *, path=None)` | Delegates to the native session/provider; native errors propagate. |
 | `merge(*, parent=None)` | Delegates to the native session/provider; native errors propagate. |
 | `merge_to_parent(keys, *, parent=None)` | Delegates to the native session/provider; native errors propagate. |
-| `history(instance_id, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
-| `last_change_number(instance_id, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
-| `previous(instance_id, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
+| `history(instance_id, *, layer_uuid=None, path=None)` | Delegates to the native session/provider; native errors propagate. |
+| `last_change_number(instance_id, *, layer_uuid=None, path=None)` | Delegates to the native session/provider; native errors propagate. |
+| `previous(instance_id, *, layer_uuid=None, path=None)` | Delegates to the native session/provider; native errors propagate. |
 | `record_at(instance_id, version)` | Delegates to the native session/provider; native errors propagate. |
 | `changed_properties(change)` | Delegates to the native session/provider; native errors propagate. |
 | `created_instances(change)` | Delegates to the native session/provider; native errors propagate. |
-| `last_property_change(property, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
-| `iterator_for(properties, *, layer_uuid=None)` | Delegates to the native session/provider; native errors propagate. |
+| `last_property_change(property, *, layer_uuid=None, path=None)` | Delegates to the native session/provider; native errors propagate. |
+| `iterator_for(properties, *, layer_uuid=None, path=None)` | Delegates to the native session/provider; native errors propagate. |
 
 ## `NativeInstance`
 
@@ -293,6 +314,7 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `get_property_keys(property_name)` | Delegates to the native session/provider; native errors propagate. |
 | `set_property(property_name, value)` | Delegates to the native session/provider; native errors propagate. |
 | `set_keyed_property(property_name, property_instance_id, value)` | Delegates to the native session/provider; native errors propagate. |
+| `move_map_entry_to_end(property_name, key, value)` | Delegates to the native session/provider; native errors propagate. |
 | `remove_property(property_name)` | Delegates to the native session/provider; native errors propagate. |
 | `remove_keyed_property(property_name, key)` | Delegates to the native session/provider; native errors propagate. |
 

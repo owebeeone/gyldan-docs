@@ -3,7 +3,7 @@
 #include "gyldan/core/errors.h"
 
 namespace gyldan::core {
-enum class PropertyType { string, number, bigint, boolean, null, concept_instance, unknown };
+enum class PropertyType { string, number, bigint, boolean, null, concept_instance, unknown, bytes };
 enum class HandleMode { overlay, cow };
 enum class Required { required, optional };
 enum class Pinning { live, fixed };
@@ -34,6 +34,9 @@ inline constexpr std::string_view type_name(PropertyType type) {
     case PropertyType::unknown: {
         return "unknown";
     }
+    case PropertyType::bytes: {
+        return "bytes";
+    }
     }
     throw ValueError(ValueFault::unknown_property_type);
 }
@@ -41,7 +44,8 @@ inline constexpr std::string_view type_name(PropertyType type) {
 inline PropertyType parse_type(std::string_view name) {
     for (const auto type :
          {PropertyType::string, PropertyType::number, PropertyType::bigint, PropertyType::boolean,
-          PropertyType::null, PropertyType::concept_instance, PropertyType::unknown}) {
+          PropertyType::null, PropertyType::concept_instance, PropertyType::unknown,
+          PropertyType::bytes}) {
         if (type_name(type) == name) {
             return type;
         }

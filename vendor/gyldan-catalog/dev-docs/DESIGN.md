@@ -86,7 +86,7 @@ The proposed operations are:
 | `lookup(context, header)` | After initial inventory, open an observed/known file by exact name and revalidate UUID, role and physical identity. It is not a database-opening shortcut. |
 | `scan()` / `databases()` | Fresh full directory/header inventory, grouped by database and unit ownership, including renamed family files and kind-reader results. |
 | `database(id or selector)` | Selects from the full inventory made for this open; preserves other databases and folder diagnostics without using a direct-name bypass. |
-| `parents_of(unit)` | Returns the owning handle's agreed direct-parent list, or a named ancestry conflict; the root list is empty and a first-build child's list has one entry. |
+| `parents_of(unit)` | Returns the owning handle's agreed direct-parent list, or a named ancestry conflict; the root list is empty and a child's list contains one or more distinct parents in link order. |
 | `create_file(context, header, kind_bytes, write_body)` | Catalog generates the name from the supplied stem/coordinates, writes the common header and invokes the kind owner before staged publication. |
 | `lock_file_of(database, owner, purpose)` | Deterministic per-owner/purpose lock basename; returns no held lock. |
 
@@ -136,9 +136,7 @@ Every variable field carries an explicit typed byte length or count. The
 owning handle UUID is a mandatory fixed field, not optional role payload.
 The parent list consists of `count` consecutive 16-byte handle UUIDs; it has
 no file kind, file identity, location, checksum or content extent. The root
-uses count zero. A first-build child uses count one, while the wire shape is
-already a list. A safely decoded larger list is reported as unsupported
-first-build inheritance rather than silently selecting its first entry.
+uses count zero. A child records every direct parent, in semantic link order.
 
 Optional extensions are length-delimited records with type (2), flags (2),
 value length (4), value and zero padding to eight bytes. All padding before
@@ -191,11 +189,10 @@ fills parent entries later or reparents an existing handle. A precreated
 segment therefore needs only the handle's already established ancestry,
 not the eventual addresses, generations or checksums of its stored objects.
 
-For the first build the unit owning the root-handle journal has no parents,
-and each child has exactly one. Catalog groups ancestry by logical database
+The root has no parents and each child has one or more. Catalog groups ancestry by logical database
 and owning handle. It compares every file's list within that group and
 reports disagreements without choosing a winning header. The proposed codec
-preserves list order; no multiple-parent inheritance precedence is assigned.
+preserves semantic link order.
 Repeated parent IDs are a named invalid relationship. Parent resolution,
 self-parent checks and indirect-cycle detection operate on handle IDs only.
 
@@ -281,8 +278,7 @@ database, including an open by symbolic stem or root-journal filename:
    and owning handle UUID. Compare parent lists from every file of one handle.
    Preserve all disagreeing lists as `parent_list_conflict`; there is no
    selected ancestry for that handle. Identify the root handle by the unique
-   root-handle journal role and check empty root parents and one parent for
-   each first-build child. Report unsupported counts and repeated entries.
+   root-handle journal role and check empty root parents and nonempty child parents. Report repeated entries.
 6. Resolve each parent in that database's handle index, not the file index.
    If only another database contains the target handle, report a foreign
    parent; if none does, report a missing parent. Never search another folder
@@ -599,9 +595,9 @@ CRC-32C values here and verify actual bodies in mapped.
 Ancestry fixtures use several files per handle and prove that their lists
 agree before returning an agreed handle view. Accept both root-ID choices:
 the same UUID as the logical database and a distinct handle UUID. A child
-has exactly one parent in that database. Reject self-parenting, an indirect
+has at least one parent in that database. Reject self-parenting, an indirect
 three-handle cycle, missing and foreign parents, duplicated parent entries,
-unsupported multiple-parent inheritance and disagreement between a handle's
+and disagreement between a handle's
 journal and segment headers. A matching file UUID cannot satisfy a parent
 lookup. Directory copies keep all identities and parent lists unchanged but
 have separate runtime observations.
@@ -669,8 +665,7 @@ identity and discovery guarantees to recovery.
 | Per-unit locks and root roles | Provider-owned proposed API additions reconcile older singleton signatures with independent-unit requirements; shared owns integration tests. |
 
 Database-family lineage and spanning folders remain deferred exactly as in
-the requirements. Multiple-parent inheritance is also deferred; parent-list
-order currently assigns no inheritance or merge precedence. Catalog does not add reclamation, automatic repair,
+the requirements. Catalog does not add reclamation, automatic repair,
 body-format interpretation or a hidden authoritative manifest.
 
 ### Relationship ownership

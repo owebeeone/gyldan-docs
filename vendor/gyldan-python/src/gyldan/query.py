@@ -34,6 +34,7 @@ _COLLECTION_SHAPES = frozenset({"list", "map", "reference_list", "reference_map"
 _ORDERED_TYPES = frozenset(
     {
         PropertyType.STRING,
+        PropertyType.BYTES,
         PropertyType.NUMBER,
         PropertyType.BIGINT,
         PropertyType.BOOLEAN,
@@ -126,8 +127,8 @@ class PropertyTerm:
         self._shape = shape if shape is not None else prop.shape
 
     def _order(self, descending, missing):
-        if self._key is not None or self._shape != "scalar":
-            raise TypeError("query order requires a keyless scalar property")
+        if self._key is not None or self._shape not in ("scalar", "list"):
+            raise TypeError("query order requires a whole scalar or list property")
         if self._property.property_type not in _ORDERED_TYPES:
             raise TypeError("query order requires a concretely ordered property type")
         if type(missing) is not str or missing not in ("first", "last"):
@@ -196,7 +197,11 @@ class PropertyTerm:
                 return PropertyValue(value, PropertyType.NUMBER)
             if isinstance(value, str):
                 return PropertyValue(value, PropertyType.STRING)
+            if type(value) is bytes:
+                return PropertyValue(value, PropertyType.BYTES)
         elif kind is PropertyType.STRING and isinstance(value, str):
+            return PropertyValue(value, kind)
+        elif kind is PropertyType.BYTES and type(value) is bytes:
             return PropertyValue(value, kind)
         elif (
             kind is PropertyType.NUMBER
@@ -311,14 +316,17 @@ class PropertyTerm:
         return ~self.exists()
 
     def contains(self, value):
-        """Some entry of the list or map equals the value."""
-        self._require(_COLLECTION_SHAPES, "contains")
-        if self._key is not None:
-            raise TypeError("contains applies to a list or map, not to one entry")
-        return self._leaf(
-            Look(self._property.storage_name, LookKind.ANY_ENTRY),
-            CoreTest.equals(self._value(value, self._entry_shape())),
-        )
+        """Match a text or bytes substring, or a whole list or map entry."""
+        if self._shape in _COLLECTION_SHAPES:
+            return self._leaf(
+                Look(self._property.storage_name, LookKind.ANY_ENTRY),
+                CoreTest.equals(self._value(value, self._entry_shape())),
+            )
+        self._require(_SCALAR_SHAPES, "contains")
+        needle = self._value(value)
+        if needle.property_type not in (PropertyType.STRING, PropertyType.BYTES):
+            raise TypeError(f"contains requires text or bytes for {self._describe()}")
+        return self._leaf(self._look(), CoreTest.substring(needle))
 
     def has_key(self, key):
         """The list or map has an entry under the key."""
@@ -347,7 +355,7 @@ class PropertyTerm:
 
     def __contains__(self, value):
         raise TypeError(
-            "use contains() on a list or map, and is_in() for a set of values"
+            "use contains() for substrings and collection members, and is_in() for a set of values"
         )
 
     def __and__(self, other):
@@ -415,24 +423,33 @@ class Query:
         transaction = handle._sync_transaction()
         if transaction is not None and (transaction.participants or transaction.failure):
             transaction._flush()
+        backend = handle._backend
         if self.__order:
             found = handle._read_from_provider(
-                handle._backend.find, self.__facts.concept_id,
+                backend.find, self.__facts.concept_id,
                 self.__tree if self.__tree is not None else CoreCondition.all_of(),
                 order=self.__order,
+                _fixed_read_backend=backend,
             )
         elif self.__tree is None:
             found = handle._read_from_provider(
-                handle._backend.instances_of, self.__facts.concept_id
+                backend.instances_of, self.__facts.concept_id, _fixed_read_backend=backend
             )
         else:
             found = handle._read_from_provider(
-                handle._backend.find, self.__facts.concept_id, self.__tree
+                backend.find, self.__facts.concept_id, self.__tree,
+                _fixed_read_backend=backend,
             )
-        cursor = iter(found)
+        proof = handle._fixed_read_proof() if handle._fixed else None
+        fixed_rows = getattr(found, "_iter_fixed", None) if proof is not None else None
+        cursor = iter(found) if fixed_rows is None else fixed_rows(proof)
 
         def wrap_results():
-            while (instance := handle._read_from_provider(next, cursor, None)) is not None:
+            while (
+                instance := handle._read_from_provider(
+                    next, cursor, None, _fixed_read_backend=backend
+                )
+            ) is not None:
                 yield handle._wrap(found.metadata(instance), captured=True)
 
         return wrap_results()

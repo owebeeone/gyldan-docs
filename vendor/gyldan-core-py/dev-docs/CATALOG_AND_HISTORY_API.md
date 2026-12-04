@@ -77,7 +77,9 @@ native directory scanning, persistence, rebuilding or interprocess locks.
 Local change numbers have no ordering across layers. Callers select the layer
 with a keyword `layer_uuid`; omission always selects the receiving handle's own
 layer. An ancestor's layer is never selected implicitly because the current
-layer has no changes. Unreachable layers raise `NotThere("layer")`.
+layer has no changes. An ID identifying distinct captured subviews raises `NotThere("ambiguous_branch")`
+with candidate paths and changes. Use `path=[parent_id, ...]` to walk direct links
+from the receiver. Missing paths and IDs raise `NotThere("unknown_branch")`.
 
 ```python
 handle.history(instance_id, layer_uuid=parent_uuid)  # tuple[LayerChange, ...]
@@ -90,6 +92,9 @@ handle.changed_properties(LayerChange(parent_uuid, number))
 
 `history` contains committed changes touching that instance in ascending local
 order. `last_change_number` raises `NotThere("change")` if this list is empty.
+The Shared Python provider makes an exception for the visible built-in
+`concept` and `property` records, returning `LayerChange(selected_layer_uuid, 0)`
+when the selected layer has no recorded changes for the record.
 `previous` returns the instance at the penultimate touch, or `None` if there are
 fewer than two touches. It is bound to a fixed handle for the selected layer,
 with the ancestry recorded by that historical publication. `iterator_for`
@@ -106,22 +111,19 @@ cannot leak in. History queries do not apply schema defaults.
 
 ## Ordered parents and explicit merge destinations
 
-`handle.create_handle(mode, parents=(other, ...))` creates a child whose first
-parent is `handle`, followed by the supplied parents in order.
-`get_parent_ids()` returns exactly those direct-parent UUIDs. All parents must
-be live, writable, in the same runtime database and outside transactions.
-Duplicate parents and foreign handles are refused before installation. Creating
-a fresh node cannot introduce a lineage cycle.
+`owner.create_handle(links=((owner, HandleEnum.OVERLAY), (other, HandleEnum.COW)))`
+creates a child with those links in that order. A single mode remains convenient
+for a one-link child. `get_parent_ids()` returns the ordered UUIDs.
+Parents must be distinct, live, writable handles from one runtime database.
+The owner alone lists the child, in creation order.
 
-Resolution is ordered depth first: the first parent's complete visible view
-precedes the next parent's view; the child's own slots precede both. An explicit
-removal in a higher-precedence view masks a lower-precedence value. Shared
-ancestors appear once in `Version`. If two paths require different publications
-of the same ancestor, the view is refused as `inconsistent_parent_versions`:
-the existing unique-coordinate `Version` cannot faithfully represent both.
-This check also applies when a live overlay subsequently captures its ancestry.
-Overlays track current compatible parent views between operations and capture
-them at transaction start. COW children retain the combined creation-time view.
+Each COW edge retains its entire birth capture. Overlay edges follow their live
+heads between reads. An attempt pins the whole graph. Reachable occurrences of
+one handle can expose different revisions or different ancestry. An unchanged
+local publication may therefore occur in distinct captured subviews. For each
+inherited slot, retain the latest eligible write from each source, remove all
+causally superseded candidates and choose the first admitting occurrence among
+survivors. A receiver-local value or tombstone wins.
 
 With several direct parents, `merge(parent=destination)` and
 `merge_to_parent(keys, parent=destination)` require a named direct parent.
@@ -129,7 +131,7 @@ Omission raises `NotAcceptable("merge_parent_required")`; no parent is silently
 chosen. Single-parent calls retain the previous default. Publication changes
 only the destination and returns its local change number. Existing dependency
 closure and no-change rules remain in force. `iterator()` visits a handle DAG
-depth first in child-creation order, emitting a shared descendant once.
+depth first through owned children in creation order.
 
 ## Additional reads and tests
 

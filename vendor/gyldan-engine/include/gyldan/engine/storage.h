@@ -1,12 +1,16 @@
 #pragma once
 
+#include <algorithm>
 #include <cstring>
 #include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 #include <gyldan/base/number.h>
 #include <gyldan/bplus_tree/bplus_tree.h>
 #include <gyldan/bplus_tree/intern_pool.h>
@@ -141,14 +145,19 @@ namespace gyldan::engine {
 // Base must provide named Generations roots and publication. Memory supplies
 // the heap provider; a future Shared assembly supplies its native provider.
 template <class Base, class Capacity = bplus_tree::RuntimeCapacity,
-          class Width = radix_map::RuntimeWidth>
+          class Width = radix_map::RuntimeWidth, store::Checking Check = store::default_check>
 class UnitStorage {
   public:
-    using Store = object_table::TableStore<Base, store::default_check, object_table::ObjectId,
-                                           Width>;
+    using Store = object_table::TableStore<Base, Check, object_table::ObjectId, Width>;
     using Bytes = std::span<const std::byte>;
     using KeyView = bplus_tree::KeyView;
+    using FreshRow = std::pair<std::vector<std::byte>, std::vector<std::byte>>;
     using InternId = engine::InternId;
+
+    struct InternResult {
+        InternId id;
+        bool created;
+    };
 
     struct Row {
         KeyView key;
@@ -279,6 +288,12 @@ class UnitStorage {
             return root_.is_null();
         }
 
+        // A detached empty model can borrow an existing storage pin while a
+        // prospective unit is validated, before its factory creates files.
+        View empty_model() const {
+            return View(context_, view_, {}, {});
+        }
+
         base::ByteCount payload_limit() const noexcept {
             return storage_detail::value_payload_limit(context_->table.largest_object());
         }
@@ -407,6 +422,7 @@ class UnitStorage {
         typename Binding::Writer writer_;
         typename Index::Root index_;
         typename History::Ref history_;
+        // Retain the root for models whose earlier writers populated the pool.
         typename Pool::Root pool_;
         typename InternForward::Root interns_;
         typename InternReverse::Root intern_values_;
@@ -469,18 +485,97 @@ class UnitStorage {
             }
             const auto id = InternIdCodec::from_external(next_intern_);
             typename Binding::Mutation operation(writer_);
-            const auto canonical = Pool::prepare(operation, pool_id, pool_, key);
+            // The forward miss establishes uniqueness. Both indexes retain the
+            // same key object from this mutation.
+            const auto canonical = Pool::prepare_unpooled(operation, key);
             const auto forward = InternForward::prepare_insert(operation, intern_forward_id,
-                                                               interns_, canonical.key, id);
+                                                               interns_, canonical, id);
             const auto reverse =
                 InternReverse::prepare_insert(operation, intern_reverse_id, intern_values_, id,
-                                              canonical.key.reference(operation));
+                                              canonical.reference(operation));
             std::move(operation).commit();
-            pool_ = canonical.root;
             interns_ = forward.root;
             intern_values_ = reverse.root;
             ++next_intern_;
             return id;
+        }
+
+        std::vector<InternResult> intern_batch(std::span<const KeyView> keys) {
+            open();
+            std::vector<InternResult> results;
+            results.reserve(keys.size());
+            if (keys.empty()) {
+                return results;
+            }
+            const auto as_text = [](KeyView key) noexcept -> std::string_view {
+                return key.empty()
+                           ? std::string_view{}
+                           : std::string_view(reinterpret_cast<const char *>(key.data()),
+                                              key.size());
+            };
+            struct PendingMiss {
+                KeyView key;
+                InternId id;
+            };
+            std::unordered_map<std::string_view, InternId> seen;
+            seen.reserve(keys.size());
+            std::vector<PendingMiss> misses;
+            misses.reserve(keys.size());
+            std::uint64_t next = next_intern_;
+            for (const auto key : keys) {
+                const auto text = as_text(key);
+                if (const auto cached = seen.find(text); cached != seen.end()) {
+                    results.push_back({cached->second, false});
+                    continue;
+                }
+                if (const auto found = find_intern(key)) {
+                    seen.emplace(text, *found);
+                    results.push_back({*found, false});
+                    continue;
+                }
+                if (next == std::numeric_limits<std::uint64_t>::max()) {
+                    throw store::AllocationRefused(store::AllocationFault::no_room);
+                }
+                const auto id = InternIdCodec::from_external(next);
+                ++next;
+                seen.emplace(text, id);
+                misses.push_back({key, id});
+                results.push_back({id, true});
+            }
+            if (misses.empty()) {
+                return results;
+            }
+            std::vector<std::size_t> forward_order;
+            forward_order.reserve(misses.size());
+            for (std::size_t i = 0; i < misses.size(); ++i) {
+                forward_order.push_back(i);
+            }
+            std::ranges::sort(forward_order, [&](std::size_t left, std::size_t right) {
+                return bplus_tree::detail::byte_order(misses[left].key, misses[right].key) < 0;
+            });
+            typename Binding::Mutation operation(writer_);
+            std::vector<bplus_tree::CanonicalKey<Binding>> canonicals;
+            canonicals.reserve(misses.size());
+            std::vector<std::pair<InternId, typename Binding::Ref>> reverse_entries;
+            reverse_entries.reserve(misses.size());
+            for (const auto &miss : misses) {
+                canonicals.push_back(Pool::prepare_unpooled(operation, miss.key));
+                reverse_entries.emplace_back(miss.id, canonicals.back().reference(operation));
+            }
+            std::vector<std::pair<bplus_tree::CanonicalKey<Binding>, InternId>> forward_entries;
+            forward_entries.reserve(misses.size());
+            for (const auto idx : forward_order) {
+                forward_entries.emplace_back(canonicals[idx], misses[idx].id);
+            }
+            const auto forward = InternForward::prepare_sorted_batch(
+                operation, intern_forward_id, interns_, forward_entries);
+            const auto reverse = InternReverse::prepare_sorted_batch(
+                operation, intern_reverse_id, intern_values_, reverse_entries);
+            std::move(operation).commit();
+            interns_ = forward;
+            intern_values_ = reverse;
+            next_intern_ = next;
+            return results;
         }
 
         std::optional<Bytes> get(KeyView key) {
@@ -512,6 +607,22 @@ class UnitStorage {
         void put(KeyView key, Bytes value) {
             open();
             Index::insert_or_assign(writer_, index_id, index_, key, capture(tx_, value));
+        }
+
+        void put_fresh(std::span<const FreshRow> sorted_rows) {
+            open();
+            std::vector<std::pair<KeyView, Blob>> entries;
+            entries.reserve(sorted_rows.size());
+            for (const auto &[key, value] : sorted_rows) {
+                entries.emplace_back(KeyView(key), capture(tx_, value));
+            }
+            const auto less = [](const auto &left, const auto &right) {
+                return bplus_tree::detail::byte_order(left.first, right.first) < 0;
+            };
+            if (!std::ranges::is_sorted(entries, less)) {
+                std::ranges::sort(entries, less);
+            }
+            Index::insert_sorted(writer_, index_id, index_, entries);
         }
 
         bool erase(KeyView key) {
@@ -596,8 +707,9 @@ class UnitStorage {
             return Store::Map::allocation_size(options) <= allocation_limit &&
                    Model::Slots::allocation_size(options) <= nested_limit &&
                    Model::HistoryDomain::allocation_size(options) <= nested_limit;
+        } else {
+            return true;
         }
-        return true;
     }
 
     explicit UnitStorage(std::shared_ptr<Base> provider, base::TreeLayout layout = {}) {

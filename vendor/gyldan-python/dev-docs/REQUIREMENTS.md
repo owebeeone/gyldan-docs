@@ -304,9 +304,9 @@ gyldan-python is gyldan for Python programs. It has two parts:
   term for each property of the class, named as the class names it.
 - **PY-37.** A condition is built from terms: with `==`, `!=`, `<`, `<=`, `>`
   and `>=`; with named tests for a range, one of several values, having a
-  value, and having none; and, for a property with many entries, with tests
-  that an entry has a given value or a given key, and with a term for one
-  entry by its key. Conditions combine with `&`, `|` and `~`.
+  value, having none, and containing a text or bytes substring. A property
+  with many entries supports entry equality, key presence and entry selection
+  by key. Conditions combine with `&`, `|` and `~`.
 - **PY-38.** Every mistake is raised while the condition is built, before
   anything is read: a property the class does not have; a value of the wrong
   type; a range on a reference; a condition from another class or another
@@ -556,19 +556,20 @@ gyldan-python is gyldan for Python programs. It has two parts:
   default, or as `None` when there is none. Assigning `None` removes the
   value; to a reference it stores a reference to nothing.
 - **PY-83.** At commit an object writes only the properties, and only the
-  entries of a list or map, whose value differs from the one it had when the
-  transaction first touched it. A transaction that leaves every value as it
-  was makes no change.
+  entries of a list or map whose value, presence, or effective map placement
+  changed. An explicit delete and reinsert survives flush even when the
+  restored value and terminal position agree with the initial view. Each
+  accepted flush operation advances the staged value and order together.
 - **PY-84.** Whether a value differs is judged as gyldan-core judges the
-  equality of values (CORE-55), not as Python does. Assigning the float 5.0
-  over the integer 5, or, where the property takes either, the integer 1 over
-  the boolean true, is a change and is written.
+  equality of values (CORE-55). Assigning the float 5.0 over the integer 5,
+  or, where the property takes either, the integer 1 over the boolean true,
+  is a change and is written. Map placement is a separate change test.
 - **PY-85.** A value assigned to an attribute is stored with the type its
   property declares. A value that does not suit that type, or one such entry
   in a list or map, is refused by name no later than the end of the
   transaction, and nothing of that transaction is stored.
 - **PY-93.** An attribute whose property is of unknown type, with a single
-  value, takes text, a number or a boolean and stores each under its own
+  value, takes text, bytes, a number or a boolean and stores each under its own
   type; an integer that does not fit 64 bits is stored as a `bigint`. The
   default of a property definition is such an attribute, and a default whose
   type is not its property's is refused.
@@ -580,6 +581,11 @@ gyldan-python is gyldan for Python programs. It has two parts:
   outside an active writable transaction refuse. List positions and tagged map
   keys retain their usual meaning. A property with no entries reads as empty.
   The entries one read gives all come from one state of the database.
+  Built-in and application maps traverse their effective insertion order in
+  key and item reads. Starting values and whole-map assignment follow the
+  input mapping's iteration order. Updating a present key keeps its position.
+  A missing or reinserted key appends to the visible capture. Historical,
+  committed and retained pending reads keep their captured values and order.
 - **PY-75.** A list is keyed by position: its entry *i* is stored under
   position *i*. An edit made in place, with no assignment, is committed like
   any other. At commit only the entries that differ are written and each
@@ -592,6 +598,7 @@ gyldan-python is gyldan for Python programs. It has two parts:
   keys or a sequence of pairs: a raw Python dict has already collapsed them.
   Real negative zero is zero; NaN and the no-key sentinel are refused as map
   entry keys. No new key-kind bootstrap metadata is introduced.
+  Core key traversal and raw migration keys use the canonical tagged-key order.
 - **PY-76.** A reference property reads as the object of its target, found
   through the owner's handle, so that the target is seen in the owner's view.
   A reference to nothing reads as `None`. The entries of a list or map of
@@ -638,7 +645,8 @@ gyldan-python is gyldan for Python programs. It has two parts:
   epoch. The provider checks the extension against the exact source bindings.
 - **PY-36.** A decorated definition normalizes to a proposal with the
   existing concept identity. The proposal defaults to the name `migration`
-  and validator policy `retain_existing`. The built-in runner supports
+  and validator policy `require_repair`. The deprecated `retain_existing`
+  policy requires an explicit selection. The built-in runner supports
   ordinary attribute access and a separate `migration_view(record)` API
   for typed keys and values.
 - **PY-101.** *Live conversion gate.* A persisted conversion is a new
@@ -767,7 +775,11 @@ class ObjectHandle:
     def create(self, concept, **properties) -> object: ...     # PY-86
     def transaction(self) -> ContextManager[Transaction]: ...  # PY-29, PY-70, PY-89
     def at(self, version: Version | int) -> "ObjectHandle": ...   # PY-88, PY-103
-    def create_handle(self, mode: HandleEnum) -> "ObjectHandle": ...
+    def create_handle(self, mode: HandleEnum | None = None, *, links=None, parents=()) -> "ObjectHandle": ...
+    def ancestor(self, id=None, *, path=None) -> "ObjectHandle": ...
+    def branches(self) -> tuple[Branch, ...]: ...
+    def merge(self, *, parent: "ObjectHandle | None" = None) -> int: ...
+    def merge_to_parent(self, keys, *, parent: "ObjectHandle | None" = None) -> int: ...
 
 def instance_id(obj: object) -> str: ...
 def current(obj: object) -> object: ...       # PY-78
@@ -806,7 +818,7 @@ class PropertyTerm:
     def is_in(self, values) -> "Condition": ...
     def exists(self) -> "Condition": ...
     def missing(self) -> "Condition": ...
-    def contains(self, value) -> "Condition": ...             # some entry has this value
+    def contains(self, value) -> "Condition": ...             # substring or whole entry
     def has_key(self, key) -> "Condition": ...                # some entry has this key
     def __getitem__(self, key) -> "PropertyTerm": ...         # the entry with this key
 
@@ -820,11 +832,12 @@ What each applies to (PY-44, PY-45):
 | Written on a term `t` | Holds when | Applies to |
 | --- | --- | --- |
 | `t == v`, `t != v` | The value equals `v`; `!=` is its negation | A single value or a reference |
-| `t < v`, `t <= v`, `t > v`, `t >= v` | The value is in that range | A single value that is text, a number, a `bigint` or a boolean |
+| `t < v`, `t <= v`, `t > v`, `t >= v` | The value is in that range | A single value that is text, bytes, a number, a `bigint` or a boolean |
 | `t.between(lo, hi)` | `lo <= value <= hi`; either bound may be `None` | The same |
 | `t.is_in(values)` | The value equals one of `values` | A single value or a reference |
 | `t.exists()`, `t.missing()` | The property has a value, or an entry; `missing` is its negation | Any property, and one entry |
-| `t.contains(v)` | Some entry equals `v` | A list or map |
+| `t.contains(v)` | The value contains the same-kind substring `v` | A single or selected text or bytes value |
+| `t.contains(v)` | Some entry equals `v` | A whole list or map |
 | `t.has_key(k)` | There is an entry under key `k` | A list or map |
 | `t[k]`, then any of the first five rows | The entry under key `k` satisfies it | A list or map; the entry is a single value or a reference |
 

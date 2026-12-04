@@ -58,16 +58,11 @@ either.
   read. Each handle numbers its own changes, and its numbers rise. The
   numbers of two handles are unrelated: change 7 of a child and change 7 of
   its parent have nothing to do with each other.
-- **Handles.** All reading and writing goes through a handle. A handle is a
-  layer of the database: a root, or a child of another handle. A child is
-  either an overlay or a copy-on-write child, by a named mode. Any handle
-  can also be fixed, and is then read-only. Direct parent identities are
-  represented as a list: empty for the root and one entry for a child in the
-  first build. Inheriting multiple handles is deferred (CORE-144).
-- **Versions.** A view is what a read sees: a transaction, a query, or a
-  fixed handle. When a view starts it takes the change number of every layer
-  it reads, one for its own handle and one for each handle from there to the
-  root. That set of numbers is the view's version.
+- **Handles.** Each handle owns one local publication stream. A child has ordered direct
+  links with an overlay or copy-on-write mode on each link. The first link identifies
+  the owner. Fixed handles provide read-only access.
+- **Versions.** Each transaction, query or fixed handle captures an ordered
+  graph of local publications and their parent views. The graph is its version.
 - **Transactions.** Writes happen in a transaction on a handle. One
   transaction is open at a time on a handle. Several handles of one database
   can each have a transaction open at once.
@@ -226,40 +221,32 @@ either.
   commit, independently of every other handle. Numbers of different handles
   are unrelated and do not compare: change 7 of a child and change 7 of its
   parent have nothing to do with each other.
-- **CORE-131.** A view takes, when it starts, the change number of every
-  layer it reads: its own handle's, and that of each handle from there to the
-  root. That set, one number for each layer, is the view's version, and it
-  stays the same for as long as the view lasts. A transaction, a query and a
-  fixed handle are each a view.
-- **CORE-132.** Every change records its base: the change number of every
-  layer in its parent chain that its transaction read, the whole chain and
-  not the direct parent's alone. A change in a root has an empty base.
-- **CORE-133.** A handle fixed at one of its own changes reads its own layer
-  at that change and its parent chain at the base that change recorded. So
-  it sees what the handle showed just after that change. Fixed at the number
-  it had before its first change, a child reads its parent chain at the
-  version it was made at (CORE-65).
-- **CORE-134.** A read through a view looks for a property layer by layer,
-  from the view's handle towards the root. In each layer it takes the newest
-  write or removal at or before the version's number for that layer, and the
-  first layer that has one gives the answer: the value written, or no value
-  after a removal.
-- **CORE-135.** A version that a view takes never pairs a change with a state
-  of a parent earlier than the base that change recorded. A handle that is
-  not fixed and has no transaction open reports the version a view starting
-  at that call would take. A handle with a transaction open reports the
-  version that transaction took when it started (CORE-15). An overlay's
-  version holds, for its parent chain, the numbers its parent reads at when
-  the version is taken. A copy-on-write child's always holds, for its parent
-  chain, the numbers of the version the child was made at.
-- **CORE-136.** A merge is one new change in the parent's layer, under the
-  parent's next change number. No change number of the child's appears in
-  the parent.
-- **CORE-137.** A version gives its pairs, each a handle's UUID and a change
-  number, in order from the view's handle to the root. Two versions are
-  equal exactly when their pairs are. In a record a version is written as
-  those pairs (CORE-64), so reading it needs no knowledge of which handle is
-  whose child.
+- **CORE-131.** Each transaction, query and fixed handle retains its full rooted
+  graph of captured subviews. A node identifies one local publication and its ordered
+  parent edges. Equivalent subviews share a node. A handle can occur at several
+  revisions, or at the same revision with different ancestry.
+- **CORE-132.** Each published change records the exact graph observed at its
+  transaction start. Each merge records both its destination base and source graph.
+- **CORE-133.** Opening an integer fixes the receiver at its local publication
+  and restores the ancestry it observed. Before its first change, a child reads its
+  parents' creation captures. Opening a full version restores its exact graph.
+- **CORE-134.** A receiver-local write or tombstone wins. For an inherited
+  property slot, consider each source's latest eligible write across all captured
+  occurrences. Discard causally superseded writes as a set. Among surviving writes,
+  choose the earliest admitting occurrence in depth-first link order. A winning
+  tombstone gives absence. Keyed enumeration and query matching use the same rule.
+- **CORE-135.** Transactions pin the starting graph. Fresh live captures follow
+  each overlay link and reuse the full creation capture on each COW link.
+  Published history bounds apply independently to each occurrence.
+- **CORE-136.** A merge publishes one change on the selected direct parent. A
+  multi-link child requires an explicit destination. The destination base defines
+  visibility before the merge. Normal merges observe the source graph for causal
+  ordering. Converted legacy merges retain it as a replay dependency only.
+- **CORE-137.** Equality and hashing use the canonical TAUT capture graph.
+  Nodes appear once in depth-first link-order postorder. Links carry a mode and
+  an earlier target index. The last node is the root. `layers()` derives
+  first-encounter precedence. `ancestor(id)` or a direct-link ID path selects
+  a subview. Ambiguous IDs report candidate paths and changes.
 - **CORE-138.** A change is named by its handle's UUID and its number in
   that handle's layer. The history calls (CORE-30) give changes so named.
 
@@ -269,8 +256,10 @@ either.
 - **CORE-24.** A database has exactly one root handle. The first call that
   asks a new database for its root names it. Asking for a root by any other
   name is refused with a key error.
-- **CORE-21.** A handle gives a child handle in a named mode, and lists its
-  children: its direct children, in the order they were made. Creating a
+- **CORE-21.** A handle creates a child with ordered parent links. Only the
+  first parent owns and lists it, in creation order. Creation checks prospective
+  live structural bindings and reports `migration_conflict` before recording an
+  incompatible birth. A busy admission lease identifies the unit in `WriterBusy`. Creating a
   child through a parent with an open transaction is refused with
   `StateError(StateFault::transaction_open)`, in either child mode, before
   drawing UUIDs, starting a journal attempt, creating provider resources or
@@ -286,15 +275,10 @@ either.
   (CORE-28). A handle has its own UUID; the root handle may use the logical
   database UUID. Each handle's direct ancestry is a list of parent handle
   UUIDs fixed when it is created. The root has no parents. A child has
-  exactly one parent in the first build, in the same logical database; the
-  list representation reserves multiple-parent handle inheritance as a
-  deferred feature. No handle may name itself as a parent or participate
-  in an indirect ancestry cycle. Creation and replay validate these rules
-  before exposing the handle. A multi-parent list is reported as unsupported
-  by the first build, never truncated to its first entry. Parent identities
-  are not file UUIDs and do not specify a captured version; CORE-131/132
-  separately record the change read from every ancestor. This rule is
-  separate from multiple inheritance between concepts (CORE-80 onwards).
+  one or more distinct parents in semantic order, all in the same logical
+  database. Each direct edge has an immutable mode. Creation and replay check
+  parent membership, order and acyclicity before exposing the handle. CORE-131
+  and CORE-132 record each occurrence's complete capture.
 - **CORE-145.** A handle state being rebuilt is not available for a new
   current-state read or transaction until rebuilding has established its
   final handle-local change and published a complete state. The backend
@@ -337,15 +321,18 @@ either.
   reads now, whether the child wrote it or only reads it through from its
   parent. So a copy-on-write child's older view of a named property replaces
   a later value in the parent.
-- **CORE-101.** A merge skips each selected property whose value the parent
-  already has. If none differs, the merge makes no change and returns the
+- **CORE-101.** A merge skips a selected effect when its final value and
+  effective map placement agree with the receiver. A stable map binding copies
+  the selected source's durable position and repeat recipe when applicable.
+  If no effect differs, the merge makes no change and returns the
   number of the parent's latest change.
 - **CORE-102.** A merge of everything selects every property the child itself
-  has written and every instance it has created. A merge leaves the child
+  has written, including map moves with equal values, and every instance it has
+  created. A merge leaves the child
   unchanged.
 - **CORE-103.** A merge carries removals: a selected property with no value
   in the child and a value in the parent is removed in the parent. The
-  parent's history keeps the old value.
+  parent's history keeps the old value and map placement in the old capture.
 - **CORE-104.** A merge creates in the parent each instance the parent cannot
   see and needs in order to read what was merged: the instance that owns a
   merged value, its concept, that concept's property definitions, and any
@@ -508,8 +495,8 @@ either.
 - **CORE-55.** Two stored values are equal only if both type and content
   match. So an integer of any size is not a number even when it fits 64
   bits, a boolean is not a number, and a null and a null reference differ.
-  This is the equality that decides, at commit, whether a write changed
-  anything. A value whose content does not agree with its type, or whose
+  This decides whether the typed value changed at commit. Map placement is
+  compared independently. A value whose content does not agree with its type, or whose
   type is unknown, cannot be made.
 - **CORE-51.** An integer key has one form whatever its size.
 - **CORE-52.** A float key of negative zero is the key zero. NaN is not a key.
@@ -517,6 +504,11 @@ either.
   integers by value whatever their size, then floats, then text by code
   point. The keys of a property are listed in that order and include only the
   entries that have a value in the state read.
+  Ordered map entries are a separate projection over the same tagged keys
+  and winning slots. Positions compare positive 64-bit ranks and then the UUID
+  bytes of the allocating handle. An ordinary insertion or move appends in
+  its captured layer view. Concurrent independent layers compose according to
+  this comparison and the existing visibility precedence.
 - **CORE-56.** A key tells a caller which kind it is and gives its content. A
   position and an integer of any size are one kind. An integer key that does
   not fit 64 bits is given as an integer of any size.
@@ -595,11 +587,27 @@ either.
   versions and observed dependencies to the issuing runtime and handle.
   A scan reports explicit completion and eligibility. A cancelled or blocking
   scan cannot authorize publication.
+  Python migration proposals default to `require_repair`, which blocks
+  publication when an affected stored value fails the proposed validator.
+  The deprecated `retain_existing` policy requires an explicit selection and
+  can retain unchanged invalid values under the existing retention rules.
+  New assignments must pass validation and required conversions must succeed
+  under either policy.
 - **CORE-151.** A detached migration invocation presents distinct old and
   target records with the same logical record and concept identities. Its
   old record is immutable. Synchronous runner and report callbacks can read
   but must be refused at supported mutation entry points before changing
   provider or transaction state. A runner can edit the detached target.
+- **CORE-152.** An ordinary direct schema commit must refuse a property
+  binding that introduces an incompatible live fallback between a
+  receiver and an ancestor reachable through overlay links, including through
+  secondary and transitive parents. Check the effective
+  bindings for each affected concept, including derived concepts, even if
+  a slot has no value or the concept has no migration head. The definition
+  identity, name, type, shape, collection types and reference target must
+  agree. A copy-on-write link stops live fallback beyond that link. Refuse
+  with `migration_conflict` before publication and identify the receiver,
+  live ancestry path, concept, property and both bindings.
 - **CORE-90.** Creating an instance is refused with a value error if the
   concept given is not a concept. A name that is not empty is stored as the
   instance's `name` property under the checks of any write, so it is refused
@@ -658,26 +666,24 @@ either.
 - **CORE-64.** Each record carries:
   - a root handle was made: the handle's UUID, its name and its empty
     direct-parent UUID list (CORE-144);
-  - a child handle was made: the direct-parent handle UUID list, the mode,
-    the child's UUID and the version of its parent when the child was made.
-    The list has one entry in the first build;
+  - child creation records the child UUID and each ordered link's parent UUID,
+    mode and complete birth capture;
   - a handle was closed: the handle;
   - a transaction began: the handle, and the version the transaction reads
     at;
   - an instance was created: the instance and its concept;
-  - a value was written: the instance, the property, the key and the value;
+  - a value was written: the instance, the property, the key and the value,
+    with a raw incarnation for every live keyed slot and any authored map
+    placement and repeat provenance;
   - a value was removed: the instance, the property and the key;
   - a store property was written: the property, the key and the value;
   - a merge: the handle it copies from, the handle it copies to, the
     version of the child that was copied, and the version of the parent that
     the merge reads at.
 
-  A version is written as pairs of handle UUID and change number, one for
-  each layer from the handle to the root (CORE-137). The pairs of a begin
-  record's version for the parent chain are the base of the change the
-  transaction commits (CORE-132). A merge has no begin record: the base of
-  its change is the pairs, for the parent's own parent chain, of the parent's
-  version in the merge record.
+  Transaction and merge bases use the canonical capture graph of CORE-137.
+  The merge carries both endpoints. Its optional converter-only marker suppresses
+  source ordering evidence from merged historical journals.
 - **CORE-67.** The record that makes a handle holds the handle's UUID, and
   every later record names the handle by it.
 - **CORE-61.** A commit carries its change number, if it has one (CORE-65),
@@ -686,7 +692,9 @@ either.
   belongs to the layer of the handle that the unit's first record names; for
   a merge, whose first record names two, that is the handle it copies to
   (CORE-136). Replaying the records gives the same database, including the
-  same order in which instances were created.
+  same instance creation order and captured map order. Commit bodies carry
+  resolved schema activation sequences, including activation-owned recipes.
+  Map state, counters and schema become visible in the same publication.
 - **CORE-65.** Making a root, making a child and closing a handle take no
   change number. Each is recorded as a unit of its own, whose commit says
   where it falls among the numbered changes of its handle. For a child, that
@@ -700,11 +708,14 @@ either.
 - **CORE-68.** A write's record is made when the call is made. A call that is
   refused adds no record, and neither does a read. Where a transaction's
   records write one entry more than once, the last is its write. The records
-  of a transaction that is rolled back are never applied.
+  of a transaction that is rolled back are never applied. Accepted ordinary
+  calls record their raw keyed tuple at call time. Generated bootstrap, merge
+  and conversion writes record the resolved effect tuple.
 - **CORE-78.** A transaction whose commit finds that nothing changed ends as
   a rollback: it takes no change number, and a replay applies none of its
   records. Its commit call still returns, with the number the handle already
   had (CORE-11).
+  A same-value map move is a change, including a terminal delete and reinsert.
 - **CORE-74.** Each recorded unit, which is a transaction, a merge or a call
   of CORE-65, has a UUID of its own, given when it starts. Whatever stores
   the records names the unit by that UUID. A retry is a new unit and uses a
@@ -739,12 +750,14 @@ either.
 - **CORE-62.** The encoding is the same on every machine and has a version.
   The version is named here and kept once beside the records by whatever
   stores them. It is not in each record.
+  Application encoding 2 carries map placement. An earlier alpha encoding
+  is refused on warm open and before journal replay.
 - **CORE-63.** Records hold values as the model defines them. Nothing derived
   for a storage structure, such as an encoded key, is in a record. A record
   names an instance, a handle and a transaction by UUID, never by a number
   that exists only while a database is open. It names a property by the
-  property's name beside the owning instance's UUID, and carries no UUID for
-  a property.
+  property's name beside the owning instance's UUID. A map activation proof
+  additionally names its effective definition and supplying schema coordinates.
 - **CORE-69.** Bytes that are not a record or a commit are refused with the
   shared error of gyldan-base, with the reason that describes the bytes:
   they end early (`cut_short`); they are of a kind or a version that is not
@@ -789,7 +802,7 @@ struct TransactionOutcome {
 
 class Version {                         // CORE-131, CORE-137
 public:
-    explicit Version(std::vector<LayerChange> layers);      // from the view's handle to the root
+    explicit Version(const taut::CaptureGraph& graph);
     const std::vector<LayerChange>& layers() const noexcept;
     friend bool operator==(const Version&, const Version&);
 };
@@ -948,7 +961,7 @@ public:
 class KeyError   : public std::out_of_range {};
 class ValueError : public std::invalid_argument {};
 class StateError : public std::logic_error {};
-class WriterBusy : public std::runtime_error {};
+class WriterBusy : public StateError { public: const Uuid& unit() const; };
 class CommitOutcomeUnknown : public std::runtime_error {
 public:
     Uuid handle_uuid() const noexcept;                    // CORE-140
@@ -1032,7 +1045,7 @@ has no rule.
   encoded twice gives the same bytes; every malformed form refused, each by
   its reason (CORE-69); the bytes of a fixed set of records checked against
   vectors kept here.
-- Versions: equality by pairs, and the pairs read back in order (CORE-137).
+- Versions: equality by graph, with canonical binary and text round trips (CORE-137).
 - Conditions: every node and leaf read back as it was made; a look at one
   entry with no key refused.
 
@@ -1117,7 +1130,7 @@ The conformance suite covers at least:
 - Handle ancestry: root with an empty parent list, including root UUID equal
   to logical database UUID; child and grandchild with one direct parent
   each; missing/foreign parents, self-parenting and indirect cycles refuse
-  before exposure. Multi-parent input is unsupported in the first build.
+  before exposure. Exercise mixed parent modes and ordered direct links.
   Record round trips preserve list shape without confusing it with the full
   ancestor version or concept inheritance (CORE-144).
 - Where rebuilding exists, a new current read or transaction during rebuild
@@ -1166,12 +1179,6 @@ Choices that need no further decision.
 Not in the first build. Each is an addition that can be made later without
 undoing what is built first.
 
-- **Inheriting several handles.** Direct ancestry is already list-shaped,
-  but the first build accepts one parent for a child. Parent precedence,
-  conflicting inherited values, capture of several ancestry paths, labels
-  and merge destinations need a later design. This does not defer existing
-  multiple inheritance between concepts, nor introduce cross-database
-  handle inheritance (CORE-144).
 - **Queries through an index.** See gyldan-engine. Nothing in this
   interface changes when they are added: a query returns the same instances
   with or without an index, with the same result metadata. Scan-based queries

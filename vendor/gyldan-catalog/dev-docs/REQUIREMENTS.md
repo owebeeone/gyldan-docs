@@ -156,11 +156,7 @@ root-journal filename selects from that catalogue; it does not avoid the scan.
   never two selectable databases. Discovery identifies this role from
   headers without replaying journal records.
 - **CAT-26.** Every file of one handle carries the same direct-parent list.
-  The root handle has an empty list. In the first build a child handle has
-  exactly one direct parent. The header representation is a list now;
-  inheritance from multiple parent handles is deferred. Conflicting lists,
-  repeated parent entries and a parent count unsupported by the first build
-  are reported by name, never resolved by choosing one file. Parent ancestry
+  The root handle has an empty list. A child has one or more distinct direct parents in semantic link order. Conflicting ordered lists and repeated parents are reported by name. Parent ancestry
   is established when the handle is created and does not change; reparenting
   is not an operation.
 
@@ -218,7 +214,7 @@ root-journal filename selects from that catalogue; it does not avoid the scan.
   - two files have the same file UUID;
   - files of one handle disagree about its direct-parent list;
   - a parent handle can be found only in another logical database;
-  - a parent list repeats a handle or has an unsupported count (CAT-26);
+  - a parent list repeats a handle (CAT-26);
   - a file's name does not match its header;
   - a file that is still written has a second name somewhere. A leftover
     temporary name of the same file is not a second name;
@@ -380,7 +376,7 @@ enum class ProblemKind {
     missing_parent_handle, duplicate_file_id, damaged_header, name_mismatch,
     second_name_on_written_file, unknown_kind, unknown_major, role_conflict,
     parent_list_conflict, foreign_parent_handle, repeated_parent,
-    unsupported_parent_count, parent_cycle,
+    parent_cycle,
 };
 struct Problem {                         // every file and name the problem concerns
     ProblemKind kind;
@@ -496,9 +492,7 @@ All on a folder in memory, and a selection again on disk.
 - A root whose handle UUID equals its logical database UUID, with an empty
   parent list, is accepted. Also accept a distinct root-handle UUID. A child
   with one direct parent reports that parent consistently from every file.
-  The wire representation round-trips a list; a multiple-parent list is
-  reported as unsupported first-build inheritance rather than interpreted
-  as file references or a scalar parent.
+  The wire representation round-trips all direct parents in the supplied order.
 - Self-parenting, an indirect cycle, a missing parent, a parent found only
   under another logical database, repeated entries and disagreeing parent
   lists are each reported. A file UUID equal to a proposed parent UUID does
@@ -552,7 +546,7 @@ Choices that need no further decision.
 - **Headers describe handle ancestry.** They carry logical database, file
   and owning-handle UUIDs and the direct-parent handle list. This is not a
   graph of files or segment object references. Root parents are empty;
-  first-build child parents are a one-entry list.
+  child parents are a nonempty ordered list.
 - **A missing child not represented by any header** is not the catalogue's
   to infer. Gyldan-shared notices it from the parent's committed child-creation
   record (SHR-64). An unreferenced file is not a generic catalogue orphan.
@@ -587,10 +581,6 @@ undoing what is built first.
 - **A database spanning folder namespaces.** Database entries are selected
   from one folder (CAT-63); ordinary filesystem link resolution does not create
   a catalog-managed multi-folder feature.
-- **Inheritance from multiple parent handles.** The common header already
-  stores a list, but the first build supports one parent per child. Parent
-  precedence, multiple-parent merge semantics and their model API are not
-  prescribed by the list encoding. Reparenting is not authorized.
 
 ## Relationship boundary
 

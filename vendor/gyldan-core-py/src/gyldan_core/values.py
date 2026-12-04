@@ -23,6 +23,7 @@ def _validate_tree_layout(bplus_node_size: int, radix_node_size: int) -> None:
 
 class PropertyType(Enum):
     STRING = "string"
+    BYTES = "bytes"
     NUMBER = "number"
     BIGINT = "bigint"
     BOOLEAN = "boolean"
@@ -162,6 +163,7 @@ class PropertyValue:
         value, kind = self.value, self.property_type
         valid = (
             (kind is PropertyType.STRING and type(value) is str)
+            or (kind is PropertyType.BYTES and type(value) is bytes)
             or (
                 kind is PropertyType.NUMBER
                 and (
@@ -208,20 +210,6 @@ class LayerChange:
         _uuid(self.handle_uuid)
         if type(self.change_number) is not int or self.change_number < 0:
             raise NotAcceptable("invalid_change")
-
-
-@dataclass(frozen=True)
-class Version:
-    layers: tuple[LayerChange, ...]
-
-    def __post_init__(self):
-        if (
-            type(self.layers) is not tuple
-            or not self.layers
-            or any(not isinstance(x, LayerChange) for x in self.layers)
-            or len({x.handle_uuid for x in self.layers}) != len(self.layers)
-        ):
-            raise NotAcceptable("invalid_version")
 
 
 @dataclass(frozen=True)

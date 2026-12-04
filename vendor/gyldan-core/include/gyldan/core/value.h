@@ -8,13 +8,14 @@
 #include <type_traits>
 #include <exception>
 #include <variant>
+#include "gyldan/base/bytes.h"
 #include "gyldan/core/traits.h"
 #include "gyldan/core/types.h"
 
 namespace gyldan::core {
 using base::Uuid;
 using bigint::BigInt;
-enum class ValueKind { text, integer, real, bigint, boolean, null, reference };
+enum class ValueKind { text, integer, real, bigint, boolean, null, reference, bytes };
 
 namespace detail {
 struct Null {
@@ -55,6 +56,10 @@ template <class Traits = FoundationTraits> class BasicValue {
     using Reference = std::optional<Identity>;
 
     static BasicValue string(Text value) {
+        return BasicValue(std::move(value));
+    }
+
+    static BasicValue bytes(base::Bytes value) {
         return BasicValue(std::move(value));
     }
 
@@ -102,6 +107,8 @@ template <class Traits = FoundationTraits> class BasicValue {
                     return ValueKind::boolean;
                 } else if constexpr (std::is_same_v<T, detail::Null>) {
                     return ValueKind::null;
+                } else if constexpr (std::is_same_v<T, base::Bytes>) {
+                    return ValueKind::bytes;
                 } else {
                     return ValueKind::reference;
                 }
@@ -130,12 +137,19 @@ template <class Traits = FoundationTraits> class BasicValue {
         case ValueKind::reference: {
             return PropertyType::concept_instance;
         }
+        case ValueKind::bytes: {
+            return PropertyType::bytes;
+        }
         }
         std::terminate();
     }
 
     bool is_string() const noexcept {
         return kind() == ValueKind::text;
+    }
+
+    bool is_bytes() const noexcept {
+        return kind() == ValueKind::bytes;
     }
 
     bool is_integer() const noexcept {
@@ -170,6 +184,10 @@ template <class Traits = FoundationTraits> class BasicValue {
         return get<Text>();
     }
 
+    const base::Bytes &as_bytes() const {
+        return get<base::Bytes>();
+    }
+
     Integer as_integer() const {
         return get<Integer>();
     }
@@ -194,7 +212,8 @@ template <class Traits = FoundationTraits> class BasicValue {
 
   private:
     using Payload =
-        std::variant<Text, Integer, detail::Real, BigInteger, bool, detail::Null, Reference>;
+        std::variant<Text, Integer, detail::Real, BigInteger, bool, detail::Null, Reference,
+                     base::Bytes>;
 
     template <class T> explicit BasicValue(T value) : payload_(std::move(value)) {}
 

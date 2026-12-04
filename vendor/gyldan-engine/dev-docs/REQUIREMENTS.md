@@ -103,6 +103,9 @@ own changes. A **view** and its **version** are defined in ENG-131.
   body. There is no second way to change the store.
 - **ENG-21.** Applying the same records to the same starting state gives the
   same bytes in the store. It depends on nothing but the records.
+  Replaying a map publication applies recorded incarnations, placements,
+  repeat provenance and activation rows. Replay derives high-water from the
+  prior receiving root and effective records and does not run a converter.
 - **ENG-22.** Building may pass what it already found to applying, as hints
   that save work. Applying checks each hint and is correct without any.
 - **ENG-23.** A write that would change nothing is found at commit, after its
@@ -113,25 +116,28 @@ own changes. A **view** and its **version** are defined in ENG-131.
 - **ENG-24.** A transaction that changes nothing publishes nothing. It takes
   no change number, and its commit returns the change number its handle's
   layer already had (CORE-11, CORE-78).
-- **ENG-25.** A write changes nothing exactly when the slot's last value in
+- **ENG-25.** An ordinary write is a no-op when the slot's last value in
   the transaction equals, in type and content (CORE-55), the value the handle
   read for that slot when the transaction started, or when the slot has no
   value at both moments. An integer and a float of equal value differ, so
   writing one over the other is a change; writing a value and then the old
   value back is not. A transaction that created an instance has changed
-  something, whatever it wrote. The same rule holds for store properties.
+  something, whatever it wrote. Store properties use value equality. A map
+  slot also compares effective placement. Net insertion followed by removal
+  of an initially absent slot publishes no placement.
 - **ENG-26.** A transaction that changes nothing leaves no committed record
   in the journal. What it began there is ended as a rollback.
 - **ENG-27.** An open transaction holds only what it changed: for each slot
-  it wrote, the last value written or a mark that the value was removed, and
+  it wrote, the last value and its keyed placement metadata or a mark that the value was removed, and
   the instances it created. It holds no copy of anything it only read.
 - **ENG-28.** The records the engine makes name an instance and a handle by
   UUID and a property by its name, with the UUID of the instance that owns
-  it (CORE-63, CORE-67). A record holds no UUID for a property, so a write
-  looks none up. No number the engine keeps for its own use, such as the
+  it (CORE-63, CORE-67). An ordinary write identifies its storage property
+  by name. No number the engine keeps for its own use, such as the
   number it gives a name or a UUID it holds once (ENG-43) or an instance's
   place in the creation order, is in a record. A handle's label identifies
-  nothing in a record.
+  nothing in a record. Keyed incarnations, map placement, repeat recipes and
+  binding-occurrence proof describe the logical publication and are recorded.
 
 ### The order of a commit
 
@@ -225,6 +231,31 @@ own changes. A **view** and its **version** are defined in ENG-131.
   layer it is looking in, the newest entry at or before the version's number
   for that layer (ENG-131). Nothing in a history is overwritten or taken
   away: every committed value of every slot is kept for good.
+  A live keyed slot includes its raw incarnation and any authored position
+  and recipe. A value update retaining the incarnation preserves that pair,
+  including under a list binding. If a map write adopts a late list entry whose
+  effective position is its raw incarnation, it carries that same position
+  and absent recipe. Tombstones and unkeyed slots carry no placement. Versioned
+  activation rows resolve positions without writing slots in another handle.
+  Published slot effects reserve their ranks before any activation scope
+  allocates, including effects that are shadowed in that scope. The publisher
+  keeps a per-collection high-water rank in the same versioned model root.
+  An order-only update of an inherited keyed schema link continues its
+  preceding binding coordinate even when the update makes its raw value
+  local. The predecessor's position remains applicable only while its full
+  binding and raw incarnation agree with the current capture.
+  When lower schema changes would replace or lose an effective position in
+  a continuing map, the publisher records the exact position and recipe of
+  each surviving incarnation in that scope. The replacement header covers
+  the complete winning population. The commit fits the recovery decoder's
+  limits before it becomes durable. A selected view uses a header's rows
+  only if it covers the header's capture. Bounded lookup of earlier
+  evidence still requires the same binding and winning incarnation.
+  Replay compares incoming rank claims with the exact preceding view's live
+  keys and positions before applying the publication. It resolves each
+  affected map winner against the prospective publication using the recorded
+  activations. A missing required owner-scope activation or an affected key
+  without an applicable position refuses replay before installation.
 - **ENG-41.** Slots are found through an ordered table keyed by instance,
   property and key, so that every entry of one keyed property, and every
   property of one instance, are neighbours.
@@ -272,9 +303,9 @@ own changes. A **view** and its **version** are defined in ENG-131.
   change still finds the old value. A child's removal hides its parent's
   value from the child and leaves the parent as it was. Removing a slot that
   has no value, as the handle sees it, is refused with a key error.
-- **ENG-48.** A read resolves one slot. It reads that slot's history, in the
-  handle's layer and then in each parent's until it finds an entry (CORE-134),
-  and touches the history of no other property. The engine assembles no record
+- **ENG-48.** A read resolves one slot across the captured occurrences that
+  admit it. It applies the causal winner rule (CORE-134) to visible values
+  and tombstones and touches the history of no other property. The engine assembles no record
   of an instance's properties. The engine may keep a read index: what reads
   of published state found, held privately by the process so that a later
   read need not ask the store again. The index is filled only from published
@@ -296,26 +327,19 @@ own changes. A **view** and its **version** are defined in ENG-131.
   and the first changing root caller transaction takes 2. A new child has
   local number 0, inherits the built-ins, runs no own bootstrap, and takes 1
   for its first changing transaction. No-op commits consume no number.
-- **ENG-131.** A **view** takes, when it starts, the change number of every
-  layer it reads: one for its handle and one for each parent up to the root.
-  That set of numbers is the view's **version**, as gyldan-core defines it
-  (CORE-131). A transaction, a listing or a query, and a fixed handle are
-  each a view. A view reads every layer at the number its version holds for
-  it, whatever is committed in any layer afterwards.
-- **ENG-132.** Every change records its base: the change number of every
-  layer in its parent chain that its transaction read. The base holds the
-  whole chain and not only the nearest parent, since in an overlay of an
-  overlay the state of the root that the child read can be newer than the
-  one its parent's last change was made over. A change of the root has an
-  empty base (CORE-132). The base is kept in the store with the change, and
-  is written in the change's records as pairs of handle UUID and change
-  number, the form gyldan-core gives every version in a record (CORE-64,
+- **ENG-131.** A **view** captures a graph of subviews with their local change
+  numbers, ordered ancestry and link modes. That graph is the view's
+  **version** (CORE-131). A transaction, a listing or query, and a fixed
+  handle each read at the cutoffs held by their captured occurrences.
+- **ENG-132.** A change records the captured ancestry its transaction read.
+  The base includes every reachable occurrence. Distinct cutoffs and
+  distinct captured ancestry for the same handle remain distinguishable.
+  A root change has empty captured ancestry (CORE-132). The store and the
+  logical records encode the base as the canonical capture graph (CORE-64,
   CORE-137).
-- **ENG-133.** A handle fixed at a change of its own layer reads each parent
-  at the number that change's base holds for it (ENG-132, CORE-133). So it
-  reads what its layer showed at that change, and not what its parents have
-  become. A child fixed at the number it had before its first change reads
-  its parents at the version it was made at, which is kept with the child.
+- **ENG-133.** A handle fixed at a change uses that change's recorded ancestry
+  (ENG-132, CORE-133). A child fixed before its first change uses the
+  creation capture recorded for that child.
 
 ### Checks
 
@@ -495,6 +519,8 @@ own changes. A **view** and its **version** are defined in ENG-131.
   the record that makes the root (CORE-77), so that a journal does not
   depend on what the code reading it would make. This ordinary bootstrap is
   root change 1; root creation itself is an unnumbered lifecycle operation.
+  Built-in map slots receive incarnations, placements and counters in the
+  deterministic bootstrap property sequence. Bootstrap keeps its history omission.
   The first root request returns only after bootstrap completes, with ready
   local change 1. A no-op commit leaves that number at 1, and the first
   changing caller commit takes 2. Children inherit the built-ins through
@@ -554,27 +580,25 @@ own changes. A **view** and its **version** are defined in ENG-131.
   of its directory; each handle has its own handle UUID. The root handle's
   UUID is permitted to equal the database UUID. This equality does not
   identify two copied directories as one runtime instance (CORE-28).
-- **ENG-88.** A handle's direct parents are represented as a list in runtime
-  state, stored handle metadata and core lifecycle records. A root has an
-  empty list; a child created by the first-build single-parent API has
-  exactly one entry, its direct parent's handle UUID. The list is distinct
-  from a captured `Version`, which names the full ancestry and its change
-  numbers, and from the multiple inheritance of concepts (ENG-100).
-  Every direct parent belongs to the same logical database. Self-parenting
-  and indirect ancestry cycles are refused before publication, and the
-  same validation applies when loading stored metadata or applying replay.
-  A list with several direct parents is outside the first build and is
-  refused with a named unsupported-feature reason; it is never silently
-  reduced to one parent. Multiple-parent handle inheritance, including its
-  read, query and merge precedence, remains deferred. Existing single-parent
-  operations and full-ancestor view capture retain their current semantics.
+- **ENG-88.** A root has no parents. A child has one or more distinct
+  ordered direct parents in the same database. Each link has a mode and
+  an exact creation capture. The first parent owns the birth record,
+  ordinal and public listing. COW links retain the complete creation
+  subview and overlay links select current captures. A full version
+  restores the ordered graph, including independently bounded occurrences
+  of the same handle. Creation and replay verify topology and bounds.
+  Point reads, keyed enumeration and queries use the latest eligible write
+  per source, causal dominance and first admitting occurrence. A merge
+  into a child’s direct parent requires an explicit destination when the
+  child has multiple parents. A current-format merge contributes both
+  source and destination observations to the causal frontier.
 
 ### Merge
 
 - **ENG-90.** A merge reads the child and the parent, each in one published
-  state, and writes to the parent, as one change (CORE-22), each selected
-  slot whose value as the child reads it differs from its value as the
-  parent reads it: the child's value, or a removal where the child has none
+  state, and writes selected effects to the parent as one change (CORE-22).
+  It compares value, presence and effective map placement and carries a
+  removal where the selected child slot is absent
   (CORE-100 to CORE-103). A merge of everything selects every slot the
   child's own unit holds and every instance it created; otherwise the
   selection is the slots named. The change takes the next change number of
@@ -600,6 +624,10 @@ own changes. A **view** and its **version** are defined in ENG-131.
   publishes nothing, gives the journal nothing and returns the change number
   the parent's layer already had. A second merge of everything, with nothing
   changed between, is such a merge.
+  A transformed merge compares authorized effects against the detached logical
+  receiver before attaching its private conversion. A published merge folds
+  local and imported placement intents into one sequence per collection and
+  reuses its longest compatible prefix. Fresh placements follow in sequence.
 - **ENG-95.** A merge is given to the parent's journal as a change of its own
   (CORE-66). Its first record is the merge record, which names the child,
   the parent and the version of the child the values were read at; it has no
@@ -609,6 +637,8 @@ own changes. A **view** and its **version** are defined in ENG-131.
   again (ENG-20). The record that creates an instance belongs to one layer,
   so one UUID can have such a record in each layer that holds the instance,
   and applying accepts that.
+  Replay applies finalized placements and activation-owned repeat identities
+  as recorded and uses the recorded source and publication dependencies.
 
 ### Concepts and inheritance
 
@@ -863,7 +893,7 @@ public:
                     Publish&& publish);     // this unit is the root's; makes it, under `handle` and with the built-ins, the first time
     template<class Publish>
     ChildMade create_child(const View& parent, const core::Uuid& child, core::HandleMode,
-                           Publish&& publish);                      // this unit is the parent's; records one direct parent (ENG-88)
+                           Publish&& publish);                      // the owner records ordered direct links (ENG-88)
     template<class Publish>
     Closing close(const View&, Publish&& publish);                  // closed, already_closed
 
@@ -962,13 +992,12 @@ in all of them while retaining readable stale views (ENG-32, ENG-38).
   number stability, and child local 0/first change 1. Replay must neither
   regenerate a builtin from the current manifest nor add a compatibility
   marker or duplicate bootstrap.
-- ENG-87 and ENG-88: round-trip a root with no direct parents and a child
-  with one, including a root whose handle UUID equals its database UUID.
-  A child's one direct parent remains distinct from a full captured version
-  containing several ancestors. Creation, metadata load and replay refuse
-  foreign-database parents, self-parenting, indirect cycles and unsupported
-  multiple-parent handles before publishing any state. Concept multiple
-  inheritance remains supported under its separate rules.
+- ENG-87 and ENG-88: round-trip empty root ancestry and ordered,
+  mixed-mode children. Verify owner-only listing, COW immutability,
+  divergent shared revisions, causal resolution, and explicit destination
+  selection. Refuse repeated or foreign parents, cycles and malformed
+  captures before publication.
+
 - ENG-33 and ENG-36: the mark and the identity each published state
   records, against a journal that records what it was asked.
 - ENG-24 to ENG-26: a transaction that writes the value already there, one
@@ -1112,10 +1141,6 @@ undoing what is built first.
   sealing/protection and power-loss qualification are later Shared/provider
   gates, not Memory completion criteria; Engine preserves their integration
   boundary without claiming a successful native seal on heap storage.
-- **Multiple-parent handle inheritance:** ENG-88. Direct parents have a list
-  representation now, but the first build supports only roots and children
-  with one direct parent. Multiple-parent read, query and merge precedence
-  need a later contract; concept multiple inheritance is separate.
 - **Migration publication and reads:** ENG-52. Detached assessment is covered
   by ENG-51 and ENG-51a. Live conversion and publication follow the
   [migration contract](../../dev-docs/MIGRATION_CONTRACT.md). A stored conversion
@@ -1181,8 +1206,11 @@ Decisions that go with them, to be made then:
    pending creations, with nearest-layer UUID deduplication. Merged new
    identities append to the parent's local sequence in relative child order.
    No global creation counter or preserved absolute cross-unit position is
-   required. An explicit query order uses the captured scalar sort keys
-   and UUID tie-breaker in CORE-122 and CORE-146.
+   required. An explicit query order uses captured scalar or typed list keys
+   and a UUID tie-breaker. Lists of numbers, big integers, strings or booleans
+   compare in index order using the corresponding scalar comparison. A
+   shorter equal prefix sorts first in ascending order. A list with no
+   entries or a NaN entry uses the term's missing-value placement.
 4. **Resolved: Engine enforces reference targets** (ENG-55, CORE-89). Accept
    the target concept and all its transitive descendants; refuse unrelated
    concepts by value error. This check belongs to Engine, including merge

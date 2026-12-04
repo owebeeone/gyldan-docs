@@ -7,8 +7,10 @@ AST; this module never selects or imports a reference storage provider.
 
 from dataclasses import dataclass, field
 from types import MappingProxyType
+from weakref import ReferenceType, ref
 
 from gyldan_core import (
+    ROOT_CONCEPT_ID, ROOT_PROPERTY_CONCEPT_ID,
     AllKeysEnum, ConceptBuilder, ConceptDescriptor, ConceptInstance, Condition,
     Handle, HandleEnum, LayerChange, NotAcceptable, NotAllowed, NotThere,
     PropertyDescriptor, PropertyKey, PropertyReading, PropertyType, PropertyValue,
@@ -28,6 +30,11 @@ def _value(value):
     return value.property_type.value, value.value
 
 
+def _order(order):
+    return tuple((term.property_name, term.descending, term.missing == "first")
+                 for term in _query_order(order))
+
+
 def _unvalue(value):
     if value is None:
         return None
@@ -43,12 +50,12 @@ def _key(key):
 def _version(value):
     if isinstance(value, Version):
         return value
-    return Version(tuple(LayerChange(identity, number) for identity, number in value))
+    return Version.from_bytes(value)
 
 
 def _version_input(value):
     if isinstance(value, Version):
-        return [(layer.handle_uuid, layer.change_number) for layer in value.layers]
+        return value.to_bytes()
     if type(value) is int:
         return value
     raise NotAcceptable("invalid_version")
@@ -96,6 +103,30 @@ def _descriptors(values, schema_version):
     })
 
 
+_CONCEPT_KEYS = {"identity", "name", "parents", "properties", "python_name"}
+_OPTIONAL_PROPERTY_KEYS = (
+    "default", "target_concept", "python_name", "shape", "element_type", "value_type", "validator",
+)
+_PROPERTY_KEYS = {"identity", "name", "type", "required", *_OPTIONAL_PROPERTY_KEYS}
+_SCALAR_TYPES = {"bigint", "boolean", "bytes", "number", "string"}
+
+
+def _reusable_schema(descriptors, version):
+    """Admission for private core_descriptors/core_version output, including future wire fields."""
+    if len(descriptors) != 1 or type(version) is not bytes or not version:
+        return False
+    concept = descriptors[0]
+    if (concept.keys() != _CONCEPT_KEYS or concept["parents"] or concept["python_name"] is not None
+            or len(concept["name"]) > 256 or len(concept["properties"]) > 8):
+        return False
+    for prop in concept["properties"]:
+        if (prop.keys() != _PROPERTY_KEYS or prop["type"] not in _SCALAR_TYPES
+                or len(prop["name"]) > 256 or type(prop["required"]) is not bool
+                or any(prop[key] is not None for key in _OPTIONAL_PROPERTY_KEYS)):
+            return False
+    return True
+
+
 def _query_view(value):
     return QueryView(
         _version(value["version"]),
@@ -123,7 +154,7 @@ def _condition(condition):
     kind = predicate.kind.value
     if kind == "exists":
         test = (kind,)
-    elif kind == "equals":
+    elif kind in ("equals", "substring"):
         test = kind, _value(predicate.values[0])
     elif kind == "one_of":
         test = kind, [_value(value) for value in predicate.values]
@@ -160,6 +191,8 @@ def _legacy_value(value):
         return PropertyValue(value, PropertyType.BOOLEAN)
     if type(value) is str:
         return PropertyValue(value, PropertyType.STRING)
+    if type(value) is bytes:
+        return PropertyValue(value, PropertyType.BYTES)
     if type(value) in (int, float):
         return PropertyValue(value, PropertyType.NUMBER)
     if isinstance(value, dict) and len(value) == 1:
@@ -182,16 +215,106 @@ def _legacy_output(value):
 @dataclass(frozen=True)
 class _NativePropertyReading(PropertyReading):
     _cache_token: tuple | None = field(default=None, repr=False, compare=False)
+    _fixed_read_receipt: tuple[ReferenceType, ReferenceType] | None = field(
+        default=None, init=False, repr=False, compare=False,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _FixedReadScope:
+    _owner: "CoreHandle"
+    _token: tuple
+
+    def check_open(self):
+        # The Python process check precedes the native connection mutex check.
+        # Fixed handles cannot be closed independently, and the connection
+        # marks storage closed before releasing any of its handle payloads.
+        self._owner._database._check()
+
+    def cached_reading(self, cached, instance_id, property_name):
+        if type(cached) is not _NativePropertyReading:
+            return None
+        receipt = cached._fixed_read_receipt
+        if (
+            receipt is None or receipt[0]() is not self._owner or receipt[1]() is not cached
+            or cached.database_identity is not self._owner._database._identity
+            or cached.instance_id != instance_id or cached.property_name != property_name
+            or cached.key.value is not None or cached.entries is not None
+            or cached.entry_order != "canonical" or cached._cache_token != self._token
+        ):
+            return None
+        self.check_open()
+        return cached
+
+
+@dataclass(frozen=True, slots=True)
+class _TypedCreatePlan:
+    owner: "CoreHandle"
+    token: object
+    concept_id: str
+    attempt: str
+    version: Version
+    descriptors: MappingProxyType
+
+    def stage(self, revision, encoded):
+        created = self.owner._core(
+            "create_typed_instance", self.token, revision,
+            [(name, key, _value(value)) for name, key, value in encoded],
+        )
+        if created is None:
+            return None
+        identity, written_revision = created
+        metadata = (
+            None if written_revision is None else QueryMetadata(
+                identity, self.concept_id, QueryView(self.version, self.attempt, written_revision),
+                self.version, self.descriptors, True,
+            )
+        )
+        return identity, metadata
 
 
 class CoreHandle(NativeHandle, Handle):
     """An owning Core Py handle with the existing scripting conveniences."""
+
+    _schema_entry = None
+
+    def _owns_immutable_schema(self, graph):
+        """Certify the exact converted graph for the typed facade's class cache."""
+        entry = self._schema_entry
+        return entry is not None and graph is entry[2]
+
+    def _captured_schema(self, row):
+        descriptors, version = row["descriptors"], row["schema_version"]
+        if (row["class_available"] and not row["staged_schema"] and not row["migration_aware"]
+                and row["transaction_uuid"] is None and row["pending_revision"] is None
+                and _reusable_schema(descriptors, version)):
+            entry = self._schema_entry
+            if entry is not None and version == entry[0] and descriptors == entry[1]:
+                return entry[2]
+            selected = _version(version)
+            graph = _descriptors(descriptors, selected)
+            if len(selected.layers) > 8:
+                return graph
+            # The native call gave us fresh private comparison inputs. Only the
+            # converted read-only graph escapes. Publish a complete entry at once.
+            self._schema_entry = version, descriptors, graph
+            return graph
+        return _descriptors(descriptors, version)
 
     def _core(self, operation, *arguments):
         self._database._check()
         return self._database._extension.core_call(
             self._database._capsule, self._capsule, operation, arguments, in_migration_callback(),
         )
+
+    def _begin_fixed_read_scope(self):
+        try:
+            token = self._core("begin_fixed_read_scope")
+        except NotAllowed as error:
+            if error.reason in ("storage_closed", "forked", "closed_handle"):
+                return None
+            raise
+        return None if token is None else _FixedReadScope(self, token)
 
     def _wrap(self, capsule):
         return CoreHandle(self._database, capsule)
@@ -202,6 +325,8 @@ class CoreHandle(NativeHandle, Handle):
             return self._core("get_version")
         if operation in ("begin", "commit", "rollback", "at"):
             return self._core(operation, *arguments)
+        if operation == "acknowledge_staging_failure":
+            return super()._call(operation, *arguments)
         if operation == "previous":
             result = self._core("previous_transaction", *arguments)
             return None if result is None else result[1]
@@ -363,10 +488,26 @@ class CoreHandle(NativeHandle, Handle):
         return NativeQueryCursor(self, self._core("instances_of", _uuid(concept_id)))
 
     def find(self, concept_id, condition, *, order=()):
-        terms = tuple((term.property_name, term.descending, term.missing == "first")
-                      for term in _query_order(order))
         return NativeQueryCursor(
-            self, self._core("find", _uuid(concept_id), _condition(condition), terms)
+            self, self._core("find", _uuid(concept_id), _condition(condition), _order(order))
+        )
+
+    def read_committed_page(self, concept_id, condition, *, order, fields, after=None,
+                            limit=50, descending_identity=False):
+        """Read a scalar page from an already-authorized fixed committed snapshot.
+
+        Returns rows as (record UUID, field values) pairs and next_after as
+        the last UUID when more rows remain. Catalogs with migration vocabulary
+        raise NotAllowed("committed_read_requires_serialization").
+        """
+        if type(limit) is not int or not 1 <= limit <= 50:
+            raise ValueError("committed read limit must be between 1 and 50")
+        if type(descending_identity) is not bool:
+            raise ValueError("descending_identity must be a bool")
+        return self._core(
+            "read_committed_page", _uuid(concept_id), _condition(condition), _order(order),
+            tuple(_text(name, nonempty=True) for name in fields),
+            None if after is None else _uuid(after), limit, descending_identity,
         )
 
     def _evaluate_graph(self, selection, params):
@@ -404,7 +545,8 @@ class CoreHandle(NativeHandle, Handle):
         )
 
     def describe_instance(self, instance_id):
-        return _metadata(self._core("describe_instance", _uuid(instance_id)))
+        row = self._core("describe_instance", _uuid(instance_id))
+        return _metadata(row, self._captured_schema(row))
 
     def schema(self, concept_id):
         # Native schema captures its version together with its descriptor graph.
@@ -413,23 +555,40 @@ class CoreHandle(NativeHandle, Handle):
             return _descriptors(result["descriptors"], result["version"])
         return _descriptors(result, self.get_version())
 
+    def _prepare_typed_create(self, concept_id, attempt):
+        captured = self._core("prepare_typed_create", concept_id, attempt)
+        if captured is None:
+            return None
+        token, version, descriptors = captured
+        if not _reusable_schema(descriptors, version):
+            return None
+        version = _version(version)
+        return _TypedCreatePlan(
+            self, token, concept_id, attempt, version, _descriptors(descriptors, version),
+        )
+
     def reading(self, instance_id, property_name, key=None, *, cached=None,
-                entries=False, committed=False):
-        if type(entries) is not bool or type(committed) is not bool:
+                entries=False, entry_order="canonical", committed=False):
+        selector = QueryKey(key)
+        if (
+            type(entries) is not bool or type(committed) is not bool
+            or entry_order not in ("canonical", "insertion")
+            or (entry_order == "insertion" and (not entries or selector.value is not None))
+        ):
             raise NotAcceptable("invalid_read_options")
         _uuid(instance_id)
         _text(property_name)
-        selector = QueryKey(key)
         scope = self.database_identity()
         cache_token = None
         if isinstance(cached, _NativePropertyReading) and (
             cached.database_identity is scope and cached.instance_id == instance_id
             and cached.property_name == property_name and cached.key == selector
             and (cached.entries is not None) == entries
+            and cached.entry_order == entry_order
         ):
             cache_token = cached._cache_token
         result = self._core("reading", instance_id, property_name, selector.value,
-                            cache_token, entries, committed)
+                            cache_token, entries, committed, entry_order == "insertion")
         if result is None and cache_token is not None:
             return cached
         reference = result.get("reference")
@@ -438,20 +597,27 @@ class CoreHandle(NativeHandle, Handle):
         owner = result["metadata"]
         related = ([reference] if reference is not None else []) + [row for _, row in references]
         graph = None
-        if not any(row["staged_schema"] for row in [owner, *related]):
+        if not related:
+            graph = self._captured_schema(owner)
+        elif not any(row["staged_schema"] for row in [owner, *related]):
             graph_items = {
                 item["identity"]: item for row in [owner, *related] for item in row["descriptors"]
             }
             graph = _descriptors(graph_items.values(), owner["schema_version"])
         metadata = _metadata(owner, graph)
-        return _NativePropertyReading(
+        reading = _NativePropertyReading(
             scope, instance_id, property_name, selector, _unvalue(result["value"]),
             _property(result["definition"]), metadata.query_view, metadata,
             None if reference is None else _metadata(reference, graph),
             None if pairs is None else tuple((QueryKey(k), _unvalue(v)) for k, v in pairs),
             MappingProxyType({QueryKey(k): _metadata(v, graph) for k, v in references}),
+            entry_order,
             result["token"],
         )
+        if result.get("fixed_read") is True:
+            # Certify the produced object, even if its fields are copied.
+            object.__setattr__(reading, "_fixed_read_receipt", (ref(self), ref(reading)))
+        return reading
 
     def get_store_property(self, property_name):
         return self.get_keyed_property(property_name, None)
@@ -487,20 +653,65 @@ class CoreHandle(NativeHandle, Handle):
         visit(self)
         return iter(result)
 
-    def create_handle(self, mode, *, parents=(), bplus_node_size=14, radix_node_size=32):
+    def create_handle(self, mode=None, *, links=None, parents=(), bplus_node_size=14, radix_node_size=32):
         reject_migration_reentry()
         _validate_tree_layout(bplus_node_size, radix_node_size)
-        if not isinstance(mode, HandleEnum):
-            raise NotAcceptable("invalid_mode")
-        if not isinstance(parents, (tuple, list)) or any(not isinstance(p, CoreHandle) for p in parents):
+        if links is None:
+            if not isinstance(mode, HandleEnum):
+                raise NotAcceptable("invalid_mode")
+            if not isinstance(parents, (tuple, list)):
+                raise NotAcceptable("invalid_parents")
+            links = [(parent, mode) for parent in (self, *parents)]
+        elif mode is not None or parents:
             raise NotAcceptable("invalid_parents")
-        for parent in parents:
-            if parent.database_identity() is not self.database_identity():
-                raise NotAcceptable("foreign_parent")
-        return self._wrap(self._core(
-            "create_handle", mode.value, [p._capsule for p in parents],
-            bplus_node_size, radix_node_size,
-        ))
+        if not isinstance(links, (tuple, list)) or not links:
+            raise NotAcceptable("invalid_parents")
+        requested = []
+        ids = set()
+        for link in links:
+            if not isinstance(link, (tuple, list)) or len(link) != 2:
+                raise NotAcceptable("invalid_parents")
+            parent, link_mode = link
+            if not isinstance(parent, CoreHandle):
+                raise NotAcceptable("invalid_parents")
+            if not isinstance(link_mode, HandleEnum):
+                raise NotAcceptable("invalid_mode")
+            capsule = self._parent(parent)
+            identity = parent.get_id()
+            if not requested and identity != self.get_id():
+                raise NotAcceptable("invalid_parent_owner")
+            if identity in ids:
+                raise NotAcceptable("duplicate_parent")
+            if parent.is_fixed():
+                raise NotAllowed("fixed")
+            ids.add(identity)
+            requested.append((capsule, link_mode.value))
+        return self._wrap(self._core("create_handle", requested, bplus_node_size, radix_node_size))
+
+    def audit_structure(self, scope=()):
+        """Check structural bindings across the selected committed receivers."""
+        if not isinstance(scope, (tuple, list)):
+            raise NotAcceptable("invalid_audit_scope")
+        return self._core("audit_structure", tuple(_uuid(handle) for handle in scope))
+
+    def branches(self):
+        return self.get_version().branches()
+
+    def ancestor(self, id=None, *, path=None):
+        if (id is None) == (path is None):
+            raise NotAcceptable("invalid_branch_selector")
+        if path is not None:
+            if not isinstance(path, (tuple, list)):
+                raise NotAcceptable("invalid_branch_selector")
+            return self._wrap(self._core("ancestor", tuple(_uuid(value) for value in path)))
+        source = self if self.is_fixed() else self.snapshot()
+        selected = _uuid(id)
+        try:
+            return self._wrap(source._core("ancestor", selected))
+        except NotThere as error:
+            if error.reason == "ambiguous_branch":
+                source.get_version().ancestor(selected)  # Supplies the candidate paths and changes.
+            raise
 
     def _parent(self, parent):
         if parent is None:
@@ -520,32 +731,37 @@ class CoreHandle(NativeHandle, Handle):
             selection = [_property_key(key) for key in keys]
         else:
             raise NotAcceptable("invalid_selection")
-        return self._core("merge_to_parent", selection, self._parent(parent))
+        destination = self._parent(parent)
+        parents = self.get_parent_ids()
+        if parent is None and len(parents) > 1:
+            raise NotAcceptable("merge_parent_required")
+        if parent is not None and parent.get_id() not in parents:
+            raise NotAcceptable("not_direct_parent")
+        return self._core("merge_to_parent", selection, destination)
 
-    def history(self, instance_id, *, layer_uuid=None):
-        return tuple(_change(row[0]) for row in self._history(instance_id, layer_uuid))
+    def history(self, instance_id, *, layer_uuid=None, path=None):
+        return tuple(_change(row[0]) for row in self._history(instance_id, layer_uuid, path))
 
-    def _layer_call(self, operation, *arguments, layer_uuid=None):
-        selected = None if layer_uuid is None else _uuid(layer_uuid)
-        try:
-            return self._core(operation, *arguments, selected)
-        except NotThere as error:
-            if selected is not None and error.reason == "unknown_change":
-                raise NotThere("layer") from error
-            raise
+    def _layer_call(self, operation, *arguments, layer_uuid=None, path=None):
+        if layer_uuid is None and path is None:
+            return self._core(operation, *arguments, None)
+        source = self.ancestor(layer_uuid, path=path)
+        return source._core(operation, *arguments, None)
 
-    def _history(self, instance_id, layer_uuid=None):
-        rows = self._layer_call("history", _uuid(instance_id), layer_uuid=layer_uuid)
-        return sorted(rows, key=lambda row: row[0][1])
+    def _history(self, instance_id, layer_uuid=None, path=None):
+        return self._layer_call("history", _uuid(instance_id), layer_uuid=layer_uuid, path=path)
 
-    def last_change_number(self, instance_id, *, layer_uuid=None):
-        rows = self.history(instance_id, layer_uuid=layer_uuid)
-        if not rows:
-            raise NotThere("change")
-        return rows[-1]
+    def last_change_number(self, instance_id, *, layer_uuid=None, path=None):
+        rows = self.history(instance_id, layer_uuid=layer_uuid, path=path)
+        if rows:
+            return rows[-1]
+        if instance_id in (ROOT_CONCEPT_ID, ROOT_PROPERTY_CONCEPT_ID):
+            source = self if layer_uuid is None and path is None else self.ancestor(layer_uuid, path=path)
+            return LayerChange(source.get_id(), 0)
+        raise NotThere("change")
 
-    def previous(self, instance_id, *, layer_uuid=None):
-        rows = self._history(instance_id, layer_uuid)
+    def previous(self, instance_id, *, layer_uuid=None, path=None):
+        rows = self._history(instance_id, layer_uuid, path)
         if len(rows) < 2:
             return None
         return self._history_instance(instance_id, rows[-2])
@@ -569,16 +785,16 @@ class CoreHandle(NativeHandle, Handle):
         rows = self._core("created_instances", (change.handle_uuid, change.change_number))
         return tuple(sorted(rows))
 
-    def last_property_change(self, property, *, layer_uuid=None):
-        row = self._layer_call("last_property_change", _property_key(property), layer_uuid=layer_uuid)
+    def last_property_change(self, property, *, layer_uuid=None, path=None):
+        row = self._layer_call("last_property_change", _property_key(property), layer_uuid=layer_uuid, path=path)
         return _change(row)
 
-    def iterator_for(self, properties, *, layer_uuid=None):
+    def iterator_for(self, properties, *, layer_uuid=None, path=None):
         if not isinstance(properties, (set, frozenset)):
             raise NotAcceptable("invalid_selection")
         return iter(tuple(self._wrap(capsule) for capsule in self._layer_call(
             "iterator_for", [_property_key(prop) for prop in properties],
-            layer_uuid=layer_uuid,
+            layer_uuid=layer_uuid, path=path,
         )))
 
 
@@ -601,7 +817,6 @@ class NativeInstance(ConceptInstance):
 
     def get_concept_name(self):
         identity = self.get_concept_id()
-        from gyldan_core import ROOT_CONCEPT_ID
         if identity == ROOT_CONCEPT_ID:
             return self.get_property("name").value
         return self._handle._core("concept_name", identity)
@@ -711,6 +926,14 @@ class NativeInstance(ConceptInstance):
         _text(property_name)
         self._handle._core("set", self._identity, property_name, _key(property_instance_id), _value(value))
 
+    def move_map_entry_to_end(self, property_name, key, value):
+        self._writable()
+        _text(property_name)
+        key = _key(key)
+        if key is None:
+            raise NotAcceptable("no_entry_key")
+        self._handle._core("move_map_entry", self._identity, property_name, key, _value(value))
+
     def remove_property(self, property_name):
         self._writable()
         _text(property_name)
@@ -772,15 +995,32 @@ class NativeQueryCursor(QueryCursor):
         self._handle._database._check()
         return self._iterate_rows()
 
-    def _iterate_rows(self):
+    def _iter_fixed(self, proof):
+        if type(proof) is not _FixedReadScope or proof._owner is not self._handle:
+            return iter(self)
+        proof.check_open()
+        return self._iterate_rows(share_metadata=True)
+
+    def _iterate_rows(self, *, share_metadata=False):
         index = 0
+        common = None
         while index < len(self._rows) or not self._finished:
             if index == len(self._rows):
-                row = self._handle._core("cursor_next", self._capsule)
+                cursor = (self._capsule, common is not None) if share_metadata else (self._capsule,)
+                row = self._handle._core("cursor_next", *cursor)
                 if row is None:
                     self._finished = True
                     return
-                metadata = _metadata(row)
+                if isinstance(row, tuple):
+                    identity, concept, available, migration_aware = row
+                    metadata = QueryMetadata(
+                        identity, concept, common.query_view, common.class_schema_view,
+                        common.descriptors, available, migration_aware,
+                    )
+                else:
+                    metadata = _metadata(row, self._handle._captured_schema(row))
+                    if row.get("shared_capture"):
+                        common = metadata
                 instance = NativeInstance(
                     self._handle, metadata.instance_id, concept_id=metadata.concept_id,
                 )

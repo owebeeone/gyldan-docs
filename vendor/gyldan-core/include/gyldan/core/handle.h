@@ -64,6 +64,9 @@ template <class Traits = ModelTraits> class HandleProvider {
     virtual handle_type fixed() const = 0;
     virtual handle_type snapshot(SnapshotState state) const = 0;
     virtual handle_type ancestor(const Uuid &handle) const = 0;
+    virtual handle_type ancestor(const std::vector<Uuid> &path) const = 0;
+    virtual handle_type create_handle(const std::vector<std::pair<handle_type, HandleMode>> &links,
+                                      base::TreeLayout layout) = 0;
     virtual handle_type create_handle(HandleMode mode, base::TreeLayout layout) = 0;
     virtual std::vector<handle_type> children() const = 0;
     virtual void close() = 0;
@@ -97,8 +100,15 @@ template <class Traits = ModelTraits> class HandleProvider {
     virtual PropertyReading reading(const Uuid &instance, std::string_view property) const = 0;
     virtual void set(const Uuid &instance, std::string_view property, const key_type &key,
                      const value_type &value) = 0;
+    virtual void move_map_entry(const Uuid &, std::string_view, const key_type &,
+                                const value_type &) {
+        throw StateError(StateFault::no_provider);
+    }
     virtual void remove(const Uuid &instance, std::string_view property, const key_type &key) = 0;
     virtual std::vector<key_type> keys(const Uuid &instance, std::string_view property) const = 0;
+    virtual std::vector<key_type> ordered_map_keys(const Uuid &, std::string_view) const {
+        throw StateError(StateFault::no_provider);
+    }
     virtual std::vector<PropertyDefinition>
     own_property_definitions(const Uuid &concept_id) const = 0;
     virtual std::vector<PropertyDefinition>
@@ -125,7 +135,11 @@ template <class Traits = ModelTraits> class HandleProvider {
     virtual std::optional<LayerChange> previous_transaction(ChangeNumber before) const = 0;
     virtual std::optional<LayerChange> next_transaction(ChangeNumber after) const = 0;
     virtual HistoryCursor instance_history(const Uuid &instance) const = 0;
+    virtual HistoryCursor instance_history(const Uuid &instance, const Uuid &layer) const = 0;
+    virtual HistoryCursor instance_history(const Uuid &instance, const std::vector<Uuid> &path) const = 0;
     virtual HistoryCursor property_history(const PropertyRef &property) const = 0;
+    virtual HistoryCursor property_history(const PropertyRef &property, const Uuid &layer) const = 0;
+    virtual HistoryCursor property_history(const PropertyRef &property, const std::vector<Uuid> &path) const = 0;
     virtual LayerChange last_change(const Uuid &instance) const = 0;
     virtual std::optional<LayerChange> change_before(const Uuid &instance,
                                                      const LayerChange &before) const = 0;
@@ -136,6 +150,9 @@ template <class Traits = ModelTraits> class HandleProvider {
     virtual std::vector<Uuid> created_instances(const LayerChange &change) const = 0;
     virtual ChangeNumber merge_to_parent(const std::vector<PropertyRef> &selection) = 0;
     virtual ChangeNumber merge_all_to_parent() = 0;
+    virtual ChangeNumber merge_to_parent(const std::vector<PropertyRef> &selection,
+                                         const handle_type &destination) = 0;
+    virtual ChangeNumber merge_all_to_parent(const handle_type &destination) = 0;
 
   private:
     friend struct detail::ReadCapture;
@@ -229,6 +246,19 @@ template <class Traits> class BasicHandle {
 
     handle_type ancestor(const Uuid &handle) const {
         return provider().ancestor(handle);
+    }
+
+    handle_type ancestor(const std::vector<Uuid> &path) const {
+        return provider().ancestor(path);
+    }
+
+    std::vector<Branch> branches() const {
+        return version().branches();
+    }
+
+    handle_type create_handle(const std::vector<std::pair<handle_type, HandleMode>> &links,
+                              base::TreeLayout layout = {}) {
+        return provider().create_handle(links, layout);
     }
 
     handle_type create_handle(HandleMode mode, base::TreeLayout layout = {}) {
@@ -333,6 +363,11 @@ template <class Traits> class BasicHandle {
         return provider().set(instance, property, key, value);
     }
 
+    void move_map_entry(const Uuid &instance, std::string_view property, const key_type &key,
+                        const value_type &value) {
+        provider().move_map_entry(instance, property, key, value);
+    }
+
     void remove(const Uuid &instance, std::string_view property,
                 const key_type &key = key_type::none()) {
         return provider().remove(instance, property, key);
@@ -340,6 +375,10 @@ template <class Traits> class BasicHandle {
 
     std::vector<key_type> keys(const Uuid &instance, std::string_view property) const {
         return provider().keys(instance, property);
+    }
+
+    std::vector<key_type> ordered_map_keys(const Uuid &instance, std::string_view property) const {
+        return provider().ordered_map_keys(instance, property);
     }
 
     std::vector<PropertyDefinition> own_property_definitions(const Uuid &concept_id) const {
@@ -389,8 +428,24 @@ template <class Traits> class BasicHandle {
         return provider().next_transaction(after);
     }
 
+    HistoryCursor instance_history(const Uuid &instance, const Uuid &layer) const {
+        return provider().instance_history(instance, layer);
+    }
+
+    HistoryCursor instance_history(const Uuid &instance, const std::vector<Uuid> &path) const {
+        return provider().instance_history(instance, path);
+    }
+
     HistoryCursor instance_history(const Uuid &instance) const {
         return provider().instance_history(instance);
+    }
+
+    HistoryCursor property_history(const PropertyRef &property, const Uuid &layer) const {
+        return provider().property_history(property, layer);
+    }
+
+    HistoryCursor property_history(const PropertyRef &property, const std::vector<Uuid> &path) const {
+        return provider().property_history(property, path);
     }
 
     HistoryCursor property_history(const PropertyRef &property) const {
@@ -420,6 +475,15 @@ template <class Traits> class BasicHandle {
 
     ChangeNumber merge_to_parent(const std::vector<PropertyRef> &selection) {
         return provider().merge_to_parent(selection);
+    }
+
+    ChangeNumber merge_to_parent(const std::vector<PropertyRef> &selection,
+                                 const handle_type &destination) {
+        return provider().merge_to_parent(selection, destination);
+    }
+
+    ChangeNumber merge_all_to_parent(const handle_type &destination) {
+        return provider().merge_all_to_parent(destination);
     }
 
     ChangeNumber merge_all_to_parent() {

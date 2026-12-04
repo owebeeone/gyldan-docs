@@ -16,7 +16,6 @@
 namespace gyldan::catalog {
 enum class HeaderArgumentFault {
     nil_identity,
-    invalid_parent_order,
     repeated_parent,
     unknown_kind,
     unsupported_major,
@@ -25,8 +24,7 @@ enum class HeaderArgumentFault {
     bad_extension,
     bad_length,
     kind_header_unaligned,
-    identity_mismatch,
-    unsupported_parent_count
+    identity_mismatch
 };
 enum class NameFault { empty, too_long, invalid_character, reserved_stem };
 enum class RegistryFault {

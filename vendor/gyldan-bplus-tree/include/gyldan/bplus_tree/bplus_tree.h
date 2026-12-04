@@ -1,7 +1,9 @@
 #pragma once
 #include <algorithm>
 #include <optional>
+#include <span>
 #include <tuple>
+#include <utility>
 #include <vector>
 #include <gyldan/bplus_tree/fixed_keys.h>
 #include <gyldan/bplus_tree/nodes.h>
@@ -391,25 +393,8 @@ class BPlusTree {
         Ref fence;
     };
 
-    static Split insert_node(Mutation &operation, TreeId owner, NodeRef at, std::uint64_t level,
-                             const Probe &probe, Ref key, Ref value) {
-        auto node = image(operation, at, owner, level);
-        if (level == 0) {
-            const auto index =
-                lower(operation, *node.descriptor, node.entries.size(), probe, false);
-            node.entries.insert(node.entries.begin() + static_cast<std::ptrdiff_t>(index),
-                                Entry{key, value});
-        } else {
-            const auto index = lower(operation, *node.descriptor, node.fences.size(), probe, true);
-            const auto child =
-                insert_node(operation, owner, node.children[index], level - 1, probe, key, value);
-            if (!child.right.is_null()) {
-                node.children.insert(node.children.begin() + static_cast<std::ptrdiff_t>(index + 1),
-                                     child.right);
-                node.fences.insert(node.fences.begin() + static_cast<std::ptrdiff_t>(index),
-                                   child.fence);
-            }
-        }
+    static Split finish_insert(Mutation &operation, TreeId owner, Image &node) {
+        const auto level = node.descriptor->level.value();
         if (node.count() <= capacity(*node.descriptor)) {
             write(operation, node);
             return {node.ref, {}, {}};
@@ -767,6 +752,41 @@ class BPlusTree {
     = delete;
 
   private:
+    static Root finish_new_entry(Mutation &operation, TreeId owner, const Root &root,
+                                 Image &leaf, detail::Buffer<PathEntry> &ancestors,
+                                 std::size_t index, Entry entry, std::uint64_t count) {
+        operation.touch(owner);
+        if (root.is_empty()) {
+            auto first = create(operation, owner, 0);
+            first.entries.push_back(entry);
+            write(operation, first);
+            return Root(first.ref, Height::of(1), EntryCount::of(count));
+        }
+        leaf.entries.insert(leaf.entries.begin() + static_cast<std::ptrdiff_t>(index), entry);
+        auto split = finish_insert(operation, owner, leaf);
+        for (auto step = ancestors.rbegin(); step != ancestors.rend(); ++step) {
+            auto &node = step->node;
+            if (!split.right.is_null()) {
+                node.children.insert(node.children.begin() +
+                                         static_cast<std::ptrdiff_t>(step->child + 1),
+                                     split.right);
+                node.fences.insert(node.fences.begin() +
+                                       static_cast<std::ptrdiff_t>(step->child),
+                                   split.fence);
+            }
+            split = finish_insert(operation, owner, node);
+        }
+        if (split.right.is_null()) {
+            return Root(root.top_, root.height_, EntryCount::of(count));
+        }
+        auto top = create(operation, owner, base::NumberAccess::raw(root.height_));
+        top.children = {split.left, split.right};
+        top.fences = {split.fence};
+        write(operation, top);
+        return Root(top.ref, Height::of(base::NumberAccess::raw(root.height_) + 1),
+                    EntryCount::of(count));
+    }
+
     template <class PrepareKey>
     static Inserted prepare_with(Mutation &operation, TreeId owner, const Root &root,
                                  const Probe &probe, PrepareKey &&new_key, const Value &value) {
@@ -775,10 +795,11 @@ class BPlusTree {
             Scope scoped(operation, owner);
             validate(scoped, root);
             Image leaf{{}, nullptr};
+            detail::Buffer<PathEntry> ancestors;
+            std::size_t index = 0;
             if (!root.is_empty()) {
-                static_cast<void>(path(operation, owner, root, probe, leaf));
-                const auto index =
-                    lower(operation, *leaf.descriptor, leaf.entries.size(), probe, false);
+                ancestors = path(operation, owner, root, probe, leaf);
+                index = lower(operation, *leaf.descriptor, leaf.entries.size(), probe, false);
                 if (index < leaf.entries.size() &&
                     KeyPolicy::order(operation, probe, leaf.entries[index].key) == 0) {
                     leaf.entries[index].value = B::capture(operation.storage(), value);
@@ -790,30 +811,90 @@ class BPlusTree {
             const auto count = detail::checked_add(base::NumberAccess::raw(root.count_), 1);
             const auto key = new_key();
             const auto held_value = B::capture(operation.storage(), value);
-            operation.touch(owner);
-            if (root.is_empty()) {
-                auto first = create(operation, owner, 0);
-                first.entries.push_back({key, held_value});
-                write(operation, first);
-                return {Root(first.ref, Height::of(1), EntryCount::of(1)), Insertion::inserted};
-            }
-            const auto split =
-                insert_node(operation, owner, root.top_, base::NumberAccess::raw(root.height_) - 1,
-                            probe, key, held_value);
-            if (split.right.is_null()) {
-                return {Root(root.top_, root.height_, EntryCount::of(count)), Insertion::inserted};
-            }
-            auto top = create(operation, owner, base::NumberAccess::raw(root.height_));
-            top.children = {split.left, split.right};
-            top.fences = {split.fence};
-            write(operation, top);
-            return {Root(top.ref, Height::of(base::NumberAccess::raw(root.height_) + 1),
-                         EntryCount::of(count)),
+            return {finish_new_entry(operation, owner, root, leaf, ancestors, index,
+                                     {key, held_value}, count),
                     Insertion::inserted};
         } catch (...) {
             operation.fail();
             throw;
         }
+    }
+
+    using SortedEntries = std::span<const std::pair<InsertKey, Value>>;
+
+    static std::pair<Root, std::size_t> prepare_sorted_prefix(Mutation &operation, TreeId owner,
+                                                              const Root &root,
+                                                              SortedEntries entries)
+        requires requires(const Probe &left, const Probe &right) {
+            KeyPolicy::order_probes(left, right);
+        }
+    {
+        Scope scoped(operation, owner);
+        validate(scoped, root);
+        Image leaf{{}, nullptr};
+        const auto first_probe = KeyPolicy::probe(operation, entries.front().first);
+        auto ancestors = path(operation, owner, root, first_probe, leaf);
+        auto index = lower(operation, *leaf.descriptor, leaf.entries.size(), first_probe, false);
+        const auto matches = [&](const Probe &key) {
+            return index < leaf.entries.size() &&
+                   KeyPolicy::order(operation, key, leaf.entries[index].key) == 0;
+        };
+        if (matches(first_probe)) {
+            leaf.entries[index].value = B::capture(operation.storage(), entries.front().second);
+            operation.touch(owner);
+            write(operation, leaf);
+            return {root, 1};
+        }
+
+        auto count = base::NumberAccess::raw(root.count_);
+        const auto limit = capacity(*leaf.descriptor);
+        const auto prepare_entry = [&](const auto &entry) {
+            count = detail::checked_add(count, 1);
+            return Entry{KeyPolicy::prepare(operation, entry.first),
+                         B::capture(operation.storage(), entry.second)};
+        };
+        if (leaf.entries.size() == limit) {
+            const auto entry = prepare_entry(entries.front());
+            return {finish_new_entry(operation, owner, root, leaf, ancestors, index, entry, count),
+                    1};
+        }
+
+        // The nearest ancestor with a right sibling defines the same exclusive
+        // boundary as a new descent. The next leaf's first key need not be its fence.
+        Ref upper;
+        for (auto step = ancestors.rbegin(); step != ancestors.rend(); ++step) {
+            if (step->child < step->node.fences.size()) {
+                upper = step->node.fences[step->child];
+                break;
+            }
+        }
+        auto prev_probe = first_probe;
+        std::size_t used = 0;
+        for (;;) {
+            leaf.entries.insert(leaf.entries.begin() + static_cast<std::ptrdiff_t>(index),
+                                prepare_entry(entries[used]));
+            ++index;
+            ++used;
+            if (used == entries.size() || leaf.entries.size() == limit) {
+                break;
+            }
+            const auto key = KeyPolicy::probe(operation, entries[used].first);
+            if (KeyPolicy::order_probes(prev_probe, key) >= 0 ||
+                (!upper.is_null() && KeyPolicy::order(operation, key, upper) >= 0)) {
+                break;
+            }
+            while (index < leaf.entries.size() &&
+                   KeyPolicy::order(operation, key, leaf.entries[index].key) > 0) {
+                ++index;
+            }
+            if (matches(key)) {
+                break;
+            }
+            prev_probe = key;
+        }
+        operation.touch(owner);
+        write(operation, leaf);
+        return {Root(root.top_, root.height_, EntryCount::of(count)), used};
     }
 
   public:
@@ -931,6 +1012,57 @@ class BPlusTree {
         std::move(operation).commit();
         root = prepared.root;
         return prepared.outcome;
+    }
+
+    // Group consecutive ascending inserts that fit in one leaf within an active
+    // caller-owned Mutation. Assignments and splits retain sequential semantics.
+    static Root prepare_sorted_batch(Mutation &operation, TreeId owner, const Root &root,
+                                     std::span<const std::pair<InsertKey, Value>> entries)
+        requires requires(const Probe &left, const Probe &right) {
+            KeyPolicy::order_probes(left, right);
+        }
+    {
+        if (entries.empty()) {
+            return root;
+        }
+        try {
+            auto next = root;
+            while (!entries.empty()) {
+                if (next.is_empty() || entries.size() == 1) {
+                    next = prepare_insert(operation, owner, next, entries.front().first,
+                                          entries.front().second)
+                               .root;
+                    entries = entries.subspan(1);
+                    continue;
+                }
+                const auto [staged, consumed] =
+                    prepare_sorted_prefix(operation, owner, next, entries);
+                next = staged;
+                entries = entries.subspan(consumed);
+            }
+            return next;
+        } catch (...) {
+            operation.fail();
+            throw;
+        }
+    }
+
+    // Group consecutive ascending key inserts that fit in one leaf.
+    // Assignments and splits retain sequential insert_or_assign semantics.
+    // All groups become visible together to the writer's subsequent operations.
+    static void insert_sorted(typename B::Writer &writer, TreeId owner, Root &root,
+                              std::span<const std::pair<InsertKey, Value>> entries)
+        requires requires(const Probe &left, const Probe &right) {
+            KeyPolicy::order_probes(left, right);
+        }
+    {
+        if (entries.empty()) {
+            return;
+        }
+        Mutation operation(writer);
+        const auto next = prepare_sorted_batch(operation, owner, root, entries);
+        std::move(operation).commit();
+        root = next;
     }
 
     static Erasure erase(typename B::Writer &writer, TreeId owner, Root &root, const Probe &key) {

@@ -34,8 +34,8 @@ the changed revisions, generated contracts and examples together.
 | [gyldan-log](https://github.com/owebeeone/gyldan-log) | 8 |
 | [gyldan-testing](https://github.com/owebeeone/gyldan-testing) | 8 |
 | [gyldan-cowar](https://github.com/owebeeone/gyldan-cowar) | 5 |
-| [gyldan-shared-py](https://github.com/owebeeone/gyldan-shared-py) | 28 |
-| [gyldan-core-py](https://github.com/owebeeone/gyldan-core-py) | 21 |
+| [gyldan-shared-py](https://github.com/owebeeone/gyldan-shared-py) | 29 |
+| [gyldan-core-py](https://github.com/owebeeone/gyldan-core-py) | 36 |
 | [gyldan-python](https://github.com/owebeeone/gyldan-python) | 20 |
 | [gyldan-test-py](https://github.com/owebeeone/gyldan-test-py) | 7 |
 | [gyldan-gci](https://github.com/owebeeone/gyldan-gci) | 5 |

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from .conditions import Condition
 from .query import SortTerm
+from .version import Version
 from .values import (
     AllKeysEnum,
     HandleEnum,
@@ -17,7 +18,6 @@ from .values import (
     PropertyValue,
     QueryKey,
     TransactionOutcome,
-    Version,
 )
 
 if TYPE_CHECKING:
@@ -95,6 +95,7 @@ class PropertyReading:
     reference: QueryMetadata | None = None
     entries: tuple[tuple[QueryKey, PropertyValue], ...] | None = None
     references: Mapping[QueryKey, QueryMetadata] | None = None
+    entry_order: str = "canonical"
 
 
 class ConceptBuilder(ABC):
@@ -160,6 +161,10 @@ class ConceptInstance(ABC):
         self, property_name: str, property_instance_id: Key, value: PropertyValue
     ) -> None: ...
     @abstractmethod
+    def move_map_entry_to_end(
+        self, property_name: str, key: Key, value: PropertyValue
+    ) -> None: ...
+    @abstractmethod
     def remove_property(self, property_name: str) -> None: ...
 
 
@@ -219,6 +224,7 @@ class Handle(ABC):
         *,
         cached: PropertyReading | None = None,
         entries: bool = False,
+        entry_order: str = "canonical",
         committed: bool = False,
     ) -> PropertyReading: ...
     @abstractmethod
@@ -262,20 +268,24 @@ class Handle(ABC):
     @abstractmethod
     def at(self, version: Version | int) -> "Handle": ...
     @abstractmethod
+    def ancestor(self, id: str | None = None, *, path: tuple[str, ...] | None = None) -> "Handle": ...
+    def branches(self):
+        return self.get_version().branches()
+    @abstractmethod
     def record_at(
         self, instance_id: str, version: Version | int
     ) -> ConceptInstance: ...
     @abstractmethod
     def previous(
-        self, instance_id: str, *, layer_uuid: str | None = None
+        self, instance_id: str, *, layer_uuid: str | None = None, path: tuple[str, ...] | None = None
     ) -> ConceptInstance | None: ...
     @abstractmethod
     def last_change_number(
-        self, instance_id: str, *, layer_uuid: str | None = None
+        self, instance_id: str, *, layer_uuid: str | None = None, path: tuple[str, ...] | None = None
     ) -> LayerChange: ...
     @abstractmethod
     def history(
-        self, instance_id: str, *, layer_uuid: str | None = None
+        self, instance_id: str, *, layer_uuid: str | None = None, path: tuple[str, ...] | None = None
     ) -> tuple[LayerChange, ...]: ...
     @abstractmethod
     def changed_properties(self, change: LayerChange) -> tuple[PropertyKey, ...]: ...
@@ -284,7 +294,7 @@ class Handle(ABC):
         """Instances created by one change, sorted, including any with no slot set."""
     @abstractmethod
     def last_property_change(
-        self, property: PropertyKey, *, layer_uuid: str | None = None
+        self, property: PropertyKey, *, layer_uuid: str | None = None, path: tuple[str, ...] | None = None
     ) -> LayerChange | None: ...
     @abstractmethod
     def get_parent_ids(self) -> tuple[str, ...]: ...
@@ -292,11 +302,12 @@ class Handle(ABC):
     def iterator(self) -> Iterator["Handle"]: ...
     @abstractmethod
     def iterator_for(
-        self, properties: set[PropertyKey], *, layer_uuid: str | None = None
+        self, properties: set[PropertyKey], *, layer_uuid: str | None = None, path: tuple[str, ...] | None = None
     ) -> Iterator["Handle"]: ...
     @abstractmethod
     def create_handle(
-        self, mode: HandleEnum, *, parents: tuple["Handle", ...] = (),
+        self, mode: HandleEnum | None = None, *, parents: tuple["Handle", ...] = (),
+        links: tuple[tuple["Handle", HandleEnum], ...] | None = None,
         bplus_node_size: int = 14, radix_node_size: int = 32,
     ) -> "Handle": ...
     @abstractmethod

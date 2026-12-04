@@ -5,6 +5,7 @@ script and CLI helpers. The C++ Engine owns validation, storage and history.
 """
 from contextlib import contextmanager
 
+from gyldan_core import StagingIOError, Version
 from gyldan_core.migrations import in_migration_callback, reject_migration_reentry
 
 
@@ -22,12 +23,12 @@ class NativeHandle:
 
     @property
     def version(self):
-        """Complete captured ancestry as (handle UUID, change number) pairs."""
-        return tuple(self._call("version"))
+        """Exact rooted capture, including link order and visibility boundaries."""
+        return Version.from_bytes(self._call("version"))
 
     @property
     def change(self):
-        return self.version[0][1]
+        return self.version.layers[0].change_number
 
     def at(self, change):
         """Read-only view at a committed, receiver-local change number."""
@@ -69,7 +70,15 @@ class NativeHandle:
                 error.add_note(f"rollback also failed: {cleanup}")
             raise
         else:
-            self.commit()
+            try:
+                self.commit()
+            except StagingIOError as error:
+                try:
+                    self._call("acknowledge_staging_failure", error.handle_uuid,
+                               error.transaction_uuid)
+                except BaseException as cleanup:
+                    error.add_note(f"rollback also failed: {cleanup}")
+                raise
 
     def concept_id(self, name):
         return self._call("find_concept", name)

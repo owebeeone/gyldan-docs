@@ -9,6 +9,7 @@ struct PropertyRef {
     Uuid instance;
     std::string property;
     Key key;
+    friend bool operator==(const PropertyRef &, const PropertyRef &) = default;
 };
 
 struct InitialProperty {

@@ -167,11 +167,11 @@ counterpart of [gyldan-core](../../gyldan-core/dev-docs/REQUIREMENTS.md).
   of the handle's own layer, and the number the handle already had when the
   transaction changed nothing. `merge` and `merge_to_parent` return a number
   of the parent's layer.
-- **PYC-34.** `get_version` returns the handle's version, a `Version`: one
-  pair of handle UUID, as text, and change number for each layer from the
-  handle to the root (CORE-131, CORE-137). With a transaction open it is the
-  version the transaction took when it started (CORE-135). A `Version`
-  compares and hashes by its pairs.
+- **PYC-34.** `get_version()` returns the receiver's complete capture. Its
+  immutable `Version` wraps the generated TAUT `CaptureGraph` and compares
+  and hashes by canonical bytes. `to_bytes()` and `to_text()` round-trip
+  through validating constructors. `layers` derives first-encounter
+  depth-first precedence. A transaction retains its starting capture.
 - **PYC-35.** `at` takes a `Version`, or an `int` that is a change number of
   the handle's own layer. Given the `int`, the handle is fixed at that change
   and reads its parents at the base the change recorded (CORE-133).
@@ -185,15 +185,14 @@ counterpart of [gyldan-core](../../gyldan-core/dev-docs/REQUIREMENTS.md).
 
 ### History and handles
 
-- **PYC-40.** Lineage is an ordered list of direct parent UUIDs. Roots have
-  no parents. Child creation takes the receiver first and then optional
-  additional parents, all from the same runtime database, without duplicates
-  or cycles. Resolution is first-parent-first over complete visible views;
-  tombstones mask later values. Multiple parents require an explicit direct
-  merge destination. Shared ancestor coordinates must be consistent because
-  `Version` represents each layer once; incompatible frozen bases are refused.
-  Depth-first handle iteration emits shared descendants once. A root may use
-  the logical database UUID as its UUID. This is separate from concept inheritance.
+- **PYC-40.** Children have ordered distinct same-database parent links. The
+  first parent owns the child and lists it in creation order. Each overlay link
+  tracks live captures and each COW link retains its full birth capture.
+  Receiver-local writes and tombstones take precedence. Inherited resolution
+  keeps the latest eligible write from each source, removes all causally
+  superseded candidates, and uses first-admitting link precedence to break ties.
+  Multi-link merge requires an explicit direct destination.
+
 - **PYC-26.** `previous` returns the instance as of the last earlier change
   that touched it in the selected layer, bound to that layer's handle fixed at
   that publication and its recorded ancestry, or `None` with fewer than two touches. `record_at` is the instance through the handle fixed as `at`
@@ -344,7 +343,8 @@ counterpart of [gyldan-core](../../gyldan-core/dev-docs/REQUIREMENTS.md).
 - **PYC-43.** The public contract now includes keyed enumeration/removal,
   own-definition enumeration, runtime database identity, handle state,
   captured read snapshots, complete schema/instance descriptions and combined
-  value/default/view/reference-metadata readings. The exact signatures are in
+  value/default/view/reference-metadata readings, including a distinct map
+  insertion-order selector, and atomic map placement upsert. The exact signatures are in
   [OBJECT_LAYER_API.md](OBJECT_LAYER_API.md) and the package ABCs. Providers
   implement these calls; object consumers never inspect provider-private state.
 - **PYC-44.** `gyldan_core.query` owns the one Python query algebra mirroring
@@ -360,7 +360,9 @@ counterpart of [gyldan-core](../../gyldan-core/dev-docs/REQUIREMENTS.md).
 - **PYC-46.** An idle handle configures an endpoint-scoped
   `MigrationRunner` or clears it with `None`. It accepts a normalized
   `MigrationProposal` and issues a `PreparedMigration` holding committed
-  read captures. `check_migrations(prepared, report)` assesses those
+  read captures. The proposal defaults to `ValidatorRetention.REQUIRE_REPAIR`.
+  The deprecated `ValidatorRetention.RETAIN_EXISTING` policy requires an
+  explicit selection. `check_migrations(prepared, report)` assesses those
   captures with immutable source and detached target views. Preparation
   and assessment create no transaction, model writes or journal records.
 - **PYC-47.** The provider delivers one `MigrationReportRow` per finding
@@ -407,6 +409,7 @@ class HandleId:
 
 class PropertyType(Enum):
     STRING = "string"
+    BYTES = "bytes"              # immutable binary data
     NUMBER = "number"            # a 64-bit integer or a float
     BIGINT = "bigint"            # an integer of any size
     BOOLEAN = "boolean"
@@ -437,7 +440,10 @@ class LayerChange:                        # PYC-36: one change, by its handle an
 
 @dataclass(frozen=True)
 class Version:                            # PYC-34
-    layers: tuple[LayerChange, ...]       # from the handle to the root
+    graph: CaptureGraph                  # owned export of the canonical graph
+    layers: tuple[LayerChange, ...]       # first-encounter precedence
+    def to_bytes(self) -> bytes: ...
+    def to_text(self) -> str: ...
 
 class TransactionStatus(Enum):            # PYC-37; spelling proposed
     COMMITTED = "committed"
@@ -459,7 +465,8 @@ ROOT_PROPERTY_NAME = "property"
 class NotThere(KeyError): ...             # something asked for is not there
 class NotAcceptable(ValueError): ...      # a value given is not acceptable
 class NotAllowed(RuntimeError): ...       # the call is not allowed in the present state
-class WriterBusy(RuntimeError): ...       # another writer holds the handle's lock
+class WriterBusy(RuntimeError):
+    unit: str                             # UUID of the contended unit
 class CommitOutcomeUnknown(OSError):      # failed session stays stale; recovery uses a fresh storage
     handle_uuid: str
     transaction_uuid: str
@@ -543,7 +550,7 @@ class Handle(ABC):
     def iterator_for(self, properties: set[PropertyKey], *, layer_uuid: str | None = None) -> Iterator[Self]: ...
 
     # Children
-    def create_handle(self, mode: HandleEnum, *, parents: tuple[Handle, ...] = ()) -> Self: ...
+    def create_handle(self, mode: HandleEnum | None = None, *, links: tuple[tuple[Handle, HandleEnum], ...] | None = None, parents: tuple[Handle, ...] = ()) -> Self: ...
     def merge(self, *, parent: Handle | None = None) -> int: ...            # a change number of the parent's layer (PYC-33)
     def merge_to_parent(self, keys: set[PropertyKey] | AllKeysEnum, *, parent: Handle | None = None) -> int: ...
 
@@ -559,6 +566,7 @@ The Python value of each property type (PYC-20):
 | Property type | A value written is | A read returns |
 | --- | --- | --- |
 | `STRING` | a `str` | a `str` |
+| `BYTES` | `bytes` | `bytes` |
 | `NUMBER` | an `int` that fits 64 bits signed, or a `float`; never a `bool` | an `int` or a `float`, as it was written |
 | `BIGINT` | an `int` of any size; never a `bool` | an `int` |
 | `BOOLEAN` | a `bool` | a `bool` |
@@ -617,7 +625,7 @@ are calls of gyldan-core's `Handle` unless marked.
   including keys and values that Python treats as equal (PYC-17).
 - The error classes: each is caught by the Python exception it extends
   (PYC-29).
-- `Version` and `LayerChange`: equality and hashing by their pairs (PYC-34).
+- `Version` and `LayerChange`: graph equality and hashing for versions, coordinate equality for layer changes (PYC-34).
 - Commit-outcome values and error identities: preserve all three statuses,
   optional handle-local change numbers and both UUIDs (PYC-29, PYC-37).
 - Separate opening tests for a folder-capable provider cover creation under
@@ -646,11 +654,11 @@ The conformance suite covers at least:
   resolving the outcome never rebinds or restores writability to the old
   objects. Explicit close is tested separately from entering stale state.
 - PYC-40, with provider lineage fixtures: an empty direct-parent list for a
-  root and one parent for a child;
+  root and one or more ordered links for a child;
   parent identity is in the same logical database, cycles are refused, and
   the root may share the database UUID. Preserve the distinction between
   direct parents and the complete ancestor `Version`; ordered precedence,
-  tombstones, explicit merge destination, incompatible ancestor versions and
+  tombstones, explicit merge destination, distinct shared ancestor captures and
   failure-atomic creation are covered by shared/provider tests.
 - PYC-41, with a folder provider: while a rebuild is paused, affected current
   reads, new transactions and fresh opens needing that state refuse with

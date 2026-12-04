@@ -69,11 +69,7 @@ struct CommonHeader {
 ```
 
 It is not a mapped layout. A decoder retains the original bounded parent
-list so duplicates/order/count problems can be reported. Relationship
-comparison uses its normalized set; a conflicting list is never silently
-chosen. Encoding requires a sorted, duplicate-free list. The pure codec can
-round-trip canonical multi-parent lists; creation policy refuses more than one
-parent in this first build. Nonnil raw UUIDs are wrapped only after checksum
+list. Relationship comparisons require matching identities in the same order. Encoding accepts distinct parents in semantic order. Nonnil raw UUIDs are wrapped only after checksum
 and ordered validation, never before those checks determine the first fault.
 
 ## Pure header codec
@@ -228,8 +224,7 @@ observed names and relevant header/kind details. Select the following kinds:
 damaged_header, unknown_kind, unknown_major, unknown_role, invalid_role,
 kind_metadata_damaged, kind_metadata_unsupported, missing_kind_reader,
 duplicate_file_id, missing_parent_handle, foreign_parent_handle,
-parent_list_conflict, repeated_parent, noncanonical_parent_order,
-unsupported_parent_count, self_parent, parent_cycle, missing_root_journal,
+parent_list_conflict, repeated_parent, self_parent, parent_cycle, missing_root_journal,
 role_conflict, role_owner_mismatch, coordinate_conflict, name_mismatch,
 invalid_database_stem, second_name_on_written_file. Problems report facts;
 they authorize no recovery/deletion. Supporting observations are retained.
@@ -422,7 +417,7 @@ conflicting or unknown ownership supplies no guessed list of removable files.
 NamingContext contains a DatabaseStem and an established HandleIdentity
 (database, unit, immutable direct-parent list). Before resource acquisition,
 create_file validates the common header against that identity, enforces the
-first-build zero/one-parent policy, validates the registry/role/coordinates,
+root/child parent requirements, validates the registry/role/coordinates,
 encodes the bounded header and derives its name. The caller supplies the same
 established identity/working-set coordinates to all creators of a handle/set;
 catalog has no hidden registry or lock that makes this globally atomic.
@@ -507,7 +502,7 @@ The exact exception reason sets are:
 
 | Exception | fault() result and cases |
 | --- | --- |
-| InvalidHeaderArgument | HeaderArgumentFault: nil_identity, invalid_parent_order, repeated_parent, unknown_kind, unsupported_major, bad_role, bad_coordinates, bad_extension, bad_length, kind_header_unaligned, identity_mismatch, unsupported_parent_count |
+| InvalidHeaderArgument | HeaderArgumentFault: nil_identity, repeated_parent, unknown_kind, unsupported_major, bad_role, bad_coordinates, bad_extension, bad_length, kind_header_unaligned, identity_mismatch |
 | InvalidName | NameFault: empty, too_long, invalid_character, reserved_stem |
 | RegistryError | RegistryFault: duplicate_registration, invalid_bounds, invalid_descriptor, empty_reader |
 | ReaderContractError | ReaderFault: missing_lifetime, missing_closed_checksum, checksum_for_written, inconsistent_status |
@@ -517,8 +512,6 @@ Each fault accessor is const noexcept. All exceptions derive from
 std::logic_error; provider exceptions are unrelated and remain unchanged.
 Descriptor-only add deliberately permits a missing reader; an accidentally
 empty callable passed to the callable overload raises empty_reader.
-The pure codec does not raise unsupported_parent_count for an otherwise
-canonical list; that creation-policy refusal belongs to create_file.
 
 ## Bounded streaming header probe
 

@@ -18,10 +18,12 @@ The shared implementation is `gyldan_core.query`. Construct a leaf with
 `Condition.leaf(name, Look.entry(key), Test.equals(value))`, or use the
 original `Condition.leaf(Look(name, kind, key), Test(...))` form.
 Look kinds are `SINGLE`, `ENTRY` and `ANY_ENTRY`; entry selectors require an
-actual key. Tests are `EXISTS`, `EQUAL`, `IN` and `RANGE`. Equality/membership
-carry an immutable `values` tuple; ranges carry optional `Bound(value,
-inclusive)` lower/upper bounds. Empty `all_of()` is true; empty `any_of()` is
-false. `&`, `|` and `~` construct immutable trees without a database read.
+actual key. Tests are `EXISTS`, `EQUAL`, `IN`, `RANGE` and `SUBSTRING`.
+Use `Test.substring(value)` with a single text or bytes value to match that
+same kind at a scalar or selected entry. Ranges carry optional
+`Bound(value, inclusive)` lower/upper bounds. Bytes compare lexicographically
+by unsigned byte value. Empty `all_of()` is true and empty `any_of()` is false.
+`&`, `|` and `~` construct immutable trees without a database read.
 Malformed shapes and cross-family range bounds are refused at construction.
 Evaluation belongs to the provider.
 

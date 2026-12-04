@@ -33,6 +33,21 @@ PyObject *model_text(const std::string &text) {
     return PyUnicode_DecodeUTF8(text.data(), static_cast<Py_ssize_t>(text.size()), "strict");
 }
 
+gyldan::base::Bytes model_bytes(PyObject *object) {
+    char *data = nullptr;
+    Py_ssize_t size = 0;
+    if (PyBytes_AsStringAndSize(object, &data, &size) < 0) {
+        throw PythonFailure{};
+    }
+    const auto *first = reinterpret_cast<const std::uint8_t *>(data);
+    return {first, first + size};
+}
+
+PyObject *model_bytes(gyldan::base::ByteView bytes) {
+    return PyBytes_FromStringAndSize(reinterpret_cast<const char *>(bytes.data()),
+                                     static_cast<Py_ssize_t>(bytes.size()));
+}
+
 c::Value model_value(PyObject *object) {
     if (object == Py_None) {
         return c::Value::null();
@@ -43,6 +58,9 @@ c::Value model_value(PyObject *object) {
     if (PyUnicode_Check(object)) {
         return c::Value::string(model_text(object));
     }
+    if (PyBytes_Check(object)) {
+        return c::Value::bytes(model_bytes(object));
+    }
     if (PyLong_Check(object)) {
         const auto number = PyLong_AsLongLong(object);
         if (PyErr_Occurred()) {
@@ -51,7 +69,7 @@ c::Value model_value(PyObject *object) {
         return c::Value::integer(c::NumericCodec::integer(number));
     }
     if (PyFloat_Check(object)) {
-        return c::Value::real(PyFloat_AS_DOUBLE(object));
+        return c::Value::real(PyFloat_AsDouble(object));
     }
     if (PyDict_Check(object) && PyDict_Size(object) == 1) {
         if (auto *ref = PyDict_GetItemString(object, "$ref")) {
@@ -71,6 +89,8 @@ PyObject *model_value(const c::Value &value) {
         return Py_NewRef(Py_None);
     case c::ValueKind::text:
         return model_text(value.as_string());
+    case c::ValueKind::bytes:
+        return model_bytes(value.as_bytes());
     case c::ValueKind::integer:
         return PyLong_FromLongLong(c::NumericCodec::to_external(value.as_integer()));
     case c::ValueKind::real:
@@ -102,7 +122,7 @@ c::Key model_key(PyObject *object) {
         return c::Key::integer(model_integer(object));
     }
     if (PyFloat_Check(object)) {
-        return c::Key::real(PyFloat_AS_DOUBLE(object));
+        return c::Key::real(PyFloat_AsDouble(object));
     }
     throw std::invalid_argument("unsupported property key");
 }
@@ -347,25 +367,13 @@ PyObject *model_call(PyObject *, PyObject *args) {
         const auto text = [&](Py_ssize_t index) { return model_text(item(index)); };
         const auto id = [&](Py_ssize_t index) { return c::Uuid::parse(text(index)); };
         const std::string_view op(operation);
-        if (op == "begin" || op == "commit" || op == "rollback" || op == "create" ||
-            op == "set" || op == "remove") {
+        if (op == "begin" || op == "commit" || op == "rollback" ||
+            op == "acknowledge_staging_failure" || op == "create" || op == "set" || op == "remove") {
             c::require_outside_migration_callback();
         }
         if (op == "version") {
             const auto view = model_run(*owner, [&] { return handle().version(); });
-            PyOwner result(PyList_New(0));
-            if (!result.get()) {
-                return nullptr;
-            }
-            for (const auto &layer : view.layers()) {
-                PyOwner row(Py_BuildValue(
-                    "(sK)", layer.handle.text().c_str(),
-                    static_cast<unsigned long long>(c::NumericCodec::to_external(layer.change))));
-                if (!row.get() || PyList_Append(result.get(), row.get()) < 0) {
-                    return nullptr;
-                }
-            }
-            return result.release();
+            return model_bytes(view.bytes());
         }
         if (op == "at") {
             const auto change = PyLong_AsUnsignedLongLong(item(0));
@@ -410,6 +418,32 @@ PyObject *model_call(PyObject *, PyObject *args) {
             if (op == "commit") {
                 return PyLong_FromUnsignedLongLong(change);
             }
+            Py_RETURN_NONE;
+        }
+        if (op == "acknowledge_staging_failure") {
+            const auto handle_id = id(0);
+            const auto attempt = id(1);
+            // Check and acknowledge under the same connection lock. An intervening
+            // rollback and begin must not let cleanup cancel a different attempt.
+            model_run(*owner, [&] {
+                auto &receiver = handle();
+                const auto info = receiver.transaction_info();
+                if (!info || !info->rollback_only || info->attempt != attempt ||
+                    info->base.layers().front().handle != handle_id) {
+                    return;
+                }
+                try {
+                    receiver.rollback();
+                } catch (const s::JournalError &error) {
+                    // Acknowledgement reports the original staging failure again.
+                    if (error.phase() != s::JournalErrorPhase::staging ||
+                        error.result().failure != s::JournalFailure::io ||
+                        !error.known_noncommit() || error.handle_uuid() != handle_id ||
+                        error.attempt_uuid() != attempt) {
+                        throw;
+                    }
+                }
+            });
             Py_RETURN_NONE;
         }
         if (op == "find_concept") {

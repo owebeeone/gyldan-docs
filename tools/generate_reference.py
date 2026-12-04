@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from functools import partial
 from pathlib import Path
 import re
 import sys
@@ -221,13 +222,21 @@ barriers. Keep the database open while using its model handles.
 def cli_reference(ref):
     repository, path = "gyldan-shared-py", "src/gyldan_shared/cli.py"
     tree = ast.parse(ref.text(repository, path))
+    builders = {"parser", "_nonnegative", "_decode_limit_argument", "_add_decode_limit_arguments",
+                "_pending_limit_argument", "_add_pending_limit_arguments"}
     functions = [node for node in tree.body if isinstance(node, ast.FunctionDef)
-                 and node.name in {"parser", "_nonnegative"}]
-    if {node.name for node in functions} != {"parser", "_nonnegative"}:
+                 and node.name in builders]
+    if {node.name for node in functions} != builders:
         raise ValueError("CLI parser shape changed; update the reference generator")
-    # Execute only the two parser-building definitions from verified source.
+    # Execute only the parser-building definitions from verified source.
     # Application imports/functions and native operations never execute here.
-    environment = {"argparse": argparse, "Path": Path, "__doc__": ast.get_docstring(tree)}
+    # Argument types are not called while building help text, so the
+    # provider's limit validators are replaced by stand-ins.
+    def unavailable(*_arguments):
+        raise RuntimeError("argument validation is not available while generating reference pages")
+    environment = {"argparse": argparse, "Path": Path, "partial": partial,
+                   "_validate_decode_limit": unavailable, "_validate_pending_limit": unavailable,
+                   "__doc__": ast.get_docstring(tree)}
     exec(compile(ast.Module(body=functions, type_ignores=[]), path, "exec"), environment)
     parser = environment["parser"]()
     sub = next(action for action in parser._actions if isinstance(action, argparse._SubParsersAction))

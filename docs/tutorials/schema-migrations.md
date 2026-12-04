@@ -6,13 +6,16 @@ stores the converter's Python source and class name in a Migration record
 linked to the exact old and new definitions.
 
 The three examples use the in-memory Reference provider and the Python
-`ObjectHandle` API. Use coordinated alpha builds of `gyldan-python`,
-`gyldan-core-py` and `gyldan-test-py`, including their declared dependencies.
-See [installation](../getting-started/installation.md#the-generated-object-interface)
-and [the migration API reference](../reference/migrations.md) for the qualified
-source revisions and proposal options. The same calls work with a supported
-native Shared `ObjectHandle`. If your conversion depends on other records
-or handles, start with [what to avoid](#what-to-avoid).
+`ObjectHandle` API. Build and install `gyldan-python`, `gyldan-core-py`,
+`gyldan-test-py` and their declared dependencies from a coordinated GyldanDB
+alpha workspace checkout where both Python layers default to `require_repair`.
+For native Shared, use a Shared build from the same checkout. The locked
+Phase 5 qualification used the earlier `retain_existing` default. Verify
+the default in the Python environment you plan to run this tutorial in.
+[Check the default before publishing](../reference/migrations.md#check-the-default-before-publishing)
+
+If your conversion depends on other records or handles, start with
+[what to avoid](#what-to-avoid).
 
 The [runnable version](../downloads/schema_migrations.py) contains this
 complete flow with its checks, for either provider:

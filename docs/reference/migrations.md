@@ -5,11 +5,18 @@ on an existing concept. Use a writable `gyldan.ObjectHandle` when publishing or
 materializing conversions. Prepare and assess on an idle handle before opening
 the publication transaction.
 
-This page covers the qualified GyldanDB alpha migrations on `main`. Use
-coordinated component revisions. The [generated Python reference](python.md)
-lists the same entry points with their signatures.
-[Qualified workspace and evidence](https://github.com/owebeeone/gyldan-wz/blob/main/dev-docs/IMPLEMENTATION_STATUS.md) ·
-[Python facade source](https://github.com/owebeeone/gyldan-python/blob/main/src/gyldan/migrations.py)
+This page describes the GyldanDB alpha migration API with the `require_repair`
+default. Build and install `gyldan-core-py` and `gyldan-python` from the same
+coordinated alpha workspace checkout that contains this default in both
+components. Use the provider and dependencies from that checkout. The
+[generated Python reference](python.md) lists the entry-point signatures.
+
+The locked workspace in the Phase 5 qualification used the earlier
+`retain_existing` default. An existing install built from those revisions
+needs an explicit `validator_policy="require_repair"` for strict approval.
+Check the active policy in the Python environment you plan to use before
+following an example that omits it.
+[Phase 5 qualification and evidence](https://github.com/owebeeone/gyldan-wz/blob/main/dev-docs/IMPLEMENTATION_STATUS.md#phase-5-acceptance)
 
 The examples on this page run in order, each continuing from the one before,
 on the in-memory Reference provider from `gyldan-test-py`. The same calls
@@ -36,8 +43,11 @@ discards that run's batch and preserves earlier pending work in the attempt.
 If the exception leaves a transaction context, the context rolls back that
 transaction. See [transactions and visibility](../concepts/transactions.md).
 
-A complete pass through the entry points: install, configure the runner,
-prepare and check on the idle handle, stage in a transaction, then convert.
+### Check the default before publishing
+
+This example checks the policies selected by the installed facade and Core Py
+when the caller omits the policy. It prepares on the idle handle and stops
+before assessment or publication if either component uses the earlier default.
 
 ```python
 from gyldan import ObjectHandle, concept, concept_property, instance_id
@@ -51,6 +61,7 @@ from gyldan.migrations import (
     run_migrations,
     stage_schema_change,
 )
+from gyldan_core.migrations import MigrationProposal, ValidatorRetention
 from gyldan_testing import MemoryStorage
 
 root = MemoryStorage().get_handle("root")
@@ -83,6 +94,14 @@ prepared = prepare_schema_change(handle, {
     "definition": ReadingInKelvin,
     "migrator": {"source": to_kelvin, "class_name": "ToKelvin"},
 })
+target = prepared.proposal
+typed = MigrationProposal(target.subject_concept, target.name, target.target_graph)
+if (
+    target.validator_policy is not ValidatorRetention.REQUIRE_REPAIR
+    or typed.validator_policy is not ValidatorRetention.REQUIRE_REPAIR
+):
+    raise RuntimeError("Use a coordinated alpha workspace with the require_repair default")
+
 report = check_migrations(prepared)           # on the idle handle
 assert report.complete and report.eligible
 

@@ -11,6 +11,10 @@ guide covers the application-facing contract and examples for this surface.
 | Subscribe to changes to a selection | Open `Catalog.open_changes`, pair it with a Core reader for the same resolved handle, and iterate `graph.watch_selection`. |
 | Refresh a custom projection after commits | Read the change handle directly and evaluate against `reader.at(change.version)` for the exact delivered view. |
 
+On macOS, change handles opened in a forked child use the periodic `interval`
+check. A new process started with spawn or exec can use filesystem
+notifications.
+
 A UI consumer needs a separate checkpoint for each verified authorization
 and visibility scope, database, handle, selection and parameter set. Keep
 the applied rows with the complete version. Replace the view on a fresh

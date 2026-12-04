@@ -107,7 +107,7 @@ are carried separately. Advanced callers can pass a typed
 | `definition` | A `@concept` declaration for the target definition of the existing concept. Use `@concept(name="ExistingName")` if the Python class has a different name. | Required |
 | `name` | Identifier stored with the migration. | `"migration"` |
 | `migrator` | A mapping with exactly `source` and `class_name`. Supply Python source text and the converter class it defines. Preparing this mapping requires a configured runner to capture the runtime manifest. | `None` |
-| `validator_policy` | Use `"retain_existing"` to permit an existing invalid value to remain under the retention rules, or `"require_repair"` to block publication until affected values pass. New assignments must satisfy the validator under either policy. | `"retain_existing"` |
+| `validator_policy` | `"require_repair"` blocks publication while affected stored values fail the proposed validator. Explicitly select the deprecated `"retain_existing"` option to keep an unchanged invalid value under the retention rules. New assignments must satisfy the validator and required conversions must succeed under either policy. | `"require_repair"` |
 | `depends_on` | UUIDs of committed Migration records required by this proposal. | Empty |
 | `input_definitions` | UUIDs of the source field definitions used by the converter. | Empty |
 | `output_definitions` | UUIDs of the target field definitions the converter is authorized to write. | Empty |
@@ -121,7 +121,7 @@ prepare and assess that typed proposal again. Use the resulting prepared object
 and its token when staging.
 
 A proposal without a converter changes the declared fields only. This one adds
-an optional field and asks for every affected value to pass before publication.
+an optional field. The default validator policy also applies to typed proposals.
 
 ```python
 @concept(name="Reading")
@@ -132,7 +132,6 @@ class CheckedReading:
 strict = prepare_schema_change(handle, {
     "name": "add_site",
     "definition": CheckedReading,
-    "validator_policy": "require_repair",
 })
 assert strict.proposal.name == "add_site"
 ```

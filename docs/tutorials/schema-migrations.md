@@ -182,9 +182,7 @@ with overlay.transaction():
     overlay.get(task_id).estimate_hours = -2
 
 proposal = {"name": "nonnegative_estimate", "definition": CheckedTask}
-strict = prepare_schema_change(
-    handle, {**proposal, "validator_policy": "require_repair"}
-)
+strict = prepare_schema_change(handle, proposal)
 blocked = check_migrations(strict)
 assert blocked.complete and not blocked.eligible and blocked.token is None
 
@@ -194,7 +192,9 @@ def collect(row):
     rows.append(row)
     return True
 
-retained = prepare_schema_change(handle, proposal)
+retained = prepare_schema_change(
+    handle, {**proposal, "validator_policy": "retain_existing"}
+)
 stopped = check_migrations(retained, report=lambda row: False)
 assert not stopped.complete and stopped.token is None
 
@@ -228,9 +228,10 @@ with handle.transaction():
 assert overlay.get(task_id).estimate_hours == 2
 ```
 
-The default `retain_existing` policy can preserve a previously stored invalid
-value. An explicit assignment still has to pass the new validator. Use
-`require_repair` when every affected record must pass before publication.
+The default `require_repair` policy blocks publication while affected stored
+values fail the new validator. The deprecated `retain_existing` option can
+preserve an unchanged invalid value when selected explicitly. New assignments
+must pass the new validator under either policy.
 
 ## What to avoid
 

@@ -136,9 +136,7 @@ def run(root):
         overlay.get(task_id).estimate_hours = -2
 
     proposal = {"name": "nonnegative_estimate", "definition": CheckedTask}
-    strict = prepare_schema_change(
-        handle, {**proposal, "validator_policy": "require_repair"}
-    )
+    strict = prepare_schema_change(handle, proposal)
     blocked = check_migrations(strict)
     assert blocked.complete and not blocked.eligible and blocked.token is None
 
@@ -148,7 +146,9 @@ def run(root):
         rows.append(row)
         return True
 
-    retained = prepare_schema_change(handle, proposal)
+    retained = prepare_schema_change(
+        handle, {**proposal, "validator_policy": "retain_existing"}
+    )
     stopped = check_migrations(retained, report=lambda row: False)
     assert not stopped.complete and stopped.token is None
 

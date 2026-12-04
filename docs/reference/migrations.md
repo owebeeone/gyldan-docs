@@ -296,11 +296,15 @@ print(reading.label)
   again. Rollback discards pending conversions. Publish each schema transition
   separately. A lazy record can then traverse the approved ordered chain in
   one conversion transaction.
-- An overlay uses its effective source values, including local overrides. A
-  conversion it commits writes its output locally. Those output fields
-  shadow later parent writes, while untouched fields retain normal inheritance.
-  A COW child keeps its captured birth ancestry and publishes its own local
-  changes. A later parent migration does not become authority for that child.
+- An assessment follows every direct or transitive live link to the publisher.
+  Each checked receiver is pinned at its exact graph version. Two occurrences
+  of a shared ancestor can supply different revisions. A COW link fixes its
+  complete captured subtree at birth.
+- A mixed receiver migrates values from the occurrences that supplied the
+  record, schema and inputs. A committed conversion writes its outputs on the
+  receiver. A fixed view taken before the change retains its captured schema
+  and values. Publication checks all affected live receivers, including those
+  linked through a secondary parent.
 - Merge is evaluated one direct parent at a time against its prospective
   schema, including eligible definitions staged by that hop. Where conversion
   is required, the receiver needs its own approved exact path and sufficient

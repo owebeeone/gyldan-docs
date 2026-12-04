@@ -6,10 +6,15 @@ Python wrapper or a filesystem segment address.
 
 The native scripting API opens the root with `database.get_handle("main")`.
 Existing child UUIDs can be selected through the underlying handle lookup.
-The native Core Py provider supports single-parent COW/overlay child handles
-and merges. ObjectHandle wraps compatible child handles as generated-object
-views. Multiple-parent native inheritance remains unsupported, and the CLI
-still does not expose child creation or merge commands.
+A child has an ordered list of direct parents. Its first parent owns its
+creation record and lists the child. Every link has its own visibility mode.
+
+```python
+from gyldan_core import HandleEnum
+
+branch = root.create_handle(links=[(root, HandleEnum.COW)])
+joined = root.create_handle(links=[(root, HandleEnum.OVERLAY), (branch, HandleEnum.COW)])
+```
 
 ## The two child modes
 
@@ -29,17 +34,44 @@ whose creation predates that author edit continues to see its captured parent
 state. The recorded ancestry determines the view, rather than comparing local
 change numbers from different handles.
 
+## Exact versions and projection
+
+A `Version` captures the local revision at every occurrence in the ordered
+ancestry graph. A shared ancestor can appear at different revisions, or with
+different captured ancestry at the same local revision. Save the full token
+to reopen that view exactly.
+
+```python
+from gyldan_core import Version
+
+token = joined.get_version().to_text()
+fixed = joined.at(Version.from_text(token))
+direct_root = fixed.ancestor(path=[root.get_id()])
+frozen_root = fixed.ancestor(path=[branch.get_id(), root.get_id()])
+```
+
+Use `branches()` to inspect the available paths. An ID alone selects an
+ancestor when every matching path reaches the same captured view. Ambiguous
+IDs raise `ambiguous_branch`, and missing paths raise `unknown_branch`.
+
+For a property, a write that observed another eligible write supersedes it.
+Unordered candidates are resolved in first-encounter depth-first link order.
+A deletion participates in the same rule as a value. Keyed enumeration,
+queries and effective property history apply the same visibility rule.
+Change numbers order publications within their own handle.
+
 ## Identity and presentation order
 
 Creation order is local to layers. The agreed combined presentation puts child
-committed identities first, then nearest ancestors, and pending identities last,
+committed identities first, then first-encounter ancestors in link order, and pending identities last,
 with each identity once. An override does not move the inherited identity.
 New identities brought into a parent by a merge append there in their source
 relative order. There is no implied globally shared creation counter.
 
 ## Merges are transactions
 
-Each merge validates one receiving parent's prospective schema and publishes
+Pass `parent=destination` when merging a child with several parents. A
+single-parent child can omit the destination. Each merge validates the receiving parent's prospective schema and publishes
 its effects as one change. In the qualified alpha migration API, a merge that
 needs conversion uses the receiving parent's approved path and a complete
 selection of its required inputs. An incompatible hop refuses atomically.

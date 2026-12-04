@@ -1,6 +1,6 @@
 # Upgrade a catalog's journals
 
-The bytes-capable alpha uses logical record encoding 3. Use the instructions
+The mixed-parent alpha uses logical record encoding 4. Use the instructions
 and journal upgrade tool from the target build.
 
 ## When open says an upgrade is required
@@ -48,11 +48,12 @@ with Catalog("./upgraded-data").open(name="library") as database:
         print(handle.get_id())
 ```
 
-| Source framing | Source records | Bytes-capable alpha |
+| Source framing | Source records | Mixed-parent alpha |
 | --- | --- | --- |
-| 1 | 1 | Convert to framing 1, records 3. |
-| 1 | 2 | Convert to framing 1, records 3. |
-| 1 | 3 | Open directly. A directory-wide upgrade also carries these journals into the destination. |
+| 1 | 1 | Convert to framing 1, records 4. |
+| 1 | 2 | Convert to framing 1, records 4. |
+| 1 | 3 | Convert to framing 1, records 4. |
+| 1 | 4 | Open directly. A directory-wide upgrade also carries these journals into the destination. |
 
 A journal upgrade carries recorded values and history to the new format. List
 positions are preserved. For old maps without recorded positions, the converter
@@ -61,6 +62,27 @@ handle ID order. New map writes follow the current insertion-order rules.
 
 With a current-format journal, an outdated segment file can usually be rebuilt
 by a normal writable open. See [recovery](recovery-and-backups.md#normal-reopening).
+
+## Historical views and merges
+
+An old single-parent version becomes a graph with one link at each step. Its
+handle IDs, change numbers and overlay or copy-on-write modes remain available.
+The converted journal keeps each merge's original source and destination.
+A converted merge supplies no source ordering evidence, so an ancestor write
+that the original reader masked stays masked in that fixed view. A new child
+over converted history observes the same rule for those merges. A merge you
+publish after conversion uses its source capture for ordering. It can change
+a subsequent live result while an earlier exact version still reads as before.
+
+Migration schema, binding and applied receipt records use v2 capture text.
+Their original topology, scan and assessment digests are preserved. To inspect
+existing live schema conflicts after rebuilding the segments, run the
+read-only structural audit. The report identifies its scope and the captures
+it could check. Missing receiver evidence makes that scope incomplete.
+
+```sh
+gyldan-shared --catalog ./upgraded-data --database library audit-structure
+```
 
 ## Choose the storage layout
 

@@ -8,8 +8,9 @@ revisions used for API signatures, bundled owner documents and the dependency
 map. Narrative pages explain those interfaces and cite qualification boundaries.
 The [Python migration guide](tutorials/schema-migrations.md) and
 [API reference](reference/migrations.md) cite their separate, later alpha
-checkpoint. The bundled snapshots for generated references retain their
-original provenance.
+checkpoint. The [bytes tutorial](tutorials/bytes-queries.md) uses a later
+bytes-capable native alpha build. The bundled snapshots for generated
+references retain their original provenance.
 
 ## Reading validation claims
 

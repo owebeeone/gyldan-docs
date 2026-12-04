@@ -23,6 +23,20 @@ rendered page/reference counts are emitted by `tools/check_site.py` on each buil
 
 ## Executed examples
 
+### 4 December 2026, bytes values and queries
+
+The [bytes tutorial](docs/tutorials/bytes-queries.md) ran block by block on
+Windows x64, CPython 3.13.5, with the installed bytes-capable native Shared
+and object-layer alpha packages. The example created a fresh NTFS catalog,
+verified rollback on a rejected byte length, and ran its queries after a
+read-only reopen. All eleven printed result rows matched the tutorial transcript.
+Separate CLI checks wrote and retrieved the documented Base64 tags `AP8=`
+and the empty string and read the resulting raw value through typed Python.
+
+`python tools/run_examples.py` passed all 11 entries in the same environment.
+The strict site build passed 16 documentation tests and verified 50 HTML pages,
+15,404 local references and the search index with the existing source bundle.
+
 ### 28 November 2026, runtime layout and recovery examples
 
 On WSL ext4 with GCC 14 and CPython 3.14.4, `python tools/run_examples.py`

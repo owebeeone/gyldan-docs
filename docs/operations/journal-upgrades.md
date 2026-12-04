@@ -1,7 +1,7 @@
 # Upgrade a catalog's journals
 
-This page describes the planned upgrade workflow for the next format-changing
-alpha. Use the instructions and tool shipped with the target release.
+The bytes-capable alpha uses logical record encoding 3. Use the instructions
+and journal upgrade tool from the target build.
 
 ## When open says an upgrade is required
 
@@ -48,10 +48,11 @@ with Catalog("./upgraded-data").open(name="library") as database:
         print(handle.get_id())
 ```
 
-| Source framing | Source records | Next alpha |
+| Source framing | Source records | Bytes-capable alpha |
 | --- | --- | --- |
-| 1 | 1 | Convert to framing 1, records 2. |
-| 1 | 2 | Open directly. A directory-wide upgrade also carries these journals into the destination. |
+| 1 | 1 | Convert to framing 1, records 3. |
+| 1 | 2 | Convert to framing 1, records 3. |
+| 1 | 3 | Open directly. A directory-wide upgrade also carries these journals into the destination. |
 
 A journal upgrade carries recorded values and history to the new format. List
 positions are preserved. For old maps without recorded positions, the converter

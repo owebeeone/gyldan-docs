@@ -29,7 +29,7 @@ class DocumentationExamplesTest(unittest.TestCase):
     def test_runnable_pages_have_python_examples(self):
         # tools/run_examples.py executes these pages block by block.
         for page in ("operations/read-index.md", "reference/migrations.md",
-                     "tutorials/schema-migrations.md"):
+                     "tutorials/bytes-queries.md", "tutorials/schema-migrations.md"):
             text = (ROOT / "docs" / page).read_text(encoding="utf-8")
             with self.subTest(page=page):
                 self.assertTrue(re.search(r"```python\n", text), "page lost its examples")

@@ -37,6 +37,7 @@ SCRIPTS = (
 PAGES = (
     "docs/operations/read-index.md",
     "docs/reference/migrations.md",
+    "docs/tutorials/bytes-queries.md",
     "docs/tutorials/schema-migrations.md",
 )
 

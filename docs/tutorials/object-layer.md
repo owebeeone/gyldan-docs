@@ -11,6 +11,9 @@ reference provider to explain the object facade in isolation. The
 [main Library tutorial](library.md) demonstrates the persistent Shared connection
 and close/reopen verification.
 
+For binary properties, see [Store and query bytes](bytes-queries.md) for
+substring, range and ordering examples on a native catalog.
+
 The [runnable version](../downloads/object_layer.py) contains this complete flow.
 From a documentation checkout with its dependencies installed, run:
 

@@ -608,6 +608,7 @@ documented for reproducible scripts, alongside the generated-object interface.
 - [CLI reference](cli.md): generated command signatures, options and defaults.
 - [C++ packages](cpp.md): exported targets, public headers and provider boundaries.
 - [Values, keys, schema and errors](values-errors.md): kinds, transport and failure semantics.
+- [Bytes values and queries](../tutorials/bytes-queries.md): declarations, comparison and substring behavior in the bytes-capable alpha.
 - [Source revisions and evidence](sources.md): bundled inputs, owner validation and repository map.
 
 Signatures and CLI options are generated from bundled committed sources;

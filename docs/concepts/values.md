@@ -7,6 +7,7 @@ generated objects, and collection attributes expose guarded list/map views.
 | Property kind | Generated-object value |
 | --- | --- |
 | `string` | `str` |
+| `bytes` | Immutable Python `bytes` |
 | `number` | A signed 64-bit integer or binary64 real |
 | `bigint` | Arbitrary-size Python `int` |
 | `boolean` | `bool` |
@@ -27,6 +28,12 @@ Here pages must be a number field, serial a bigint and author a compatible
 reference field. Python integers do not erase schema distinctions: a value too
 large for a number field is refused rather than silently changing its kind.
 The declaration helper maps a Python `int` annotation to a bigint property.
+
+The `bytes` kind accepts every byte value and preserves `b""` as a present
+value. Use the same type for list entries and map values. Map keys use the
+boolean, integer, real and text kinds. Range and sort comparisons use unsigned
+lexicographic byte order. [Store and query bytes](../tutorials/bytes-queries.md)
+shows the declarations and queries against a reopened native catalog.
 
 ## Collections
 
@@ -71,6 +78,8 @@ The native dictionary/JSON surface uses explicit tags rather than generated
 objects. A bigint is `{"$bigint": "decimal digits"}`, a reference is
 `{"$ref": "uuid"}`, and a targetless reference is `{"$ref": null}`. Its bare null
 is explicit null, and its plain integer uses the signed 64-bit number kind.
+Use `{"$bytes": "AP8="}` for `b"\x00\xff"` and `{"$bytes": ""}` for `b""`.
+The tag carries canonical standard Base64 with padding where required.
 These boundary forms should not replace generated-object attribute values in
 application code.
 

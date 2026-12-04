@@ -32,6 +32,7 @@ nav:
   - Tutorials:
       - Build a library: tutorials/library.md
       - Generated Python objects: tutorials/object-layer.md
+      - Store and query bytes: tutorials/bytes-queries.md
       - Evolve a concept with migrations: tutorials/schema-migrations.md
       - Low-level native library: tutorials/native-library.md
   - Understand Gyldan:

@@ -49,6 +49,8 @@ struct Options {
     std::optional<base::TreeLayout> default_tree_layout{};
     core::DecodeLimits replay_decode_limits{};
     journal::PendingLimits journal_pending_limits{};
+    // Alpha opt-in. Fencing is permanent, even though no purge runs yet.
+    bool enable_handle_retirement = false;
 };
 
 enum class CreationWarningCode { refs_directory_durability_unconfirmed };
@@ -152,7 +154,17 @@ enum class Refusal {
     journal_upgrade_required,
     journal_decode_limit,
     unsupported_format,
+    handle_deleted,
     boot_unknown
+};
+
+class RetirementUncertain : public std::runtime_error {
+  public:
+    UnitId unit;
+    Uuid operation;
+    RetirementUncertain(UnitId target, Uuid attempt)
+        : std::runtime_error("Retirement outcome uncertain. Retry on the original catalog."),
+          unit(target), operation(attempt) {}
 };
 
 class DatabaseRefused : public std::runtime_error {
@@ -202,6 +214,9 @@ class StorageReplaced : public DatabaseRefused {
 } // namespace detail
 
 enum class Point {
+    retirement_durable,
+    lifecycle_scan_started,
+    lifecycle_scan_finished,
     state_built,
     record_durable,
     state_visible,

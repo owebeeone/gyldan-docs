@@ -66,7 +66,9 @@ the error and relevant identities rather than adding an automatic retry loop.
 
 Multiple writable sessions can stay open. Writer authority is scoped to a
 handle, so write transactions on different handles can proceed concurrently.
-Merge can require authority on both source and destination.
+Merge can require authority on both source and destination. Creating a child
+and merging changes also need Main's writer. An open transaction on Main,
+including one in the same session, makes them raise `WriterBusy` for Main.
 
 Starting a transaction tries the handle's writer lock once. A contested
 lock raises `WriterBusy` with reason `writer_busy` before the transaction

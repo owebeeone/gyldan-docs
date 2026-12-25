@@ -195,6 +195,7 @@ See [rebuild with another layout](../operations/recovery-and-backups.md#rebuild-
 | `creation_warnings` | Diagnostics from this successful creation; empty on open. |
 | `database_identity()` | Delegates to the native session/provider; native errors propagate. |
 | `is_read_only()` | Delegates to the native session/provider; native errors propagate. |
+| `handle_relationships()` | List registered handle IDs with ordered parents, starting at Main. |
 | `transaction_outcome(handle_uuid, transaction_uuid)` | Delegates to the native session/provider; native errors propagate. |
 | `get_handle(name='main')` | Obtain CoreHandle, a Core Py provider, by root label (default `main`) or an existing child UUID; pass it to ObjectHandle for generated classes. |
 | `logging_control()` | Delegates to the native session/provider; native errors propagate. |
@@ -277,6 +278,7 @@ The native implementation of the Core Py Handle interface. `database.get_handle(
 | `set_store_property(property_name, value)` | Delegates to the native session/provider; native errors propagate. |
 | `set_keyed_store_property(property_name, key, value)` | Delegates to the native session/provider; native errors propagate. |
 | `get_parent_ids()` | Delegates to the native session/provider; native errors propagate. |
+| `child_by_id(identity: str)` | Open one direct child with the same session and visibility as iterator(). |
 | `iterator()` | Delegates to the native session/provider; native errors propagate. |
 | `create_handle(mode=None, *, links=None, parents=(), bplus_node_size=14, radix_node_size=32)` | Delegates to the native session/provider; native errors propagate. |
 | `audit_structure(scope=())` | Check structural bindings across the selected committed receivers. |

@@ -4,8 +4,8 @@ This is the provider-neutral, timer-based first stage of the change handle in
 dev-docs/CHANGE_NOTIFICATIONS_PROPOSAL.md (workspace root). A `ChangeMonitor`
 polls one version source on its own thread and wakes every open
 `ChangeHandle` on it. Each handle keeps its own delivered position, so handles
-never consume each other's changes. A provider adds filesystem wakeups later by
-calling `ChangeMonitor.wake()`; the periodic check stays as the guarantee.
+never consume each other's changes. Providers can call `wake()` or supply
+a native wakeup event. The periodic check stays as the guarantee.
 
 Delivery is coalescing: a read returns the newest committed version that
 differs from what that handle last delivered.
@@ -34,9 +34,11 @@ class ChangeMonitor:
 
     `read_version` must return the newest committed version of the watched
     handle. Initial and explicit checks may run on the caller's thread.
+    A provider can supply a factory for a fresh event with wait(timeout),
+    set() and clear() to accept external signals on the same worker.
     """
 
-    def __init__(self, read_version, interval=1.0, on_close=None):
+    def __init__(self, read_version, interval=1.0, on_close=None, *, wakeup_factory=threading.Event):
         if not interval > 0:
             raise NotAcceptable("invalid_interval")
         self._read_version = read_version
@@ -44,7 +46,8 @@ class ChangeMonitor:
         self._on_close = on_close
         self._lock = threading.Lock()
         self._check_lock = threading.Lock()
-        self._wakeup = threading.Event()
+        self._wakeup_factory = wakeup_factory
+        self._wakeup = wakeup_factory()
         self._handles = set()
         self._latest = read_version()
         self._error = None
@@ -60,7 +63,8 @@ class ChangeMonitor:
     def wake(self):
         """Ask for an immediate check, for example after a filesystem event."""
         with self._lock:
-            self._wakeup.set()
+            if self._wakeup is not None:
+                self._wakeup.set()
 
     def check(self):
         """Read the current version and notify handles of a change or recovery."""
@@ -103,6 +107,11 @@ class ChangeMonitor:
             self._handles.add(handle)
             if self._thread is None:
                 try:
+                    if self._wakeup is None:
+                        # A reattachment can race the previous worker's last
+                        # close. Reconcile once after rearming the new event.
+                        self._wakeup = self._wakeup_factory()
+                        self._wakeup.set()
                     self._thread = threading.Thread(
                         target=self._run, args=(self._wakeup,),
                         name="gyldan-change-monitor", daemon=True,
@@ -111,8 +120,9 @@ class ChangeMonitor:
                 except BaseException:
                     self._handles.remove(handle)
                     self._thread = None
-                    self._wakeup.set()
-                    self._wakeup = threading.Event()
+                    if self._wakeup is not None:
+                        self._wakeup.set()
+                        self._wakeup = None
                     raise
             return self._latest
 
@@ -127,7 +137,7 @@ class ChangeMonitor:
                 return
             thread, self._thread = self._thread, None
             self._wakeup.set()
-            self._wakeup = threading.Event()
+            self._wakeup = None
         if thread is not threading.current_thread():
             thread.join()
         if self._on_close is not None:

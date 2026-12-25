@@ -27,7 +27,7 @@ def _value(value):
     """Encode without conflating integer/real, bigint or the two null kinds."""
     if not isinstance(value, PropertyValue):
         raise NotAcceptable("invalid_value")
-    return value.property_type.value, value.value
+    return value.property_type.storage_type.value, value.value
 
 
 def _order(order):
@@ -640,6 +640,10 @@ class CoreHandle(NativeHandle, Handle):
     def get_parent_ids(self):
         return tuple(self._core("get_parent_ids"))
 
+    def child_by_id(self, identity: str):
+        """Open one direct child with the same session and visibility as iterator()."""
+        return self._wrap(self._core("child_by_id", _uuid(identity)))
+
     def iterator(self):
         result, seen = [], set()
         def visit(handle):
@@ -845,7 +849,9 @@ class NativeInstance(ConceptInstance):
         _text(name, nonempty=True)
         if not isinstance(property_type, PropertyType) or type(required) is not bool:
             raise NotAcceptable("invalid_definition")
-        if default is not None and (not isinstance(default, PropertyValue) or default.property_type is not property_type):
+        if default is not None and (
+            not isinstance(default, PropertyValue) or default.property_type.storage_type is not property_type.storage_type
+        ):
             raise NotAcceptable("invalid_definition")
         validator_json = property_validator_json(validator, property_type, default)
         return self._handle._core("define_property", self._identity, name, property_type.value,

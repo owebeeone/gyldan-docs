@@ -15,7 +15,8 @@
 
 namespace gyldan::shared {
 
-enum class AuthorityPurpose { unit_writer, seal_job, maintenance, database_open, database_format };
+enum class AuthorityPurpose { unit_writer, seal_job, maintenance, database_open, database_format,
+                              unit_access, admission_gate, structural };
 enum class AuthorityFault { released, wrong_purpose };
 
 class AuthorityRefused : public std::logic_error {
@@ -226,14 +227,22 @@ class Authority {
             return result;
         }
 
-        Proof for_unit(catalog::UnitId unit) const {
+        std::optional<Proof> find(catalog::UnitId unit) const {
             for (const auto &lease : leases_) {
                 auto proof = lease.proof();
                 if (proof.unit() == unit) {
                     return proof;
                 }
             }
-            throw AuthorityRefused(AuthorityFault::released);
+            return std::nullopt;
+        }
+
+        Proof for_unit(catalog::UnitId unit) const {
+            auto proof = find(unit);
+            if (!proof) {
+                throw AuthorityRefused(AuthorityFault::released);
+            }
+            return std::move(*proof);
         }
 
         Lease take(catalog::UnitId unit) {
@@ -293,6 +302,42 @@ class Authority {
             use = AuthorityPurpose::maintenance;
         }
         return acquire(database, unit, use, catalog::lock_file_of(database, unit, purpose));
+    }
+
+    // Byte zero remains the original writer lock. All three regions survive
+    // removal of the unit's journal and working files.
+    Lease access(catalog::DatabaseId database, catalog::UnitId unit,
+                 files::LockHold hold = files::LockHold::shared) const {
+        return acquire(database, unit, AuthorityPurpose::unit_access,
+                       catalog::lock_file_of(database, unit),
+                       {.hold = hold, .offset = base::ByteOffset::at(1),
+                        .access = hold == files::LockHold::shared ? files::FileAccess::read_only
+                                                                 : files::FileAccess::read_write});
+    }
+
+    // A non-creating shared probe of byte zero, including on read-only opens.
+    // A local writer can own the native lease before Engine marks it open.
+    Lease idle_writer(catalog::DatabaseId database, catalog::UnitId unit) const {
+        return acquire(database, unit, AuthorityPurpose::unit_writer,
+                       catalog::lock_file_of(database, unit),
+                       {.hold = files::LockHold::shared, .access = files::FileAccess::read_only});
+    }
+
+    Lease admission_reader(catalog::DatabaseId database, catalog::UnitId unit) const {
+        return acquire(database, unit, AuthorityPurpose::admission_gate,
+                       catalog::lock_file_of(database, unit),
+                       {.hold = files::LockHold::shared, .offset = base::ByteOffset::at(2),
+                        .access = files::FileAccess::read_only});
+    }
+
+    Lease admission(catalog::DatabaseId database, catalog::UnitId unit) const {
+        return acquire(database, unit, AuthorityPurpose::admission_gate,
+                       catalog::lock_file_of(database, unit), {.offset = base::ByteOffset::at(2)});
+    }
+
+    Lease structural(catalog::DatabaseId database) const {
+        return acquire(database, {}, AuthorityPurpose::structural,
+                       catalog::open_lock_file_of(database), {.offset = base::ByteOffset::at(2)});
     }
 
     Lease open(catalog::DatabaseId database, files::LockHold hold = files::LockHold::shared) const {

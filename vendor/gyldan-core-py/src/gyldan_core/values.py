@@ -23,6 +23,7 @@ def _validate_tree_layout(bplus_node_size: int, radix_node_size: int) -> None:
 
 class PropertyType(Enum):
     STRING = "string"
+    HANDLE = "handle"
     BYTES = "bytes"
     NUMBER = "number"
     BIGINT = "bigint"
@@ -30,6 +31,10 @@ class PropertyType(Enum):
     NULL = "null"
     CONCEPT_INSTANCE = "concept_instance"
     UNKNOWN = "unknown"
+
+    @property
+    def storage_type(self):
+        return PropertyType.STRING if self is PropertyType.HANDLE else self
 
 
 class AllKeysEnum(Enum):
@@ -162,7 +167,7 @@ class PropertyValue:
     def __post_init__(self):
         value, kind = self.value, self.property_type
         valid = (
-            (kind is PropertyType.STRING and type(value) is str)
+            (kind in (PropertyType.STRING, PropertyType.HANDLE) and type(value) is str)
             or (kind is PropertyType.BYTES and type(value) is bytes)
             or (
                 kind is PropertyType.NUMBER
@@ -183,6 +188,8 @@ class PropertyValue:
             raise NotAcceptable("invalid_value")
         if kind is PropertyType.STRING:
             _text(value)
+        if kind is PropertyType.HANDLE:
+            _uuid(value)
         if kind is PropertyType.CONCEPT_INSTANCE and value is not None:
             _uuid(value)
 

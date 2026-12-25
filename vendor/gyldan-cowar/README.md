@@ -40,7 +40,7 @@ For repository tests, install Python 3 and GoogleTest or enable the pinned test 
 | `-f`, `--file` | Required named, seekable archive file. A dash is rejected. |
 | `-C`, `--directory` | Choose the base directory for the tree operand. |
 | `-v`, `--verbose` | Include details and successful clone versus copied payload byte counts. |
-| `--page-size N` | Creation only. A power of two from 4 KiB through 1 MiB. Accepts bytes or a K/KiB suffix. Default is 4 KiB or a larger suitable queried alignment. |
+| `--page-size N` | Creation only. A power of two from 4 KiB through 1 MiB. Accepts bytes or a K/KiB suffix. By default creation chooses the smallest suitable page size for the tree. An explicit size skips automatic sizing. |
 | `--apfs-seed` | Creation only. Try seeding from an eligible dense file on the output APFS volume. Default creation uses ordinary placement. |
 | `--exclude PATTERN` | Repeat on creation. Match a leaf when the pattern contains no slash, otherwise match the whole root-relative path. Bytewise `*`, `?`, bracket ranges and negation are supported. A match prunes that entry and its descendants. Quote patterns to prevent shell expansion. |
 | `--exact` | On capture require a complete metadata inventory. On restore require represented metadata to match before publication. |
@@ -49,6 +49,10 @@ For repository tests, install Python 3 and GoogleTest or enable the pinned test 
 | `--omit-reparse` | Authorize capture of an inert omission record for a non-symlink Windows reparse entry. |
 | `--trusted-links` | Permit extraction of broader representable symbolic-link targets from a trusted archive. The default accepts downward relative targets only. |
 | `--max-output-bytes N` | Lower the extraction budget. Counts complete logical lengths, including holes, once per object and stream. Default ceiling is 16 TiB. |
+
+Automatic sizing starts at 4 KiB or the output filesystem’s larger compatible alignment. A preliminary walk estimates how many pages the included streams need, rounding each stream up separately and counting hard-linked files once. A dense 8 GiB tree normally selects 16 KiB pages and a 22 GiB tree selects 32 KiB. Verbose creation reports the chosen size in bytes.
+
+The estimate includes holes. If even 1 MiB pages look too small, creation still tries them because holes and zero pages need no map entries. The writer enforces the existing one-million-reference and 64 MiB manifest limits on the actual capture. Files can change after sizing. For sparse trees an explicit smaller page can improve deduplication.
 
 Short switches may be grouped. An argument-taking switch consumes the rest of its group or the next argument. Use `--` to end options. Tar-like option spellings cover the operations above. Every archive uses the plain COWAR wire format. Compression flags are errors. Decompress an externally compressed copy before opening it.
 

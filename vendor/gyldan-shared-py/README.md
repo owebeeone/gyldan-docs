@@ -23,6 +23,33 @@ with catalog.open(name="example", log_level="debug") as database:
     pass
 ```
 
+### Opening a known child
+
+Use `database.get_handle().child_by_id(child_uuid)` for an overlay or
+copy-on-write handle registered directly under Main. For nested handles
+repeat the lookup on each parent. A missing, foreign or indirect child
+raises `NotThere`. The returned handle follows the open database session
+and its access mode. Use `child.snapshot(committed=True)` to pin a read.
+
+For navigation, `database.handle_relationships()` returns a tuple of
+`(handle_id, parent_ids)` pairs with Main first. IDs are UUID strings.
+The first parent of each child owns its registration. Follow that path with
+`child_by_id()` when a user selects a handle. Listing reads committed parent
+registries without opening every leaf. Refresh the list after structural
+changes. Use `iterator()` when you need the opened handles themselves.
+
+### Live query notifications
+
+`Catalog.open_changes` checks the handle's committed version after directory
+activity and on the configured interval. On macOS, native Shared writers
+also signal the handle after publication. A live query in the same process
+or another local process can wake while the journal remains open. Use the
+matching Shared and Core Python builds on the reader and rebuild native
+writers for prompt delivery.
+
+A signal only requests a check. Updates may coalesce. The timer covers
+missed signals and older writers. Set `notify=False` for timer-only checks.
+
 ### Handle tree sizes
 
 Each handle chooses its B+ node capacity and radix node width when created.

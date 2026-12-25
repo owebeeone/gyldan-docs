@@ -60,12 +60,12 @@ has its own version domain.
 | Working-copy root | 4.0 | Publication metadata and the physical tree layout for the handle's working set |
 | Numbered segment | 2.0 | The segment envelope. The matching working-copy root governs how its tree payloads are interpreted. |
 | Journal framing | 1.0 | How journal chunks and commits are stored |
-| Journal logical records | 3 | The encoding of changes, including persistent map positions and bytes values |
+| Journal logical records | 5 | The encoding of changes, including mixed-parent captures and the lifecycle records in Main |
 
 An earlier mapped working copy with a supported journal can be
 [rebuilt on writable open](../operations/recovery-and-backups.md#normal-reopening).
-For the bytes-capable alpha, logical records 1 and 2 require the separate
-`gyldan-journal-upgrade` command. Logical records 3 open directly.
+Logical records 1 through 4 require the separate `gyldan-journal-upgrade`
+command. Logical records 5 open directly.
 The reader refuses unknown formats. Close clients from earlier alpha builds
 before the first upgrade to the advisory region protocol.
 

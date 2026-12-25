@@ -349,7 +349,7 @@ def encode_key(key: Key) -> list:
 def encode_value(value: PropertyValue | None) -> list | None:
     if value is None:
         return None
-    kind, payload = value.property_type, value.value
+    kind, payload = value.property_type.storage_type, value.value
     if kind is PropertyType.NUMBER:
         if type(payload) is int:
             return ["integer", _decimal(payload)]

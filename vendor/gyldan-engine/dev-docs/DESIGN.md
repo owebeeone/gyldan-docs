@@ -385,6 +385,30 @@ second. These checks validate schema data; they do not apply defaults or
 required flags to instances. The property attachment-key/name relationship
 remains core's open decision.
 
+A transaction can reuse a property definition by concept UUID and property
+name while the captured schema remains current. It prepares a validator on
+the first value that needs it, after the type and empty-name checks. Every
+value still runs the validator. Reference checks use the pending view each
+time. Prospective schema edits, staged schemas and transactions that have
+accepted schema edits bypass this cache. A rejected edit cannot put its
+candidate definition into the cache.
+
+For the first write to a slot, validation and the previous-value lookup
+can reuse the captured layer's read index when its stamp matches the
+handle and change. A hit on both the instance and slot avoids resolving
+local intern IDs. If either needs storage, resolve the instance ID once
+for the first layer, including a missing ID. Property IDs also belong to
+that layer alone. Each parent resolves its own IDs. Tombstones and causal
+winner rules still determine the previous value and its owner.
+
+One transaction-local trie entry per slot pairs its first original with
+the last accepted operation number. Repeated assignments read the pending
+delta and share the immutable original. Materialization can require local
+ownership even when the final value matches the original. Install the
+candidate trie only after journal admission so a rejected overwrite leaves
+the earlier assignment effective. Scalar assignments without a move
+request need no placement calculation.
+
 Each mutator validates and prepares private state before installation. A
 refused call leaves the transaction unchanged and emits no record. Atomic
 create-with-initial-values validates the concept, name and each supplied write;
@@ -440,6 +464,13 @@ state. The same code runs for live commit and replay (ENG-20/21). Optional
 hints from building retain resolved identities, schema and base coordinates;
 they are validated before use. Bad hints fall back to normal resolution.
 Hints affect work only, never allocation order or persistent bytes.
+
+During replay, consecutive ordinary transactions can share validated
+property definitions when the new base matches the last published capture,
+including its inherited coordinates. The receiver invalidates this cache
+on a changed capture, a concept or property edit, or a failed ordinary
+publication. It checks every incoming slot, value and reference even on a
+cache hit. Instance types are local to the prospective transaction.
 
 Proposed deterministic application order:
 

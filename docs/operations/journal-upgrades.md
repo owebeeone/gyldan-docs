@@ -1,6 +1,6 @@
 # Upgrade a catalog's journals
 
-The mixed-parent alpha uses logical record encoding 4. Use the instructions
+Gyldan 0.1.0rc1 uses logical record encoding 5. Use the instructions
 and journal upgrade tool from the target build.
 
 ## When open says an upgrade is required
@@ -48,12 +48,13 @@ with Catalog("./upgraded-data").open(name="library") as database:
         print(handle.get_id())
 ```
 
-| Source framing | Source records | Mixed-parent alpha |
+| Source framing | Source records | 0.1.0rc1 |
 | --- | --- | --- |
-| 1 | 1 | Convert to framing 1, records 4. |
-| 1 | 2 | Convert to framing 1, records 4. |
-| 1 | 3 | Convert to framing 1, records 4. |
-| 1 | 4 | Open directly. A directory-wide upgrade also carries these journals into the destination. |
+| 1 | 1 | Convert to framing 1, records 5. |
+| 1 | 2 | Convert to framing 1, records 5. |
+| 1 | 3 | Convert to framing 1, records 5. |
+| 1 | 4 | Convert to framing 1, records 5. |
+| 1 | 5 | Open directly. A directory-wide upgrade also carries these journals into the destination. |
 
 A journal upgrade carries recorded values and history to the new format. List
 positions are preserved. For old maps without recorded positions, the converter

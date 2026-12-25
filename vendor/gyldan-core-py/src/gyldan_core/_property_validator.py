@@ -29,7 +29,7 @@ def compile_property_validator(document, property_type, default=None):
         rule = Rule.from_json(document)
         if rule.fields():
             raise NotAcceptable("unsupported_validator")
-        rule.check_types(domains[property_type])
+        rule.check_types(domains[property_type.storage_type])
     except InvalidRule as error:
         raise NotAcceptable("invalid_validator") from error
     if default is not None and rule.evaluate(validator_value(default)) is not Result.PASS:

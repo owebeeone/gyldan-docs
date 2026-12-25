@@ -3,6 +3,7 @@
 #pragma once
 #include <functional>
 #include <memory>
+#include <map>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -43,6 +44,19 @@ using PhysicalFile = files::PhysicalFile;
 using CatalogReplacementRefused = catalog::ReplacementRefused;
 using CatalogLookupState = catalog::LookupState;
 
+struct Retirement {
+    Uuid operation;
+    // A point-in-time exclusive lease probe. Never authorizes removal.
+    bool drained;
+};
+
+// A navigation hint, never a lease on a unit. The first parent owns the
+// registration. Other parents are dependencies, not alternate open paths.
+struct HandleRelationship {
+    Uuid id;
+    std::vector<Uuid> parents;
+};
+
 class Storage {
   public:
     struct Services {
@@ -56,6 +70,10 @@ class Storage {
         // (ENG-48): its switch and counters.
         std::shared_ptr<engine::read_index::ReadIndex> read_index{};
         std::function<engine::StructuralAudit(const std::vector<Uuid> &)> audit{};
+        std::function<Retirement(Uuid)> retire{};
+        std::function<std::map<Uuid, Uuid>()> markers{};
+        std::shared_ptr<void> reconciliation{};
+        std::function<std::vector<HandleRelationship>()> relationships{};
     };
 
   private:
@@ -171,6 +189,33 @@ class Storage {
             throw StateError(core::StateFault::no_provider);
         }
         return services_->audit(scope);
+    }
+
+    // Explicit, irreversible alpha operation on this database only.
+    // Retry with the same child UUID to resolve uncertainty or observe drain.
+    Retirement retire_handle(Uuid child) {
+        check_access();
+        if (!services_->retire) {
+            throw DatabaseRefused(Refusal::unsupported_format);
+        }
+        return services_->retire(child);
+    }
+
+    // Readable markers fence admission even before writable confirmation.
+    std::map<Uuid, Uuid> retirement_markers() const {
+        check_access();
+        if (!services_->markers) {
+            throw DatabaseRefused(Refusal::unsupported_format);
+        }
+        return services_->markers();
+    }
+
+    std::vector<HandleRelationship> handle_relationships() const {
+        check_access();
+        if (!services_->relationships) {
+            throw StateError(core::StateFault::no_provider);
+        }
+        return services_->relationships();
     }
 
     std::vector<UnitOpened> opened() const {

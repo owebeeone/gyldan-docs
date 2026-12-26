@@ -196,6 +196,10 @@ See [rebuild with another layout](../operations/recovery-and-backups.md#rebuild-
 | `database_identity()` | Delegates to the native session/provider; native errors propagate. |
 | `is_read_only()` | Delegates to the native session/provider; native errors propagate. |
 | `handle_relationships()` | List registered handle IDs with ordered parents, starting at Main. |
+| `delete_handle(identity: str, *, wait: float=0)` | Permanently delete one handle and its files. This cannot be undone. |
+| `handle_state(identity: str)` | Return a handle's state, including after its files are gone. |
+| `pending_deletions()` | Map each deleted handle whose files remain to its operation ID. |
+| `unused_handles()` | List handles that have no children and that no session has open. |
 | `transaction_outcome(handle_uuid, transaction_uuid)` | Delegates to the native session/provider; native errors propagate. |
 | `get_handle(name='main')` | Obtain CoreHandle, a Core Py provider, by root label (default `main`) or an existing child UUID; pass it to ObjectHandle for generated classes. |
 | `logging_control()` | Delegates to the native session/provider; native errors propagate. |

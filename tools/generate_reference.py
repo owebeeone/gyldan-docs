@@ -223,7 +223,7 @@ def cli_reference(ref):
     repository, path = "gyldan-shared-py", "src/gyldan_shared/cli.py"
     tree = ast.parse(ref.text(repository, path))
     builders = {"parser", "_nonnegative", "_decode_limit_argument", "_add_decode_limit_arguments",
-                "_pending_limit_argument", "_add_pending_limit_arguments"}
+                "_pending_limit_argument", "_add_pending_limit_arguments", "_seconds"}
     functions = [node for node in tree.body if isinstance(node, ast.FunctionDef)
                  and node.name in builders]
     if {node.name for node in functions} != builders:

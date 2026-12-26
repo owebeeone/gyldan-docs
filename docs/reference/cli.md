@@ -69,6 +69,41 @@ check live structural bindings in readable captures.
 | `-h, --help` | — | show this help message and exit |
 | `--scope` | [] | limit evidence to these handle IDs (repeatable) Repeat this option for each value. |
 
+### `handles`
+
+list handles and their parents, starting at Main.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+
+### `handles-unused`
+
+list handles that have no children and that nothing has open.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+
+### `handle-status`
+
+show whether a handle is active, waiting or deleted.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `ID` | required |  |
+
+### `handle-delete`
+
+permanently delete one handle and its files.
+
+| Argument or option | Default / requirement | Meaning |
+| --- | --- | --- |
+| `-h, --help` | — | show this help message and exit |
+| `ID` | required | handle UUID; Main and handles with children are refused |
+| `--wait` | 0 | how long to wait for open readers to release the files (default: 0) |
+
 ### `versions`
 
 list committed changes in the selected handle, newest first.
